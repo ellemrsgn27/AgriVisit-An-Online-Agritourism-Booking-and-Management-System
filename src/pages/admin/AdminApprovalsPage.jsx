@@ -14,10 +14,6 @@ export default function AdminApprovalsPage() {
       <section className="admin-intro">
         <div className="admin-intro__copy">
           <p className="admin-eyebrow">Administration / Farm approvals</p>
-          <p>
-            Review farm registrations, check documents and publish approved farms. Every decision records
-            the administrator, the date and your note.
-          </p>
         </div>
         <div className="admin-actions">
           <button className="admin-button" type="button">
@@ -38,11 +34,10 @@ export default function AdminApprovalsPage() {
           <p className="admin-metric__value">7</p>
           <p className="admin-metric__note">Permits and owner IDs</p>
         </article>
-        <article className="admin-metric" style={{ background: '#eaf0e4' }}>
+        <article className="admin-metric">
           <p className="admin-metric__label"><span>Review process</span></p>
           <p className="admin-note">
-            Approve only when farm details, contact information and documents match. Anything missing
-            goes back to the owner with a reason.
+            Verify farm details, contact info, and documents before approving.
           </p>
         </article>
       </section>
@@ -62,16 +57,6 @@ export default function AdminApprovalsPage() {
           </select>
         </div>
         <div className="admin-field">
-          <label htmlFor="ap-region">Region</label>
-          <select id="ap-region" defaultValue="all">
-            <option value="all">All regions</option>
-            <option value="batangas">Batangas</option>
-            <option value="cavite">Cavite</option>
-            <option value="laguna">Laguna</option>
-            <option value="quezon">Quezon</option>
-          </select>
-        </div>
-        <div className="admin-field">
           <label htmlFor="ap-date">Submitted from</label>
           <input id="ap-date" type="date" />
         </div>
@@ -83,7 +68,6 @@ export default function AdminApprovalsPage() {
             <h2 className="admin-panel__title">Registration queue</h2>
             <span className="admin-pill admin-pill--pending">4 pending</span>
           </div>
-          <p className="admin-note">Select a registration to review its documents.</p>
 
           <div className="admin-table">
             <div className="admin-table__head" style={columns}>
@@ -97,7 +81,7 @@ export default function AdminApprovalsPage() {
                 key={row.farm}
                 type="button"
                 className="admin-table__row"
-                style={{ ...columns, border: 0, background: row.farm === selected ? '#f7f6f0' : '#fff', textAlign: 'left', cursor: 'pointer' }}
+                style={{ ...columns, border: 0, background: row.farm === selected ? 'var(--color-surface-subtle)' : 'var(--color-surface)', textAlign: 'left', cursor: 'pointer' }}
                 onClick={() => setSelected(row.farm)}
               >
                 <strong>{row.farm}</strong>
@@ -142,25 +126,12 @@ export default function AdminApprovalsPage() {
               Approve farm
             </button>
             <button className="admin-button" type="button">Request changes</button>
-            <button className="admin-button" type="button" style={{ color: '#a84c3e' }}>
+            <button className="admin-button admin-button--destructive" type="button">
               Reject registration
             </button>
           </div>
-
-          <div className="admin-callout">
-            <Icon name="info" />
-            <div>
-              Approve to publish this farm profile and enable experience creation. This action is recorded
-              with Jules Reyes, the date and your decision note.
-            </div>
-          </div>
         </div>
       </section>
-
-      <p className="admin-note">
-        Illustrative registration data &middot; 12 Nov 2026. Selecting an action requires confirmation before
-        the application changes state.
-      </p>
     </AdminLayout>
   );
 }

@@ -25,7 +25,6 @@ export default function OwnerOverviewPage() {
       <div className="console-heading">
         <div>
           <h1 className="console-heading__title">Good morning, Maya.</h1>
-          <p className="console-heading__text">Two visits today. 14 guests expected at the gate.</p>
         </div>
         <Link className="button button--primary" to="/owner/qr-checkin">
           Open check-in <Icon name="scan" className="button__icon" />
@@ -64,7 +63,7 @@ export default function OwnerOverviewPage() {
                 <span className="arrival-list__time">{a.time}</span>
                 <span className="arrival-list__name">{a.name}</span>
                 <span className="arrival-list__guests">{a.guests} guests</span>
-                <span className={`booking-status booking-status--${a.status === 'completed' ? 'completed' : 'valid'}`}>
+                <span className={`booking-status booking-status--${a.status === 'completed' ? 'checked-in' : a.status === 'pending' ? 'pending' : 'not-checked-in'}`}>
                   {statusLabel[a.status]}
                 </span>
               </li>

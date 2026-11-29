@@ -20,8 +20,8 @@ const EXPERIENCES = [
     name: 'Orchard walk & calamansi picking',
     meta: 'Lipa, Batangas · 2 hours',
     price: '₱650',
-    image: 'https://placehold.co/520x300/ceddbe/355e43?text=Orchard+walk',
-    alt: 'Calamansi orchard rows',
+    image: '/images/story/farm-growers.jpg',
+    alt: 'A grower guiding visitors through a citrus orchard',
   },
   {
     id: 'lunch',
@@ -31,8 +31,8 @@ const EXPERIENCES = [
     name: 'Farm-to-table breakfast',
     meta: 'Silang, Cavite · 90 minutes',
     price: '₱950',
-    image: 'https://placehold.co/520x300/d8e2c6/355e43?text=Lunch+table',
-    alt: 'A long lunch table in a garden',
+    image: '/images/story/farm-landscape.jpg',
+    alt: 'Green vegetable rows across a working farm',
   },
   {
     id: 'workshop',
@@ -42,8 +42,8 @@ const EXPERIENCES = [
     name: 'Grow a little, learn a lot',
     meta: 'San Pablo, Laguna · 90 minutes · take-home seedling',
     price: '₱450',
-    image: 'https://placehold.co/520x300/ceddbe/355e43?text=Workshop',
-    alt: 'Seedlings in trays',
+    image: '/images/story/farm-landscape.jpg',
+    alt: 'Farmers tending green crop rows',
   },
 ];
 
@@ -63,18 +63,15 @@ export default function HomePage() {
 
   return (
     <Layout>
-      <div className="page-shell">
+      <div className="page-shell home-page-shell">
         <section className="home-hero">
           <div className="home-hero__copy">
-            <p className="eyebrow home-hero__eyebrow">Rooted in local. Made for you.</p>
+            <p className="eyebrow home-hero__eyebrow">ONLINE AGRITOURISM BOOKING</p>
             <h1 className="home-hero__heading">
-              A little closer
-              <br />
-              to the good life.
+              Book authentic farm experiences.
             </h1>
             <p className="home-hero__description">
-              Trade the everyday for orchard paths, honest food, and the people who grow it. Your
-              next farm day is closer than you think.
+              Explore working farms, harvest sessions, and farm-to-table visits—with instant digital QR gate passes.
             </p>
             <div className="home-hero__actions">
               <Link className="button button--primary" to="/register/tourist">
@@ -98,13 +95,14 @@ export default function HomePage() {
             </div>
           </div>
           <div className="home-hero__media">
-            <img src="/AgriVisit.jpg" alt="A farm landscape with orchard rows" width="715" height="475" />
+            <img src="/images/story/farm-landscape.jpg" alt="A wide landscape of cultivated farm plots" width="715" height="475" />
             <div className="home-hero__label">
-              <p className="home-hero__label-kicker">Featured farm</p>
+              <p className="home-hero__label-kicker">FEATURED FARM</p>
               <p className="home-hero__label-name">Bukid &amp; Bloom</p>
               <p className="home-hero__label-place">
                 <Icon name="pin" /> San Pablo, Laguna
               </p>
+              <Link className="home-hero__label-link" to="/farm">View farm →</Link>
             </div>
           </div>
         </section>
@@ -121,7 +119,7 @@ export default function HomePage() {
                 id="home-location"
                 name="location"
                 type="text"
-                defaultValue="Batangas & nearby"
+                defaultValue="Any location"
               />
             </div>
           </div>
@@ -175,13 +173,12 @@ export default function HomePage() {
         <section className="home-discover" aria-labelledby="home-discover-heading">
           <div className="home-discover__intro">
             <div className="home-discover__copy">
-              <p className="eyebrow">Fresh air. Fresh perspectives.</p>
+              <p className="eyebrow">CURATED EXPERIENCES</p>
               <h2 className="home-discover__heading" id="home-discover-heading">
-                Find your kind of countryside.
+                Explore farm experiences
               </h2>
               <p className="home-discover__description">
-                A morning among the trees. A new skill. A meal that tastes like the place it came
-                from.
+                Book fruit picking, hands-on workshops, and farm-to-table meals directly with local growers.
               </p>
             </div>
             <Link className="button button--ghost" to="/register/tourist">
@@ -204,7 +201,7 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="home-cards">
+          <div className="home-cards" key={activeCategory}>
             {visible.map((item) => (
               <article className="experience-card" key={item.id}>
                 <div className="experience-card__media">
@@ -251,10 +248,10 @@ export default function HomePage() {
               <Icon name="pin" />
               <div>
                 <p className="home-map-callout__title">
-                  Your next slow Sunday is on the map.
+                  Browse farms on the interactive map
                 </p>
                 <p className="home-map-callout__text">
-                  Explore 48 independent farms across Batangas, Cavite, and Laguna.
+                  Explore 48 verified independent farms.
                 </p>
               </div>
             </div>
@@ -268,22 +265,19 @@ export default function HomePage() {
         <section className="home-invite" aria-labelledby="home-invite-heading">
           <img
             className="home-invite__photo"
-            src="https://placehold.co/545x300/ceddbe/355e43?text=Your+farm"
-            alt="A farm field with rows of crops"
+            src="/images/story/farm-landscape.jpg"
+            alt="Green farm plots across a countryside landscape"
             width="545"
             height="300"
             loading="lazy"
           />
           <div className="home-invite__copy">
-            <p className="eyebrow">For the people who grow</p>
+            <p className="eyebrow">FOR FARM OWNERS</p>
             <h2 className="home-invite__heading" id="home-invite-heading">
-              Your farm has a story.
-              <br />
-              Let people be part of it.
+              Host visitors on your farm.
             </h2>
             <p className="home-invite__description">
-              Turn what you already love into a little more income. Share your farm, set your own
-              schedules, and welcome guests on your terms. We&rsquo;ll keep the bookings organized.
+              List your experiences, manage session capacities, and check guests in with QR passes.
             </p>
             <div className="home-invite__actions">
               <Link className="button button--primary" to="/register/owner">
