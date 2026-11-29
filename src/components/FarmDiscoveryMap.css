@@ -1,0 +1,319 @@
+.farm-discovery-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+  border: 1px solid #d6cfc2;
+  border-radius: 16px;
+  overflow: hidden;
+  background-color: #ece7dc;
+}
+
+.farm-discovery-map__canvas {
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+  z-index: 1;
+}
+
+.farm-map-marker-icon {
+  background: transparent;
+  border: 0;
+}
+
+.farm-map-pin {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1.5px solid #ffffff;
+  border-radius: 999px;
+  background-color: #173828;
+  color: #ffffff;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(17, 29, 23, 0.24);
+  cursor: pointer;
+  transform: translate(-50%, -100%) scale(1);
+  transform-origin: center bottom;
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.farm-map-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background-color: inherit;
+  border-right: 1.5px solid #ffffff;
+  border-bottom: 1.5px solid #ffffff;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.farm-map-pin svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.farm-map-pin:hover,
+.farm-map-pin.is-hovered,
+.farm-map-pin.is-selected {
+  background-color: #d96b27;
+  transform: translate(-50%, -100%) scale(1.1);
+  box-shadow: 0 10px 22px rgba(217, 107, 39, 0.35);
+}
+
+.farm-discovery-map .leaflet-popup-content-wrapper {
+  padding: 0;
+  border: 1px solid #d6cfc2;
+  border-radius: 14px;
+  background-color: #ffffff;
+  color: #111d17;
+  box-shadow: 0 12px 28px rgba(17, 29, 23, 0.16);
+}
+
+.farm-discovery-map .leaflet-popup-content {
+  margin: 0;
+  width: 248px !important;
+}
+
+.farm-discovery-map .leaflet-popup-tip {
+  background-color: #ffffff;
+  border-right: 1px solid #d6cfc2;
+  border-bottom: 1px solid #d6cfc2;
+}
+
+.farm-discovery-map .leaflet-popup-close-button {
+  top: 10px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  color: #4a554d;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.farm-discovery-map .leaflet-popup-close-button:hover {
+  background-color: #ece7dc;
+  color: #111d17;
+}
+
+.farm-map-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  font-family: var(--font-body);
+}
+
+.farm-map-popup__name {
+  margin: 0;
+  padding-right: 24px;
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #111d17;
+}
+
+.farm-map-popup__location {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #4a554d;
+}
+
+.farm-map-popup__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid #ece7dc;
+}
+
+.farm-map-popup__price {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  color: #173828;
+}
+
+.farm-map-popup__price span {
+  font-size: 14px;
+  font-weight: 500;
+  color: #4a554d;
+}
+
+.farm-map-popup__link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background-color: #d96b27;
+  color: #ffffff !important;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease;
+}
+
+.farm-map-popup__link:hover {
+  background-color: #c25b1c;
+}
+
+.farm-discovery-map__controls {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.farm-discovery-map__control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #d6cfc2;
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: #173828;
+  box-shadow: 0 4px 12px rgba(17, 29, 23, 0.1);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.farm-discovery-map__control:hover {
+  background-color: #ece7dc;
+  border-color: #173828;
+}
+
+.farm-discovery-map__control svg {
+  width: 18px;
+  height: 18px;
+}
+
+.farm-discovery-map__legend {
+  position: absolute;
+  left: 16px;
+  bottom: 34px;
+  z-index: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid #d6cfc2;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.96);
+  color: #173828;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(17, 29, 23, 0.1);
+}
+
+.farm-discovery-map__legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background-color: #173828;
+}
+
+.farm-discovery-map .leaflet-control-attribution {
+  background-color: rgba(255, 255, 255, 0.92);
+  color: #4a554d;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.discovery-mobile-toggle {
+  display: none;
+}
+
+.discovery-mobile-toggle__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 0;
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid #d6cfc2;
+  border-radius: 10px;
+  background-color: #ffffff;
+  color: #173828;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.discovery-mobile-toggle__btn.is-active {
+  background-color: #173828;
+  border-color: #173828;
+  color: #ffffff;
+}
+
+.discovery-mobile-toggle__btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (min-width: 1181px) {
+  .view--discovery .interactive-farm-map {
+    position: sticky;
+    top: 24px;
+    height: min(740px, calc(100vh - 48px));
+    background-color: transparent;
+  }
+}
+
+.view--discovery .farm-card {
+  border: 1px solid #d6cfc2;
+  cursor: pointer;
+}
+
+.view--discovery .farm-card.is-selected {
+  border-color: #d96b27;
+  box-shadow: inset 0 0 0 1px #d96b27, var(--shadow-card-hover);
+}
+
+@media (max-width: 1180px) {
+  .discovery-mobile-toggle {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .results-layout--mobile-list .interactive-farm-map {
+    display: none;
+  }
+
+  .results-layout--mobile-map .farm-results {
+    display: none;
+  }
+
+  .view--discovery .interactive-farm-map {
+    height: 560px;
+    order: 0;
+    background-color: transparent;
+  }
+}
+

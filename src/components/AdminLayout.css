@@ -610,7 +610,6 @@
   }
 }
 
-/* Keep the admin workspace aligned with the shared AgriVisit visual system. */
 .admin {
   background-color: var(--color-canvas);
   color: var(--color-ink);
@@ -725,7 +724,6 @@
   color: var(--color-ink);
 }
 
-/* Admin console density, palette and focus states */
 .admin { background-color: #ECE7DC; color: #111D17; }
 .admin-sidebar { position: sticky; top: 0; align-self: start; height: 100vh; justify-content: flex-start; background: #111D17; }
 .admin-nav { flex: 1; }
@@ -785,7 +783,6 @@
   .admin-intro .admin-actions { flex-wrap: wrap; }
 }
 
-/* Admin copy stays projector-legible; badges and eyebrows remain compact. */
 .admin-identity__eyebrow, .admin-eyebrow, .admin-pill { font-size: 12px; }
 .admin-identity__context, .admin-nav__link, .admin-help, .admin-topbar__crumb,
 .admin-topbar__account, .admin-intro__copy p, .admin-metric__label,

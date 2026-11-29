@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
+import FarmDiscoveryMap from '../components/FarmDiscoveryMap.jsx';
 
 const FARMS = [
   {
     id: 'hiraya',
+    categoryKey: 'fruit-picking',
     category: 'Fruit picking',
     rating: '4.9',
     reviews: 128,
@@ -16,10 +18,13 @@ const FARMS = [
     slots: '8 slots',
     time: '9:00 AM',
     price: 650,
+    latitude: 13.9411,
+    longitude: 121.1631,
     photo: '/images/story/farm-growers.jpg',
   },
   {
     id: 'luntian',
+    categoryKey: 'farm-to-table',
     category: 'Farm-to-table',
     rating: '4.8',
     reviews: 86,
@@ -30,10 +35,13 @@ const FARMS = [
     slots: '6 slots',
     time: '11:00 AM',
     price: 950,
+    latitude: 14.2306,
+    longitude: 120.9746,
     photo: '/images/story/farm-landscape.jpg',
   },
   {
     id: 'bukid',
+    categoryKey: 'workshops',
     category: 'Workshops',
     rating: '4.9',
     reviews: 64,
@@ -44,10 +52,13 @@ const FARMS = [
     slots: '10 slots',
     time: '10:00 AM',
     price: 450,
+    latitude: 14.0683,
+    longitude: 121.3256,
     photo: '/images/story/farm-landscape.jpg',
   },
   {
     id: 'sinta',
+    categoryKey: 'farm-tours',
     category: 'Farm tours',
     rating: '4.7',
     reviews: 52,
@@ -58,16 +69,10 @@ const FARMS = [
     slots: '12 slots',
     time: '2:00 PM',
     price: 350,
+    latitude: 13.9036,
+    longitude: 121.0507,
     photo: '/images/story/farm-growers.jpg',
   },
-];
-
-const MAP_PLACES = [
-  { key: 'silang', label: 'SILANG' },
-  { key: 'calamba', label: 'CALAMBA' },
-  { key: 'lipa', label: 'LIPA CITY' },
-  { key: 'sanpablo', label: 'SAN PABLO' },
-  { key: 'cuenca', label: 'CUENCA' },
 ];
 
 const sortOptions = [
@@ -79,7 +84,10 @@ const sortOptions = [
 ];
 
 export default function DiscoveryPage() {
-  const [selectedFarm, setSelectedFarm] = useState(FARMS[0]);
+  const [selectedFarmId, setSelectedFarmId] = useState(FARMS[0].id);
+  const [hoveredFarmId, setHoveredFarmId] = useState(null);
+  const [focusRequest, setFocusRequest] = useState(null);
+  const [mobileView, setMobileView] = useState('list');
   const [filtersShown, setFiltersShown] = useState(true);
   const [sortBy, setSortBy] = useState('recommended');
   const [form, setForm] = useState({
@@ -90,15 +98,61 @@ export default function DiscoveryPage() {
     price: 'any',
     rating: 'any',
   });
+  const cardRefs = useRef(new Map());
+  const focusSeqRef = useRef(0);
 
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
-  const sortedFarms = [...FARMS].sort((a, b) => {
-    if (sortBy === 'rating') return Number(b.rating) - Number(a.rating);
-    if (sortBy === 'price-asc') return a.price - b.price;
-    if (sortBy === 'price-desc') return b.price - a.price;
-    if (sortBy === 'slots') return Number.parseInt(b.slots, 10) - Number.parseInt(a.slots, 10);
-    return 0;
-  });
+
+  const sortedFarms = useMemo(() => {
+    const query = form.location.trim().toLowerCase();
+    const filtered = FARMS.filter((farm) => {
+      if (query && query !== 'any location') {
+        const haystack = `${farm.name} ${farm.location} ${farm.experience}`.toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      if (form.experience !== 'all' && farm.categoryKey !== form.experience) return false;
+      if (form.price === 'under-500' && farm.price >= 500) return false;
+      if (form.price === '500-800' && (farm.price < 500 || farm.price > 800)) return false;
+      if (form.price === 'over-800' && farm.price <= 800) return false;
+      if (form.rating !== 'any' && Number(farm.rating) < Number(form.rating)) return false;
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === 'rating') return Number(b.rating) - Number(a.rating);
+      if (sortBy === 'price-asc') return a.price - b.price;
+      if (sortBy === 'price-desc') return b.price - a.price;
+      if (sortBy === 'slots') return Number.parseInt(b.slots, 10) - Number.parseInt(a.slots, 10);
+      return 0;
+    });
+  }, [form.experience, form.location, form.price, form.rating, sortBy]);
+
+  const requestMapFocus = (farmId, { openPopup = false, zoom = 11 } = {}) => {
+    focusSeqRef.current += 1;
+    setFocusRequest({ farmId, openPopup, zoom, seq: focusSeqRef.current });
+  };
+
+  const handleSelectFarm = (farm, { fromMap = false } = {}) => {
+    setSelectedFarmId(farm.id);
+    if (fromMap) {
+      requestMapFocus(farm.id, { openPopup: true, zoom: 11 });
+      const cardEl = cardRefs.current.get(farm.id);
+      if (cardEl && cardEl.offsetParent !== null) {
+        cardEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    } else {
+      requestMapFocus(farm.id, { openPopup: true, zoom: 11 });
+    }
+  };
+
+  const handleCardHover = (farm) => {
+    setHoveredFarmId(farm.id);
+    requestMapFocus(farm.id, { openPopup: false, zoom: 11 });
+  };
+
+  const handleCardLeave = () => {
+    setHoveredFarmId(null);
+  };
 
   return (
     <Layout>
@@ -279,7 +333,7 @@ export default function DiscoveryPage() {
                   </div>
                 </div>
 
-                <button className="button button--primary price-rating-panel__apply" type="submit">
+                <button className="button button--primary price-rating-panel__apply" type="button">
                   <Icon className="button__icon" name="search" />
                   Apply filters
                 </button>
@@ -292,26 +346,68 @@ export default function DiscoveryPage() {
             </section>
           )}
 
-          <div className="results-layout">
+          <div className="discovery-mobile-toggle" role="tablist" aria-label="Discovery view">
+            <button
+              className={`discovery-mobile-toggle__btn${mobileView === 'list' ? ' is-active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={mobileView === 'list'}
+              onClick={() => setMobileView('list')}
+            >
+              <Icon name="sliders" />
+              List view ({sortedFarms.length})
+            </button>
+            <button
+              className={`discovery-mobile-toggle__btn${mobileView === 'map' ? ' is-active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={mobileView === 'map'}
+              onClick={() => setMobileView('map')}
+            >
+              <Icon name="pin" />
+              Map view
+            </button>
+          </div>
+
+          <div
+            className={`results-layout${
+              mobileView === 'map' ? ' results-layout--mobile-map' : ' results-layout--mobile-list'
+            }`}
+          >
             <section className="farm-results" aria-labelledby="results-heading">
               <div className="farm-results__meta">
                 <h2 className="farm-results__count" id="results-heading">
-                  {FARMS.length} farms for your Saturday
+                  {sortedFarms.length} {sortedFarms.length === 1 ? 'farm' : 'farms'} available
                 </h2>
                 <label className="sort-control"><span>Sort by:</span><span className="sort-control__select-wrap"><select className="sort-control__select" value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort farms">{sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><span className="sort-control__chevron" aria-hidden="true">⌄</span></span></label>
               </div>
 
               <div className="farm-results__list">
+                {sortedFarms.length === 0 && (
+                  <p className="farm-results__note">
+                    No farms match your current filters. Clear filters to see all verified farms.
+                  </p>
+                )}
                 {sortedFarms.map((farm) => (
                   <article
                     key={farm.id}
-                    className={`farm-card${selectedFarm.id === farm.id ? ' is-selected' : ''}`}
+                    ref={(node) => {
+                      if (node) cardRefs.current.set(farm.id, node);
+                      else cardRefs.current.delete(farm.id);
+                    }}
+                    className={`farm-card${selectedFarmId === farm.id ? ' is-selected' : ''}`}
+                    onClick={() => handleSelectFarm(farm)}
+                    onMouseEnter={() => handleCardHover(farm)}
+                    onMouseLeave={handleCardLeave}
                   >
                     <button
                       className="farm-card__photography"
                       type="button"
                       aria-label={`Show ${farm.name} on the map`}
-                      onClick={() => setSelectedFarm(farm)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleSelectFarm(farm);
+                      }}
                     >
                       <img
                         src={farm.photo}
@@ -343,7 +439,11 @@ export default function DiscoveryPage() {
                           <span className="availability-and-price__unit">/ guest</span>
                         </p>
                       </div>
-                      <Link className="button button--ghost" to="/experiences">
+                      <Link
+                        className="button button--ghost"
+                        to="/farm"
+                        onClick={(event) => event.stopPropagation()}
+                      >
                         View farm &amp; sessions
                       </Link>
                     </div>
@@ -356,96 +456,16 @@ export default function DiscoveryPage() {
               </p>
             </section>
 
-            <aside className="interactive-farm-map" aria-label="Map of farms">
-              <div className="map-geography">
-                <svg
-                  className="map-geography__roads"
-                  viewBox="0 0 682 785"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path d="M-20 250C120 300 240 250 340 300S560 420 710 340" fill="none" stroke="#d8c9a6" strokeWidth="8" />
-                  <path d="M120 -20C160 180 150 420 60 810" fill="none" stroke="#d8c9a6" strokeWidth="7" />
-                  <path d="M330 785C360 620 480 470 710 430" fill="none" stroke="#d8c9a6" strokeWidth="6" />
-                </svg>
-
-                <span className="map-geography__lake" aria-hidden="true">
-                  Taal Lake
-                </span>
-
-                {[1, 2, 3, 4, 5, 6, 7].map((index) => (
-                  <span
-                    key={index}
-                    className={`cultivated-land cultivated-land--${index}`}
-                    aria-hidden="true"
-                  />
-                ))}
-
-                {MAP_PLACES.map((place) => (
-                  <p key={place.key} className={`map-place-name map-place-name--${place.key}`}>
-                    {place.label}
-                  </p>
-                ))}
-
-                {FARMS.map((farm, index) => (
-                  <button
-                    key={farm.id}
-                    className={`map-price-marker map-price-marker--${farm.price}${
-                      selectedFarm.id === farm.id ? ' is-active' : ''
-                    }`}
-                    type="button"
-                    aria-label={`Farm at ${farm.price} pesos per guest`}
-                    style={{ zIndex: 3 + index }}
-                    onClick={() => setSelectedFarm(farm)}
-                  >
-                    <Icon name="sprout" />₱{farm.price}
-                  </button>
-                ))}
-
-                <div className="selected-farm-preview">
-                  <img
-                    className="selected-farm-preview__photo"
-                    src={selectedFarm.photo}
-                    alt=""
-                    width="66"
-                    height="50"
-                    loading="lazy"
-                  />
-                  <div className="selected-farm-preview__summary">
-                    <p className="selected-farm-preview__name">{selectedFarm.name}</p>
-                    <p className="selected-farm-preview__meta">
-                      {selectedFarm.rating} &middot; {selectedFarm.category}
-                    </p>
-                    <Link className="selected-farm-preview__link" to="/experiences">
-                      View farm &amp; sessions
-                      <Icon name="arrow" />
-                    </Link>
-                  </div>
-                </div>
-
-                <button className="map-action map-action--search-area" type="button">
-                  <Icon name="rotate" />
-                  Search this area
-                </button>
-
-                <div className="map-controls">
-                  <button className="map-control" type="button" aria-label="Zoom in">
-                    <Icon name="plus" />
-                  </button>
-                  <button className="map-control" type="button" aria-label="Zoom out">
-                    <Icon name="minus" />
-                  </button>
-                  <button className="map-control" type="button" aria-label="Recenter the map">
-                    <Icon name="locate" />
-                  </button>
-                </div>
-
-                <div className="map-legend">
-                  <Icon className="map-legend__icon" name="sprout" />
-                  <p className="map-legend__label">Verified local farm</p>
-                  <p className="map-legend__note">&middot; Prices per person</p>
-                </div>
-              </div>
+            <aside className="interactive-farm-map" aria-label="Interactive map of verified farms">
+              <FarmDiscoveryMap
+                farms={sortedFarms}
+                selectedFarmId={selectedFarmId}
+                hoveredFarmId={hoveredFarmId}
+                focusRequest={focusRequest}
+                isVisible={mobileView === 'map'}
+                onSelectFarm={handleSelectFarm}
+                onHoverFarm={setHoveredFarmId}
+              />
             </aside>
           </div>
         </div>

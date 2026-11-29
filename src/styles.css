@@ -141,8 +141,6 @@ a {
   border-radius: 4px;
 }
 
-/* Shared icon sizing: every icon is an inline SVG using <use>.
-   Kept at element specificity so the per-icon classes below win. */
 svg {
   width: 16px;
   height: 16px;
@@ -150,7 +148,6 @@ svg {
   color: inherit;
 }
 
-/* The sprite itself must never render as a block */
 .icon-sprite {
   position: absolute;
   width: 0;
@@ -247,7 +244,6 @@ svg {
   color: #84352a;
 }
 
-/* Form field: label + input, stacked with a 7px gap (Auto Layout) */
 .form-field {
   display: flex;
   flex: 1 1 0;
@@ -1959,7 +1955,6 @@ select.input__control {
   }
 }
 
-/* Application-wide legibility and compact spacing pass */
 .page-shell { gap: var(--space-5); padding: var(--space-6) var(--page-gutter) var(--space-8); }
 .auth-shell { padding: var(--space-6) var(--page-gutter) var(--space-8); }
 .site-footer__inner { padding-block: var(--space-4); }
@@ -4112,7 +4107,6 @@ fieldset.checkout-section {
   color: var(--color-ink);
 }
 
-/* Owner workspace hides the tourist header and footer */
 body.is-console .site-header,
 body.is-console .service-footer {
   display: none;
@@ -4251,7 +4245,6 @@ body.is-console .service-footer {
     align-items: flex-start;
   }
 
-  /* Console becomes a single column with a scrollable nav */
   .console {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -4324,7 +4317,6 @@ body.is-console .service-footer {
   }
 }
 
-/* Home view - rebuilt to match the Figma frame */
 .home-hero__eyebrow {
   color: var(--color-brand);
 }
@@ -4700,7 +4692,6 @@ body.is-console .service-footer {
   }
 }
 
-/* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
 
   *,
@@ -4711,13 +4702,6 @@ body.is-console .service-footer {
   }
 }
 
-/* ============================================================
-   Visual hierarchy upgrade: bolder headers, warm stone bands,
-   harvest-amber primary actions, crisper data and status pills.
-   Layout, markup and copy are untouched: styling only.
-   ============================================================ */
-
-/* -- 1. Headings: high-contrast serif with tight tracking -------- */
 .home-hero__heading,
 .page-introduction__heading,
 .console-heading__title,
@@ -4791,7 +4775,6 @@ body.is-console .service-footer {
   line-height: 1.55;
 }
 
-/* -- 2. Eyebrow labels: crisp uppercase pills ------------------- */
 .eyebrow {
   display: inline-flex;
   align-items: center;
@@ -4832,7 +4815,6 @@ body.is-console .service-footer {
   color: var(--color-accent);
 }
 
-/* -- 3. Header bands: warm stone with a crisp pine rule --------- */
 .page-introduction,
 .console-heading,
 .home-hero {
@@ -4848,7 +4830,6 @@ body.is-console .service-footer {
   padding: var(--space-8);
 }
 
-/* -- 4. Primary calls to action: harvest amber ------------------ */
 .button--primary {
   height: 50px;
   padding: 0 26px;
@@ -4901,7 +4882,6 @@ body.is-console .service-footer {
   color: #ffffff;
 }
 
-/* -- 5. Surfaces: crisper borders, real depth ------------------ */
 .experience-card,
 .showcase-card,
 .farm-card,
@@ -4944,7 +4924,6 @@ body.is-console .service-footer {
   border: 1px solid #D6CFC2;
 }
 
-/* -- 6. Data that scans: prices, ratings, stat values ---------- */
 .experience-card__price,
 .availability-and-price__price,
 .session-card__price,
@@ -4997,7 +4976,6 @@ body.is-console .service-footer {
   color: var(--color-brand);
 }
 
-/* -- 7. Status pills: emerald / amber / coral ------------------- */
 .booking-status {
   padding: 4px 11px;
   border: 1px solid transparent;
@@ -5040,7 +5018,6 @@ body.is-console .service-footer {
   color: var(--color-danger);
 }
 
-/* -- 8. Navigation: pill states and a crisper header ----------- */
 .site-header {
   border-bottom: 1px solid var(--color-border);
   box-shadow: 0 1px 0 rgba(17, 29, 23, 0.04), 0 6px 18px rgba(17, 29, 23, 0.05);
@@ -5080,7 +5057,6 @@ body.is-console .service-footer {
   font-weight: 800;
 }
 
-/* -- 9. Form inputs: crisper borders, stronger labels ---------- */
 .form-field__label,
 .form-label,
 .checkout-label {
@@ -5111,7 +5087,6 @@ body.is-console .service-footer {
   outline: none;
 }
 
-/* -- 10. Owner and admin workspace headings ------------------- */
 .console-topbar,
 .admin-topbar {
   border-bottom: 1px solid var(--color-border);
@@ -5123,7 +5098,6 @@ body.is-console .service-footer {
   color: var(--color-brand);
 }
 
-/* Owner workspace refinements */
 .console-navigation__link.is-active { color: #fff; }
 .console-navigation__link:hover { background-color: #f3efe6; }
 .console-navigation__link.is-active:hover { background-color: #173828; color: #fff; }
@@ -5194,7 +5168,6 @@ body.is-console .service-footer {
 .console-topbar { border-bottom: 1px solid #d6cfc2; }
 .console-panel .console-heading { border: 1px solid #d6cfc2; }
 
-/* High-density owner workspaces */
 .owner-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .owner-kpi-grid article { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 62px; padding: 12px 15px; border: 1px solid #d6cfc2; border-radius: 9px; background: #fff; }
 .owner-kpi-grid span { color: #5d665c; font-size: 12px; font-weight: 600; }
@@ -5628,7 +5601,6 @@ body.is-console .service-footer {
 .checkout-receipt__ticket svg { width: 220px; height: 220px; }
 @media (max-width: 700px) { .checkout-receipt { grid-template-columns: minmax(0, 1fr); } }
 
-/* Full-bleed homepage farm hero */
 .home-page-shell { gap: 18px; padding-top: 0; }
 .home-hero {
   position: relative;
@@ -5688,7 +5660,6 @@ body.is-console .service-footer {
   .home-search { grid-template-columns: minmax(0, 1fr); margin-top: -28px; padding: 14px; }
 }
 
-/* Hero contrast, featured farm card, and below-fold spacing polish */
 .home-hero { min-height: 470px; }
 .home-hero__copy { max-width: 42rem; gap: 16px; }
 .home-hero__description { max-width: 36rem; color: #F3EFE6; font-size: 18px; line-height: 1.5; }
@@ -5731,7 +5702,6 @@ body.is-console .service-footer {
   .home-search { margin-top: -28px; transform: translateY(-14px); }
 }
 
-/* Final homepage contrast and viewport alignment corrections */
 html { overflow-x: clip; }
 .home-page-shell { padding-top: 0; }
 .home-hero { min-height: 470px; padding-block: 40px; }
@@ -5747,7 +5717,6 @@ html { overflow-x: clip; }
   .home-hero { min-height: 600px; padding-block: 34px; }
 }
 
-/* Editorial homepage hero frame and final contrast */
 .home-hero {
   width: calc(100vw - 32px);
   min-height: 470px;
@@ -5792,7 +5761,6 @@ html { overflow-x: clip; }
   .home-hero__media .home-hero__label { right: 14px; bottom: 52px; }
 }
 
-/* Keep the proof row clear of the overlapping search card. */
 .home-hero__copy { gap: 12px; transform: translateY(-12px); }
 .home-proof { margin-top: 4px; }
 .home-proof__title { color: #FFFFFF; text-shadow: 0 1px 5px rgba(0,0,0,.5); }
@@ -5806,7 +5774,6 @@ html { overflow-x: clip; }
   .home-search { margin-top: -18px; transform: translateY(-8px); }
 }
 
-/* Final application-wide legibility overrides */
 small, dt, dd, th, td { font-size: 14px; }
 input, select, textarea { font-size: 15px; color: #2A352F; }
 button:not(.booking-status):not(.status-pill):not(.admin-pill), .link-button, a.link-button { font-size: max(14px, 1em); }
@@ -5867,7 +5834,6 @@ button:not(.booking-status):not(.status-pill):not(.admin-pill), .link-button, a.
   text-shadow: 0 1px 5px rgba(0,0,0,.75);
 }
 
-/* Auth & login panel unification */
 .auth-story .auth-story__eyebrow {
   color: #F4A261;
 }
@@ -5918,7 +5884,6 @@ button:not(.booking-status):not(.status-pill):not(.admin-pill), .link-button, a.
   .impact-dialog__farms strong { text-align: left; }
 }
 
-/* Lightweight, transform-only motion keeps browsing responsive. */
 .button,
 .admin-button,
 .booking-tabs__tab,
@@ -6043,3 +6008,4 @@ textarea,
     transition-duration: .01ms !important;
   }
 }
+
