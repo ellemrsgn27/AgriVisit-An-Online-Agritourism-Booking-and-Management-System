@@ -64,10 +64,10 @@ export default function AdminModerationPage() {
                 type="button"
                 className="admin-list__row"
                 style={{
-                  border: '1px solid #e1e4da',
+                  border: '1px solid var(--color-border)',
                   borderRadius: 8,
                   padding: 14,
-                  background: item.id === active ? '#f7f6f0' : '#fff',
+                  background: item.id === active ? 'var(--color-surface-subtle)' : 'var(--color-surface)',
                   textAlign: 'left',
                   cursor: 'pointer',
                 }}

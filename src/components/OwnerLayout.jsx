@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import { farm } from '../services/agriData.js';
-import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3 } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext.jsx';
+import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon } from 'lucide-react';
 
 const navIcons = {
   Overview: LayoutDashboard,
@@ -30,6 +31,8 @@ const menu = [
 ];
 
 export default function OwnerLayout({ title, children }) {
+  const { theme, toggleTheme } = useTheme();
+
   useEffect(() => {
     document.body.classList.add('is-console');
     return () => document.body.classList.remove('is-console');
@@ -79,6 +82,19 @@ export default function OwnerLayout({ title, children }) {
           </p>
           <div className="console-topbar__actions">
             <span className="booking-status booking-status--valid">{farm.status}</span>
+            <button
+              className="theme-toggle"
+              type="button"
+              aria-label="Toggle dark mode"
+              aria-pressed={theme === 'dark'}
+              onClick={toggleTheme}
+            >
+              {theme === 'dark' ? (
+                <Sun size={18} strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Moon size={18} strokeWidth={1.8} aria-hidden="true" />
+              )}
+            </button>
           </div>
         </header>
 

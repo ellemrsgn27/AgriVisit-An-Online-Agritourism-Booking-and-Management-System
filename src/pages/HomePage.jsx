@@ -201,7 +201,7 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="home-cards">
+          <div className="home-cards" key={activeCategory}>
             {visible.map((item) => (
               <article className="experience-card" key={item.id}>
                 <div className="experience-card__media">

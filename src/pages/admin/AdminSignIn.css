@@ -202,10 +202,11 @@
 
 .admin-signin__top {
   border-bottom-color: var(--color-border);
+  background-color: var(--color-surface);
 }
 
 .admin-brand--light {
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .admin-signin__photo::after {
@@ -215,7 +216,7 @@
 .admin-signin__badge {
   background-color: var(--color-stone-band);
   font-weight: 700;
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .admin-signin__eyebrow {
@@ -245,7 +246,7 @@
   background-color: var(--color-accent-soft);
   font-weight: 800;
   letter-spacing: 0.1em;
-  color: #8a3d10;
+  color: var(--color-accent-ink);
 }
 
 .admin-signin__form .admin-note {
@@ -258,7 +259,7 @@
 }
 
 .admin-signin .admin-callout svg {
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .admin-signin .admin-button--primary {
@@ -278,6 +279,7 @@
 }
 
 .admin-signin__badge, .admin-signin__eyebrow { font-size: 12px; }
-.admin-signin__roots, .admin-signin__footer, .admin-signin__footer a { font-size: 14px; color: #2A352F; }
+.admin-signin__roots { font-size: 14px; color: #f3efe6; }
+.admin-signin__footer, .admin-signin__footer a { font-size: 14px; color: var(--color-ink-muted); }
 .admin-signin .admin-field label { font-size: 14px; }
 .admin-signin .admin-field input { font-size: 15px; }

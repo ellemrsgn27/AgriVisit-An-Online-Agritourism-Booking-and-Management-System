@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
+import { useTheme } from '../context/ThemeContext.jsx';
 import Icon from './Icon.jsx';
-import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings } from 'lucide-react';
+import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings, Sun, Moon } from 'lucide-react';
 import './AdminLayout.css';
 
 const menu = [
@@ -14,6 +15,8 @@ const menu = [
 ];
 
 export default function AdminLayout({ title, crumb, children }) {
+  const { theme, toggleTheme } = useTheme();
+
   return (
     <div className="admin">
       <aside className="admin-sidebar">
@@ -53,6 +56,19 @@ export default function AdminLayout({ title, crumb, children }) {
         <header className="admin-topbar">
           <div className="admin-topbar__account">
             <NavLink className="admin-topbar__site" to="/">View website ↗</NavLink>
+            <button
+              className="theme-toggle"
+              type="button"
+              aria-label="Toggle dark mode"
+              aria-pressed={theme === 'dark'}
+              onClick={toggleTheme}
+            >
+              {theme === 'dark' ? (
+                <Sun size={18} strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Moon size={18} strokeWidth={1.8} aria-hidden="true" />
+              )}
+            </button>
             <span className="admin-topbar__bell" aria-hidden="true">
               <Icon name="bell" />
             </span>

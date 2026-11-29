@@ -67,7 +67,7 @@ export default function AdminSettingsPage() {
                 <div
                   key={row.label}
                   className="admin-list__row"
-                  style={{ borderTop: '1px solid #e1e4da', borderBottom: 0, paddingInline: 0 }}
+                  style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
                 >
                   <div style={{ flex: 1 }}>
                     <strong>{row.label}</strong>
@@ -135,7 +135,7 @@ export default function AdminSettingsPage() {
                 <div
                   key={row.label}
                   className="admin-list__row"
-                  style={{ borderTop: '1px solid #e1e4da', borderBottom: 0, paddingInline: 0 }}
+                  style={{ borderTop: '1px solid var(--color-border-soft)', borderBottom: 0, paddingInline: 0 }}
                 >
                   <div style={{ flex: 1 }}>
                     <strong>{row.label}</strong>

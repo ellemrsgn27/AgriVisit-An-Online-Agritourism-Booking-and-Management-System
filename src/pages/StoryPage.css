@@ -376,7 +376,7 @@
 
 .our-story__label, .our-story__eyebrow, .our-story__badge { font-size: 12px; }
 .our-story__figure figcaption, .our-story__credits,
-.our-story__body, .our-story__lead { font-size: 14px; color: #2A352F; }
+.our-story__body, .our-story__lead { font-size: 14px; color: var(--color-ink-soft); }
 .our-story__system { gap: 14px; padding: 40px 56px; }
 .our-story__closing { gap: 24px; padding: 40px 32px; }
 
@@ -392,10 +392,10 @@
 .our-story__guest,
 .our-story__system,
 .our-story__closing {
-  border: 1px solid #D6CFC2;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
-  background: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(17, 29, 23, 0.04);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .our-story__label {
@@ -404,10 +404,10 @@
   width: fit-content;
   padding: 5px 10px;
   border: 1px solid rgba(217, 107, 39, 0.3);
-  border-left: 3px solid #D96B27;
+  border-left: 3px solid var(--color-accent);
   border-radius: var(--radius-pill);
-  background: #FBE8DB;
-  color: #8A3D10;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -420,7 +420,7 @@
 .our-story__system-title,
 .our-story__card-title,
 .our-story__rule-title {
-  color: #111D17;
+  color: var(--color-ink);
   font-weight: 700;
   letter-spacing: -0.025em;
 }
@@ -456,8 +456,8 @@
 }
 
 .our-story__card {
-  border-color: #D6CFC2;
-  box-shadow: 0 2px 8px rgba(17, 29, 23, 0.04);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-card);
 }
 
 .our-story__button {
@@ -471,31 +471,31 @@
 
 .our-story__button--solid,
 .our-story__growers-copy .our-story__button--outline {
-  border: 1px solid #D96B27;
-  background: #D96B27;
-  color: #FFFFFF;
-  box-shadow: 0 3px 8px rgba(146, 66, 22, 0.2);
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  box-shadow: var(--shadow-cta);
 }
 
 .our-story__button--solid:hover,
 .our-story__growers-copy .our-story__button--outline:hover {
-  background: #C25C1E;
-  box-shadow: 0 4px 11px rgba(146, 66, 22, 0.24);
+  background: var(--color-accent-hover);
+  box-shadow: var(--shadow-cta);
   transform: translateY(-1px);
 }
 
 .our-story__button--outline {
-  border-color: #D6CFC2;
-  color: #173828;
+  border-color: var(--color-border);
+  color: var(--color-brand-text);
 }
 
 .our-story__figure figcaption {
-  color: #3F4A41;
+  color: var(--color-ink-muted);
 }
 
 .our-story__body,
 .our-story__lead {
-  color: #3F4A41;
+  color: var(--color-ink-soft);
 }
 
 @media (max-width: 900px) {

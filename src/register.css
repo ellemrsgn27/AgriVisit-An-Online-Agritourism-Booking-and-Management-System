@@ -104,9 +104,9 @@
   gap: var(--space-4);
   width: 100%;
   padding: 32px;
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: 16px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   box-shadow: var(--shadow-card);
 }
 
@@ -115,7 +115,7 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .reg-panel__heading {
@@ -145,9 +145,9 @@
   align-items: center;
   height: 48px;
   padding: 0 14px;
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   color: var(--color-ink-soft);
   font: inherit;
   font-size: 15px;
@@ -161,13 +161,13 @@
 
 .reg-role-card:hover {
   border-color: var(--color-brand);
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .reg-role-card.is-selected {
   background-color: var(--color-brand-soft);
   border-color: var(--color-brand);
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .reg-form {
@@ -197,9 +197,9 @@
 .reg-field input {
   height: 48px;
   padding: 0 14px;
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background-color: #ffffff;
+  background-color: var(--color-input-bg);
   font: inherit;
   font-size: 15px;
   font-weight: 500;
@@ -209,7 +209,7 @@
 
 .reg-field input:focus {
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(23, 56, 40, 0.12);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
   outline: none;
 }
 
@@ -244,7 +244,7 @@
 }
 
 .reg-check a {
-  color: var(--color-brand);
+  color: var(--color-brand-text);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -270,14 +270,14 @@
 
 .reg-button--primary {
   border: none;
-  background-color: #d96b27;
-  color: #ffffff;
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
   font-weight: 600;
   box-shadow: var(--shadow-cta);
 }
 
 .reg-button--primary:hover {
-  background-color: #c25b1c;
+  background-color: var(--color-accent-hover);
   transform: translateY(-1px);
 }
 
@@ -286,9 +286,9 @@
 }
 
 .reg-button--ghost {
-  border: 1px solid #d6cfc2;
-  background-color: #ffffff;
-  color: var(--color-brand);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  color: var(--color-brand-text);
 }
 
 .reg-button--ghost:hover {
@@ -318,9 +318,9 @@
 .reg-field select {
   height: 48px;
   padding: 0 14px;
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background-color: #ffffff;
+  background-color: var(--color-input-bg);
   font: inherit;
   font-size: 15px;
   font-weight: 500;
@@ -329,7 +329,7 @@
 
 .reg-field select:focus {
   border-color: var(--color-brand);
-  box-shadow: 0 0 0 3px rgba(23, 56, 40, 0.12);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
   outline: none;
 }
 
@@ -338,9 +338,9 @@
   flex-direction: column;
   gap: 8px;
   padding: 16px;
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
-  background-color: #ffffff;
+  background-color: var(--color-surface);
   font-size: 15px;
 }
 
@@ -351,7 +351,7 @@
 
 .reg-doc__pick {
   font-size: 15px;
-  color: var(--color-brand);
+  color: var(--color-brand-text);
   font-weight: 600;
   cursor: pointer;
 }
@@ -362,7 +362,7 @@
 
 .reg-review {
   padding: 16px;
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background-color: var(--color-brand-soft);
   color: var(--color-ink-soft);
@@ -371,7 +371,7 @@
 }
 
 .reg-review strong {
-  color: var(--color-brand);
+  color: var(--color-brand-text);
 }
 
 .reg-review p {
@@ -394,7 +394,7 @@
 
 .reg-pending-card {
   padding: var(--space-6);
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-xl);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-card);
@@ -402,7 +402,7 @@
 
 .reg-step {
   padding: var(--space-4);
-  border: 1px solid #d6cfc2;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   background-color: var(--color-surface);
 }

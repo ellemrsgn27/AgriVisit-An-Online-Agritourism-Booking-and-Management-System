@@ -34,7 +34,7 @@ export default function AdminApprovalsPage() {
           <p className="admin-metric__value">7</p>
           <p className="admin-metric__note">Permits and owner IDs</p>
         </article>
-        <article className="admin-metric" style={{ background: '#eaf0e4' }}>
+        <article className="admin-metric">
           <p className="admin-metric__label"><span>Review process</span></p>
           <p className="admin-note">
             Verify farm details, contact info, and documents before approving.
@@ -81,7 +81,7 @@ export default function AdminApprovalsPage() {
                 key={row.farm}
                 type="button"
                 className="admin-table__row"
-                style={{ ...columns, border: 0, background: row.farm === selected ? '#f7f6f0' : '#fff', textAlign: 'left', cursor: 'pointer' }}
+                style={{ ...columns, border: 0, background: row.farm === selected ? 'var(--color-surface-subtle)' : 'var(--color-surface)', textAlign: 'left', cursor: 'pointer' }}
                 onClick={() => setSelected(row.farm)}
               >
                 <strong>{row.farm}</strong>

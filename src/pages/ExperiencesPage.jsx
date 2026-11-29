@@ -127,7 +127,7 @@ export default function ExperiencesPage() {
           <label className="sort-control"><span>Sort by:</span><span className="sort-control__select-wrap"><select className="sort-control__select" value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort experiences">{sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><span className="sort-control__chevron" aria-hidden="true">⌄</span></span></label>
         </div>
 
-        <div className="experience-grid">
+        <div className="experience-grid" key={activeTab}>
           {visible.map((item) => (
             <article className="experience-card" key={item.id} data-category={item.category}>
               <img

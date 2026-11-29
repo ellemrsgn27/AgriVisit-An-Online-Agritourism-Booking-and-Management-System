@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
+import { useTheme } from '../context/ThemeContext.jsx';
 import Icon from './Icon.jsx';
 import '../layout.css';
 
 export default function Layout({ children }) {
   const [open, setOpen] = useState(false);
+  const { theme, toggleTheme } = useTheme();
 
   return (
     <>
@@ -58,16 +60,28 @@ export default function Layout({ children }) {
             </div>
           </nav>
 
-          <button
-            className="nav-toggle"
-            type="button"
-            aria-expanded={open}
-            aria-controls="primary-navigation"
-            aria-label={open ? 'Close menu' : 'Open menu'}
-            onClick={() => setOpen((value) => !value)}
-          >
-            <Icon name="menu" />
-          </button>
+          <div className="site-header__utilities">
+            <button
+              className="theme-toggle"
+              type="button"
+              aria-label="Toggle dark mode"
+              aria-pressed={theme === 'dark'}
+              onClick={toggleTheme}
+            >
+              <Icon key={theme} name={theme === 'dark' ? 'sun' : 'moon'} />
+            </button>
+
+            <button
+              className="nav-toggle"
+              type="button"
+              aria-expanded={open}
+              aria-controls="primary-navigation"
+              aria-label={open ? 'Close menu' : 'Open menu'}
+              onClick={() => setOpen((value) => !value)}
+            >
+              <Icon name="menu" />
+            </button>
+          </div>
         </div>
       </header>
 
