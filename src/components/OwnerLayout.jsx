@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { farm } from '../services/agriData.js';
 import { useTheme } from '../context/ThemeContext.jsx';
+import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
 import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon } from 'lucide-react';
 
 const navIcons = {
@@ -32,6 +33,7 @@ const menu = [
 
 export default function OwnerLayout({ title, children }) {
   const { theme, toggleTheme } = useTheme();
+  const [aviOpen, setAviOpen] = useState(false);
 
   useEffect(() => {
     document.body.classList.add('is-console');
@@ -83,6 +85,15 @@ export default function OwnerLayout({ title, children }) {
           <div className="console-topbar__actions">
             <span className="booking-status booking-status--valid">{farm.status}</span>
             <button
+              className="avi-trigger"
+              type="button"
+              aria-expanded={aviOpen}
+              onClick={() => setAviOpen(true)}
+            >
+              <AviEmblem className="avi-sparkle-icon" size={17} />
+              Ask AVI
+            </button>
+            <button
               className="theme-toggle"
               type="button"
               aria-label="Toggle dark mode"
@@ -100,6 +111,8 @@ export default function OwnerLayout({ title, children }) {
 
         <div className="console-panel is-active">{children}</div>
       </div>
+
+      <AviOwnerDrawer open={aviOpen} onClose={() => setAviOpen(false)} farmContext={farm} />
     </section>
   );
 }
