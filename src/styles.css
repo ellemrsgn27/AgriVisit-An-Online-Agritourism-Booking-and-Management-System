@@ -7242,3 +7242,17 @@ a.experience-card__body {
   }
 }
 
+.checkout-field-error {
+  margin: 4px 0 0;
+  color: var(--color-danger);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.guest-stepper__button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+

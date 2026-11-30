@@ -27,14 +27,19 @@ export default function LoginPage() {
     if (account.role === 'owner' && account.status === 'pending') return;
     if (account.status !== 'active') return;
 
-    const fromPath = location.state?.from?.pathname;
+    const from = location.state?.from;
+    const fromPath = from?.pathname;
     if (fromPath && fromPath !== '/login') {
       const canReturn =
-        (account.role === 'tourist' && fromPath.startsWith('/bookings')) ||
+        (account.role === 'tourist' &&
+          (fromPath.startsWith('/bookings') || fromPath.startsWith('/checkout'))) ||
         (account.role === 'owner' && fromPath.startsWith('/owner')) ||
         (account.role === 'admin' && fromPath.startsWith('/admin'));
       if (canReturn) {
-        navigate(fromPath, { replace: true });
+        navigate(`${fromPath}${from?.search || ''}`, {
+          replace: true,
+          state: from?.state,
+        });
         return;
       }
     }
@@ -82,13 +87,18 @@ export default function LoginPage() {
       return;
     }
 
-    const fromPath = location.state?.from?.pathname;
+    const from = location.state?.from;
+    const fromPath = from?.pathname;
     if (fromPath && fromPath !== '/login') {
       const canReturn =
-        (profile.role === 'tourist' && fromPath.startsWith('/bookings')) ||
+        (profile.role === 'tourist' &&
+          (fromPath.startsWith('/bookings') || fromPath.startsWith('/checkout'))) ||
         (profile.role === 'owner' && fromPath.startsWith('/owner'));
       if (canReturn) {
-        navigate(fromPath, { replace: true });
+        navigate(`${fromPath}${from?.search || ''}`, {
+          replace: true,
+          state: from?.state,
+        });
         return;
       }
     }

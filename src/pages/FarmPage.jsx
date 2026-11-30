@@ -186,7 +186,7 @@ export default function FarmPage() {
                                 {slot.slotsLeft > 0 ? (
                                   <Link
                                     className="button button--primary"
-                                    to="/checkout"
+                                    to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(experience.id)}&slotId=${encodeURIComponent(slot.id)}`}
                                     state={{
                                       farm: {
                                         id: farm.id,
@@ -267,7 +267,7 @@ export default function FarmPage() {
                   {firstBookable ? (
                     <Link
                       className="button button--primary booking-summary__cta"
-                      to="/checkout"
+                      to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(firstBookable.experience.id)}&slotId=${encodeURIComponent(firstBookable.slot.id)}`}
                       state={{
                         farm: {
                           id: farm.id,

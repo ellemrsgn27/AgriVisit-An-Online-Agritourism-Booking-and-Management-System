@@ -155,6 +155,21 @@ as $$
   );
 $$;
 
+create or replace function public.has_booked_slot(target_slot_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.bookings
+    where slot_id = target_slot_id
+      and tourist_id = auth.uid()
+  );
+$$;
+
 revoke all on function
   public.is_admin(),
   public.current_account_role(),
@@ -163,7 +178,8 @@ revoke all on function
   public.owns_experience(uuid),
   public.is_booking_tourist(uuid),
   public.is_booking_farm_owner(uuid),
-  public.farm_approval_unchanged(uuid, text, timestamptz, uuid)
+  public.farm_approval_unchanged(uuid, text, timestamptz, uuid),
+  public.has_booked_slot(uuid)
 from public;
 
 grant execute on function
@@ -174,7 +190,8 @@ grant execute on function
   public.owns_experience(uuid),
   public.is_booking_tourist(uuid),
   public.is_booking_farm_owner(uuid),
-  public.farm_approval_unchanged(uuid, text, timestamptz, uuid)
+  public.farm_approval_unchanged(uuid, text, timestamptz, uuid),
+  public.has_booked_slot(uuid)
 to anon, authenticated;
 
 -- 3. Sync new auth.users sign-ups into public.accounts
@@ -396,6 +413,13 @@ create policy "experience_slots_select_public"
     )
   );
 
+drop policy if exists "experience_slots_select_booked_tourist" on public.experience_slots;
+create policy "experience_slots_select_booked_tourist"
+  on public.experience_slots
+  for select
+  to authenticated
+  using (public.has_booked_slot(id));
+
 drop policy if exists "experience_slots_owner_all" on public.experience_slots;
 create policy "experience_slots_owner_all"
   on public.experience_slots
@@ -466,7 +490,10 @@ create policy "bookings_update_tourist"
   on public.bookings
   for update
   to authenticated
-  using (tourist_id = auth.uid())
+  using (
+    tourist_id = auth.uid()
+    and status in ('pending', 'confirmed')
+  )
   with check (
     tourist_id = auth.uid()
     and status in ('pending', 'cancelled')
@@ -570,3 +597,78 @@ create policy "tickets_admin_all"
   to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+-- 6. Keep experience_slots.booked_count synchronized with bookings
+create or replace function public.sync_slot_booked_count()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  was_active boolean;
+  is_active boolean;
+begin
+  if tg_op = 'INSERT' then
+    if new.status in ('pending', 'confirmed', 'completed') then
+      update public.experience_slots
+      set booked_count = booked_count + new.guests
+      where id = new.slot_id;
+    end if;
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    was_active := old.status in ('pending', 'confirmed', 'completed');
+    is_active := new.status in ('pending', 'confirmed', 'completed');
+
+    if old.slot_id = new.slot_id then
+      if was_active and not is_active then
+        update public.experience_slots
+        set booked_count = greatest(0, booked_count - old.guests)
+        where id = old.slot_id;
+      elsif not was_active and is_active then
+        update public.experience_slots
+        set booked_count = booked_count + new.guests
+        where id = new.slot_id;
+      elsif was_active and is_active and old.guests <> new.guests then
+        update public.experience_slots
+        set booked_count = greatest(0, booked_count + (new.guests - old.guests))
+        where id = new.slot_id;
+      end if;
+    else
+      if was_active then
+        update public.experience_slots
+        set booked_count = greatest(0, booked_count - old.guests)
+        where id = old.slot_id;
+      end if;
+      if is_active then
+        update public.experience_slots
+        set booked_count = booked_count + new.guests
+        where id = new.slot_id;
+      end if;
+    end if;
+    return new;
+  end if;
+
+  if tg_op = 'DELETE' then
+    if old.status in ('pending', 'confirmed', 'completed') then
+      update public.experience_slots
+      set booked_count = greatest(0, booked_count - old.guests)
+      where id = old.slot_id;
+    end if;
+    return old;
+  end if;
+
+  return null;
+end;
+$$;
+
+revoke all on function public.sync_slot_booked_count() from public, anon, authenticated;
+
+drop trigger if exists trg_sync_slot_booked_count on public.bookings;
+create trigger trg_sync_slot_booked_count
+  after insert or update of status, guests, slot_id or delete on public.bookings
+  for each row
+  execute function public.sync_slot_booked_count();
+
