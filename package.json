@@ -1,0 +1,9 @@
+{
+  "name": "agrivisit",
+  "private": true,
+  "scripts": {
+    "dev": "npm --prefix src run dev --",
+    "build": "npm --prefix src run build --",
+    "preview": "npm --prefix src run preview --"
+  }
+}

@@ -22,15 +22,14 @@
 
 ## Getting Started (Local Development)
 
-Because `package.json`, `index.html`, and `vite.config.js` reside inside the `src/` directory, navigate into `src/` first before installing dependencies or running the dev server:
+Install the app dependencies and start the dev server from the repository root:
 
 ```bash
-cd src
-npm install
+npm install --prefix src
 npm run dev
 ```
 
-To build for production or preview the production build locally (also from inside `src/`):
+To build for production or preview the production build locally:
 
 ```bash
 npm run build
