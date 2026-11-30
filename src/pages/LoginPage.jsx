@@ -1,10 +1,106 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
+import {
+  formatAuthError,
+  getDefaultRouteForAccount,
+  useAuth,
+} from '../context/AuthContext.jsx';
 
 export default function LoginPage() {
-  const [role, setRole] = useState('tourist');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user, account, loading, signIn, signOut } = useAuth();
+
+  const [role, setRole] = useState(location.state?.preferredRole === 'owner' ? 'owner' : 'tourist');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState(location.state?.notice || '');
+
+  const isPendingOwner = !loading && Boolean(user) && account?.role === 'owner' && account?.status === 'pending';
+
+  useEffect(() => {
+    if (loading || !user || !account) return;
+    if (account.role === 'owner' && account.status === 'pending') return;
+    if (account.status !== 'active') return;
+
+    const fromPath = location.state?.from?.pathname;
+    if (fromPath && fromPath !== '/login') {
+      const canReturn =
+        (account.role === 'tourist' && fromPath.startsWith('/bookings')) ||
+        (account.role === 'owner' && fromPath.startsWith('/owner')) ||
+        (account.role === 'admin' && fromPath.startsWith('/admin'));
+      if (canReturn) {
+        navigate(fromPath, { replace: true });
+        return;
+      }
+    }
+
+    navigate(getDefaultRouteForAccount(account), { replace: true });
+  }, [loading, user, account, location.state, navigate]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setSubmitting(true);
+
+    const { account: profile, error: signInError } = await signIn({ email, password });
+
+    if (signInError) {
+      setError(formatAuthError(signInError));
+      setSubmitting(false);
+      return;
+    }
+
+    if (!profile) {
+      await signOut();
+      setError('Your account profile could not be loaded. Please contact AgriVisit support.');
+      setSubmitting(false);
+      return;
+    }
+
+    if (profile.status === 'suspended') {
+      await signOut();
+      setError('This account has been suspended. Please contact an administrator.');
+      setSubmitting(false);
+      return;
+    }
+
+    if (profile.role === 'owner' && profile.status === 'pending') {
+      setRole('owner');
+      setNotice('Your farm owner account is pending administrator approval. Access to the owner workspace unlocks once approved.');
+      setSubmitting(false);
+      return;
+    }
+
+    if (profile.role === 'admin') {
+      navigate('/admin/overview', { replace: true });
+      return;
+    }
+
+    const fromPath = location.state?.from?.pathname;
+    if (fromPath && fromPath !== '/login') {
+      const canReturn =
+        (profile.role === 'tourist' && fromPath.startsWith('/bookings')) ||
+        (profile.role === 'owner' && fromPath.startsWith('/owner'));
+      if (canReturn) {
+        navigate(fromPath, { replace: true });
+        return;
+      }
+    }
+
+    navigate(getDefaultRouteForAccount(profile), { replace: true });
+  }
+
+  async function handleSignOut() {
+    setError('');
+    setNotice('');
+    await signOut();
+  }
 
   return (
     <Layout>
@@ -53,21 +149,71 @@ export default function LoginPage() {
               </button>
             </div>
 
-            <form className="auth-form" onSubmit={(event) => event.preventDefault()}>
+            {isPendingOwner && (
+              <div className="auth-alert auth-alert--warning" role="status">
+                <strong>Approval pending</strong>
+                <span>
+                  Signed in as {account.first_name} {account.last_name} ({account.email}). Your farm owner
+                  account is awaiting administrator approval before you can open the owner workspace.
+                </span>
+                <div className="auth-alert__actions">
+                  <Link className="auth-alert__action" to="/pending">
+                    View approval status →
+                  </Link>
+                  <button className="auth-alert__action" type="button" onClick={handleSignOut}>
+                    Log out
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {!isPendingOwner && notice && (
+              <div className="auth-alert auth-alert--warning" role="status">
+                <span>{notice}</span>
+              </div>
+            )}
+
+            {error && (
+              <div className="auth-alert auth-alert--error" role="alert">
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form className="auth-form" onSubmit={handleSubmit}>
               <div className="form-field">
                 <label className="form-field__label" htmlFor="login-email">
                   Email address
                 </label>
-                <input id="login-email" type="email" required />
+                <input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  disabled={submitting}
+                  required
+                />
               </div>
               <div className="form-field">
                 <label className="form-field__label" htmlFor="login-password">
                   Password
                 </label>
-                <input id="login-password" type="password" required />
+                <input
+                  id="login-password"
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={submitting}
+                  required
+                />
               </div>
-              <button className="button button--primary" type="submit">
-                {role === 'tourist' ? 'Log in as tourist' : 'Log in as farm owner'}
+              <button className="button button--primary" type="submit" disabled={submitting}>
+                {submitting
+                  ? 'Logging in…'
+                  : role === 'tourist'
+                    ? 'Log in as tourist'
+                    : 'Log in as farm owner'}
               </button>
             </form>
 
@@ -77,12 +223,6 @@ export default function LoginPage() {
             <p className="auth-hint">
               Want to host? <Link to="/register/owner">Register your farm →</Link>
             </p>
-
-            {role === 'owner' && (
-              <Link className="owner-home-link" to="/owner/overview">
-                Preview the farm owner workspace →
-              </Link>
-            )}
           </section>
         </div>
       </div>

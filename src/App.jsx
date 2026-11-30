@@ -25,6 +25,25 @@ import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx';
 import FarmPage from './pages/FarmPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
 import BookingsPage from './pages/BookingsPage.jsx';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+
+const TouristOnly = ({ children }) => (
+  <ProtectedRoute allowedRoles={['tourist']} redirectTo="/login">
+    {children}
+  </ProtectedRoute>
+);
+
+const OwnerOnly = ({ children }) => (
+  <ProtectedRoute allowedRoles={['owner']} redirectTo="/login">
+    {children}
+  </ProtectedRoute>
+);
+
+const AdminOnly = ({ children }) => (
+  <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/sign-in">
+    {children}
+  </ProtectedRoute>
+);
 
 export default function App() {
   return (
@@ -35,28 +54,28 @@ export default function App() {
       <Route path="/experiences" element={<ExperiencesPage />} />
       <Route path="/farm" element={<FarmPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
-      <Route path="/bookings" element={<BookingsPage />} />
+      <Route path="/bookings" element={<TouristOnly><BookingsPage /></TouristOnly>} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register/tourist" element={<TouristRegisterPage />} />
       <Route path="/register/owner" element={<OwnerRegisterPage />} />
       <Route path="/pending" element={<PendingApprovalPage />} />
       <Route path="/owner" element={<Navigate to="/owner/overview" replace />} />
-      <Route path="/owner/overview" element={<OwnerOverviewPage />} />
-      <Route path="/owner/farm-profile" element={<OwnerFarmProfilePage />} />
-      <Route path="/owner/experiences" element={<OwnerExperiencesPage />} />
-      <Route path="/owner/bookings" element={<OwnerBookingsPage />} />
-      <Route path="/owner/qr-checkin" element={<OwnerQrCheckinPage />} />
-      <Route path="/owner/reviews" element={<OwnerReviewsPage />} />
-      <Route path="/owner/revenue" element={<OwnerRevenuePage />} />
+      <Route path="/owner/overview" element={<OwnerOnly><OwnerOverviewPage /></OwnerOnly>} />
+      <Route path="/owner/farm-profile" element={<OwnerOnly><OwnerFarmProfilePage /></OwnerOnly>} />
+      <Route path="/owner/experiences" element={<OwnerOnly><OwnerExperiencesPage /></OwnerOnly>} />
+      <Route path="/owner/bookings" element={<OwnerOnly><OwnerBookingsPage /></OwnerOnly>} />
+      <Route path="/owner/qr-checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
+      <Route path="/owner/reviews" element={<OwnerOnly><OwnerReviewsPage /></OwnerOnly>} />
+      <Route path="/owner/revenue" element={<OwnerOnly><OwnerRevenuePage /></OwnerOnly>} />
       <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
       <Route path="/admin/sign-in" element={<AdminSignInPage />} />
-      <Route path="/admin/overview" element={<AdminOverviewPage />} />
-      <Route path="/admin/approvals" element={<AdminApprovalsPage />} />
-      <Route path="/admin/users" element={<AdminUsersPage />} />
-      <Route path="/admin/categories" element={<AdminCategoriesPage />} />
-      <Route path="/admin/moderation" element={<AdminModerationPage />} />
-      <Route path="/admin/reports" element={<AdminReportsPage />} />
-      <Route path="/admin/settings" element={<AdminSettingsPage />} />
+      <Route path="/admin/overview" element={<AdminOnly><AdminOverviewPage /></AdminOnly>} />
+      <Route path="/admin/approvals" element={<AdminOnly><AdminApprovalsPage /></AdminOnly>} />
+      <Route path="/admin/users" element={<AdminOnly><AdminUsersPage /></AdminOnly>} />
+      <Route path="/admin/categories" element={<AdminOnly><AdminCategoriesPage /></AdminOnly>} />
+      <Route path="/admin/moderation" element={<AdminOnly><AdminModerationPage /></AdminOnly>} />
+      <Route path="/admin/reports" element={<AdminOnly><AdminReportsPage /></AdminOnly>} />
+      <Route path="/admin/settings" element={<AdminOnly><AdminSettingsPage /></AdminOnly>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -1,8 +1,58 @@
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import { useAuth } from '../context/AuthContext.jsx';
 import '../register.css';
 
 export default function PendingApprovalPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user, account, role, status, loading, refreshAccount, signOut } = useAuth();
+  const [checking, setChecking] = useState(false);
+
+  const submitted = location.state?.submitted || null;
+  const needsEmailConfirmation = Boolean(location.state?.needsEmailConfirmation);
+
+  useEffect(() => {
+    if (loading || !user || !account) return;
+    if (role === 'owner' && status === 'active') {
+      navigate('/owner/overview', { replace: true });
+    }
+  }, [loading, user, account, role, status, navigate]);
+
+  const ownerName = account
+    ? `${account.first_name} ${account.last_name}`.trim()
+    : submitted
+      ? `${submitted.firstName} ${submitted.lastName}`.trim()
+      : 'Farm owner';
+  const ownerEmail = account?.email || submitted?.email || user?.email || '';
+  const farmTitle = submitted?.farmName || 'Farm owner account';
+  const farmLocation =
+    submitted?.farmCity || submitted?.farmProvince
+      ? [submitted.farmCity, submitted.farmProvince].filter(Boolean).join(', ')
+      : 'Pending farm verification';
+  const submittedDate = account?.created_at
+    ? new Date(account.created_at).toLocaleDateString('en-PH', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : 'Submitted today';
+
+  async function handleCheckStatus() {
+    setChecking(true);
+    const updated = await refreshAccount();
+    setChecking(false);
+    if (updated?.role === 'owner' && updated?.status === 'active') {
+      navigate('/owner/overview', { replace: true });
+    }
+  }
+
+  async function handleSignOut() {
+    await signOut();
+    navigate('/login', { replace: true });
+  }
+
   return (
     <Layout>
       <div className="reg-shell">
@@ -30,21 +80,30 @@ export default function PendingApprovalPage() {
             <p className="reg-panel__eyebrow">Farm registration · Under review</p>
             <h1 className="reg-panel__heading">Your next chapter is taking root.</h1>
             <p className="reg-panel__text">
-              Your owner account is created and your farm registration has been received. An administrator must approve
-              your farm before it goes public.
+              Your owner account is created and awaiting administrator review. An administrator must approve
+              your account before you can access the farm owner workspace.
             </p>
+
+            {needsEmailConfirmation && (
+              <div className="auth-alert auth-alert--warning" role="status">
+                <strong>Confirm your email address</strong>
+                <span>
+                  Please check {ownerEmail || 'your inbox'} to confirm your email before logging in again.
+                </span>
+              </div>
+            )}
 
             <div className="reg-pending-card">
               <p className="reg-pending-card__status">Pending administrator approval</p>
-              <h2 className="reg-pending-card__name">Amihan Terra</h2>
-              <p>FARM-0267 · Submitted 10 November 2026</p>
-              <p>Ella Reyes · Los Baños, Laguna</p>
-              <p>Decision updates: ella@amihanterra.ph</p>
+              <h2 className="reg-pending-card__name">{farmTitle}</h2>
+              <p>Account status: {status || 'pending'} · {submittedDate}</p>
+              <p>{ownerName} · {farmLocation}</p>
+              {ownerEmail && <p>Decision updates: {ownerEmail}</p>}
             </div>
 
             <div className="reg-step">
               <h3>01 · Submission received</h3>
-              <p>Farm details, contact information and verification documents are ready for review.</p>
+              <p>Owner account details and verification submission are recorded for review.</p>
             </div>
             <div className="reg-step is-current">
               <h3>02 · Administrator review · Current step</h3>
@@ -57,21 +116,36 @@ export default function PendingApprovalPage() {
 
             <h3 className="reg-section-title">Your farm is not public yet.</h3>
             <p className="reg-panel__text">
-              Experience publishing and accepting bookings stay unavailable while approval is pending. You can review your
-              submitted details and respond to administrator requests.
+              Experience publishing and accepting bookings stay unavailable while approval is pending.
             </p>
             <p className="reg-hint">
               If changes are requested, the decision notice will explain what to update. Verification documents remain
               restricted to administrators.
             </p>
 
-            <button className="reg-button reg-button--primary" type="button">
-              Review submitted details →
-            </button>
-            <Link className="reg-button reg-button--ghost" to="/login">
-              Return to log in
-            </Link>
-            <p className="reg-note">Example submission · No approval decision has been recorded.</p>
+            {user ? (
+              <>
+                <button
+                  className="reg-button reg-button--primary"
+                  type="button"
+                  onClick={handleCheckStatus}
+                  disabled={checking}
+                >
+                  {checking ? 'Checking approval status…' : 'Check approval status →'}
+                </button>
+                <button
+                  className="reg-button reg-button--ghost"
+                  type="button"
+                  onClick={handleSignOut}
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <Link className="reg-button reg-button--ghost" to="/login">
+                Return to log in
+              </Link>
+            )}
           </section>
         </div>
       </div>

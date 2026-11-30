@@ -1,11 +1,54 @@
-import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
+import { formatAuthError, useAuth } from '../../context/AuthContext.jsx';
 import '../../components/AdminLayout.css';
 import './AdminSignIn.css';
 
 export default function AdminSignInPage() {
-  const [note, setNote] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { user, account, loading, signIn, signOut } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(location.state?.notice || '');
+
+  useEffect(() => {
+    if (loading || !user || !account) return;
+    if (account.role === 'admin' && account.status === 'active') {
+      const target = location.state?.from?.pathname;
+      navigate(target && target.startsWith('/admin') && target !== '/admin/sign-in' ? target : '/admin/overview', {
+        replace: true,
+      });
+    }
+  }, [loading, user, account, location.state, navigate]);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setSubmitting(true);
+
+    const { account: profile, error: signInError } = await signIn({ email, password });
+
+    if (signInError) {
+      setError(formatAuthError(signInError));
+      setSubmitting(false);
+      return;
+    }
+
+    if (!profile || profile.role !== 'admin' || profile.status !== 'active') {
+      await signOut();
+      setError('This account does not have active administrator access.');
+      setSubmitting(false);
+      return;
+    }
+
+    const target = location.state?.from?.pathname;
+    navigate(target && target.startsWith('/admin') && target !== '/admin/sign-in' ? target : '/admin/overview', {
+      replace: true,
+    });
+  }
 
   return (
     <div className="admin-signin">
@@ -46,28 +89,44 @@ export default function AdminSignInPage() {
             </div>
           </div>
 
-          <form
-            className="admin-signin__fields"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setNote('Demo sign-in. Access is assigned through Users & roles.');
-            }}
-          >
+          {error && (
+            <div className="auth-alert auth-alert--error" role="alert">
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form className="admin-signin__fields" onSubmit={handleSubmit}>
             <div className="admin-field">
               <label htmlFor="admin-email">Administrator email</label>
-              <input id="admin-email" type="email" placeholder="you@agrivisit.ph" />
+              <input
+                id="admin-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@agrivisit.ph"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                disabled={submitting}
+                required
+              />
             </div>
             <div className="admin-field">
               <label htmlFor="admin-password">Password</label>
-              <input id="admin-password" type="password" placeholder="Enter your password" />
+              <input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                disabled={submitting}
+                required
+              />
             </div>
 
-            <button className="admin-button admin-button--primary" type="submit">
-              Sign in to administrator console &rarr;
+            <button className="admin-button admin-button--primary" type="submit" disabled={submitting}>
+              {submitting ? 'Signing in…' : 'Sign in to administrator console →'}
             </button>
           </form>
-
-          {note ? <p className="admin-note">{note}</p> : null}
 
           <p className="admin-note">
             Administrative actions are recorded in the activity log. Sessions follow the administrator

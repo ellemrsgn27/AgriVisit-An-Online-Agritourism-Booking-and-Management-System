@@ -1,13 +1,65 @@
+import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
 import '../register.css';
 
 export default function OwnerRegisterPage() {
   const navigate = useNavigate();
+  const { signUp } = useAuth();
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [farmName, setFarmName] = useState('');
+  const [farmAddress, setFarmAddress] = useState('');
+  const [farmCity, setFarmCity] = useState('');
+  const [farmProvince, setFarmProvince] = useState('');
+  const [farmIntro, setFarmIntro] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    navigate('/pending');
+    setError('');
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match. Please re-enter your password.');
+      return;
+    }
+
+    setSubmitting(true);
+    const { needsEmailConfirmation, error: signUpError } = await signUp({
+      firstName,
+      lastName,
+      email,
+      phone,
+      password,
+      role: 'owner',
+    });
+
+    if (signUpError) {
+      setError(formatAuthError(signUpError));
+      setSubmitting(false);
+      return;
+    }
+
+    navigate('/pending', {
+      replace: true,
+      state: {
+        submitted: {
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.trim(),
+          farmName: farmName.trim(),
+          farmCity: farmCity.trim(),
+          farmProvince: farmProvince.trim(),
+        },
+        needsEmailConfirmation,
+      },
+    });
   }
 
   return (
@@ -49,34 +101,96 @@ export default function OwnerRegisterPage() {
               </button>
             </div>
 
+            {error && (
+              <div className="auth-alert auth-alert--error" role="alert">
+                <span>{error}</span>
+              </div>
+            )}
+
             <form className="reg-form" onSubmit={handleSubmit}>
               <h2 className="reg-section-title">01 · Your account</h2>
               <div className="reg-row">
                 <div className="reg-field">
                   <label htmlFor="owner-first">First name</label>
-                  <input id="owner-first" type="text" placeholder="Your first name" required />
+                  <input
+                    id="owner-first"
+                    type="text"
+                    placeholder="Your first name"
+                    autoComplete="given-name"
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.target.value)}
+                    disabled={submitting}
+                    required
+                  />
                 </div>
                 <div className="reg-field">
                   <label htmlFor="owner-last">Last name</label>
-                  <input id="owner-last" type="text" placeholder="Your last name" required />
+                  <input
+                    id="owner-last"
+                    type="text"
+                    placeholder="Your last name"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(event) => setLastName(event.target.value)}
+                    disabled={submitting}
+                    required
+                  />
                 </div>
               </div>
               <div className="reg-field">
                 <label htmlFor="owner-email">Email address</label>
-                <input id="owner-email" type="email" placeholder="owner@example.com" required />
+                <input
+                  id="owner-email"
+                  type="email"
+                  placeholder="owner@example.com"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  disabled={submitting}
+                  required
+                />
               </div>
               <div className="reg-field">
                 <label htmlFor="owner-phone">Mobile number</label>
-                <input id="owner-phone" type="tel" placeholder="+63" required />
+                <input
+                  id="owner-phone"
+                  type="tel"
+                  placeholder="+63"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
+                  disabled={submitting}
+                  required
+                />
               </div>
               <div className="reg-row">
                 <div className="reg-field">
                   <label htmlFor="owner-password">Password</label>
-                  <input id="owner-password" type="password" placeholder="Create a password" minLength={12} required />
+                  <input
+                    id="owner-password"
+                    type="password"
+                    placeholder="Create a password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    disabled={submitting}
+                    required
+                  />
                 </div>
                 <div className="reg-field">
                   <label htmlFor="owner-confirm">Confirm password</label>
-                  <input id="owner-confirm" type="password" placeholder="Re-enter password" minLength={12} required />
+                  <input
+                    id="owner-confirm"
+                    type="password"
+                    placeholder="Re-enter password"
+                    autoComplete="new-password"
+                    minLength={12}
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    disabled={submitting}
+                    required
+                  />
                 </div>
               </div>
               <p className="reg-hint">Use at least 12 characters. Passwords are never shown to administrators.</p>
@@ -84,20 +198,52 @@ export default function OwnerRegisterPage() {
               <h2 className="reg-section-title">02 · Your farm</h2>
               <div className="reg-field">
                 <label htmlFor="farm-name">Farm name</label>
-                <input id="farm-name" type="text" placeholder="Your farm's public name" required />
+                <input
+                  id="farm-name"
+                  type="text"
+                  placeholder="Your farm's public name"
+                  value={farmName}
+                  onChange={(event) => setFarmName(event.target.value)}
+                  disabled={submitting}
+                  required
+                />
               </div>
               <div className="reg-field">
                 <label htmlFor="farm-address">Farm address</label>
-                <input id="farm-address" type="text" placeholder="Street / barangay and farm entrance" required />
+                <input
+                  id="farm-address"
+                  type="text"
+                  placeholder="Street / barangay and farm entrance"
+                  value={farmAddress}
+                  onChange={(event) => setFarmAddress(event.target.value)}
+                  disabled={submitting}
+                  required
+                />
               </div>
               <div className="reg-row">
                 <div className="reg-field">
                   <label htmlFor="farm-city">City / municipality</label>
-                  <input id="farm-city" type="text" placeholder="City or municipality" required />
+                  <input
+                    id="farm-city"
+                    type="text"
+                    placeholder="City or municipality"
+                    value={farmCity}
+                    onChange={(event) => setFarmCity(event.target.value)}
+                    disabled={submitting}
+                    required
+                  />
                 </div>
                 <div className="reg-field">
                   <label htmlFor="farm-province">Province</label>
-                  <input id="farm-province" type="text" placeholder="Province" required />
+                  <input
+                    id="farm-province"
+                    type="text"
+                    placeholder="Province"
+                    value={farmProvince}
+                    onChange={(event) => setFarmProvince(event.target.value)}
+                    disabled={submitting}
+                    required
+                  />
                 </div>
               </div>
               <div className="reg-field">
@@ -106,7 +252,14 @@ export default function OwnerRegisterPage() {
               </div>
               <div className="reg-field">
                 <label htmlFor="farm-intro">Farm introduction</label>
-                <input id="farm-intro" type="text" placeholder="What do you grow, and what can guests experience?" />
+                <input
+                  id="farm-intro"
+                  type="text"
+                  placeholder="What do you grow, and what can guests experience?"
+                  value={farmIntro}
+                  onChange={(event) => setFarmIntro(event.target.value)}
+                  disabled={submitting}
+                />
               </div>
 
               <h2 className="reg-section-title">03 · Verification documents</h2>
@@ -115,7 +268,7 @@ export default function OwnerRegisterPage() {
                   <strong>Business permit</strong>
                   <label className="reg-doc__pick">
                     Choose a document →
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" required />
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={submitting} required />
                   </label>
                   <span>PDF, JPG or PNG</span>
                 </div>
@@ -123,7 +276,7 @@ export default function OwnerRegisterPage() {
                   <strong>Owner identification</strong>
                   <label className="reg-doc__pick">
                     Choose a document →
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" required />
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={submitting} required />
                   </label>
                   <span>PDF, JPG or PNG</span>
                 </div>
@@ -133,11 +286,11 @@ export default function OwnerRegisterPage() {
               </p>
 
               <label className="reg-check">
-                <input type="checkbox" required />
+                <input type="checkbox" disabled={submitting} required />
                 <span>I confirm that I am authorized to register this farm and that the information is accurate.</span>
               </label>
               <label className="reg-check">
-                <input type="checkbox" required />
+                <input type="checkbox" disabled={submitting} required />
                 <span>
                   I agree to the <a href="#terms">Terms of service</a> and <a href="#privacy">Privacy policy</a>.
                 </span>
@@ -151,8 +304,8 @@ export default function OwnerRegisterPage() {
                 </p>
               </div>
 
-              <button className="reg-button reg-button--primary" type="submit">
-                Create owner account &amp; submit farm →
+              <button className="reg-button reg-button--primary" type="submit" disabled={submitting}>
+                {submitting ? 'Creating owner account…' : 'Create owner account & submit farm →'}
               </button>
               <Link className="reg-button reg-button--ghost" to="/login">
                 Already registered? Log in
