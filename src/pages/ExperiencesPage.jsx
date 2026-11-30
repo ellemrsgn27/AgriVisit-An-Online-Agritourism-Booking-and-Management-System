@@ -1,101 +1,101 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
-
-export const experiences = [
-  {
-    id: 'orchard-calamansi',
-    category: 'fruit-picking',
-    categoryLabel: 'Fruit picking',
-    farm: 'Hiraya Family Farm',
-    rating: 4.9,
-    name: 'Orchard walk & calamansi picking',
-    duration: '2 hours',
-    place: 'Lipa, Batangas',
-    price: 650,
-    slots: 8,
-    photo: '/images/story/farm-growers.jpg',
-    alt: 'A grower guiding visitors through a citrus orchard',
-  },
-  {
-    id: 'garden-lunch',
-    category: 'farm-to-table',
-    categoryLabel: 'Farm-to-table',
-    farm: 'Luntian Grove',
-    rating: 4.8,
-    name: 'From garden to lunch table',
-    duration: '3 hours',
-    place: 'Silang, Cavite',
-    price: 950,
-    slots: 6,
-    photo: '/images/story/farm-landscape.jpg',
-    alt: 'Green vegetable rows across a working farm',
-  },
-  {
-    id: 'seedling-workshop',
-    category: 'workshops',
-    categoryLabel: 'Workshops',
-    farm: 'Bukid & Bloom',
-    rating: 4.9,
-    name: 'Grow a little, learn a lot',
-    duration: '2 hours',
-    place: 'San Pablo, Laguna',
-    price: 450,
-    slots: 10,
-    photo: '/images/story/farm-landscape.jpg',
-    alt: 'Farmers tending green crop rows',
-  },
-  {
-    id: 'walking-tour',
-    category: 'farm-tours',
-    categoryLabel: 'Farm tours',
-    farm: 'Sinta Hills Farm',
-    rating: 4.7,
-    name: 'A walk through the working farm',
-    duration: '90 minutes',
-    place: 'Cuenca, Batangas',
-    price: 350,
-    slots: 12,
-    photo: '/images/story/farm-growers.jpg',
-    alt: 'Visitors walking through a citrus orchard with a grower',
-  },
-];
-
-const tabs = [
-  { id: 'all', label: 'All' },
-  { id: 'fruit-picking', label: 'Fruit picking' },
-  { id: 'farm-to-table', label: 'Farm-to-table' },
-  { id: 'workshops', label: 'Workshops' },
-  { id: 'farm-tours', label: 'Farm tours' },
-];
+import {
+  fetchCategories,
+  fetchPublishedExperiences,
+} from '../lib/catalog.js';
 
 const sortOptions = [
   { value: 'recommended', label: 'Recommended' },
-  { value: 'rating', label: 'Highest rated' },
   { value: 'price-asc', label: 'Price: Low to high' },
   { value: 'price-desc', label: 'Price: High to low' },
   { value: 'slots', label: 'Most available slots' },
+  { value: 'duration', label: 'Shortest duration' },
 ];
 
-function countFor(tabId) {
-  return tabId === 'all'
-    ? experiences.length
-    : experiences.filter((item) => item.category === tabId).length;
-}
-
 export default function ExperiencesPage() {
+  const [categories, setCategories] = useState([]);
+  const [experiences, setExperiences] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('all');
   const [sortBy, setSortBy] = useState('recommended');
 
-  const visible = experiences
-    .filter((item) => activeTab === 'all' || item.category === activeTab)
-    .sort((a, b) => {
-      if (sortBy === 'rating') return b.rating - a.rating;
-      if (sortBy === 'price-asc') return a.price - b.price;
-      if (sortBy === 'price-desc') return b.price - a.price;
-      if (sortBy === 'slots') return b.slots - a.slots;
-      return 0;
-    });
+  const loadExperiences = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    const [categoriesRes, experiencesRes] = await Promise.all([
+      fetchCategories(),
+      fetchPublishedExperiences(),
+    ]);
+
+    if (categoriesRes.error || experiencesRes.error) {
+      setError('We could not load farm experiences right now. Please try again.');
+    }
+
+    setCategories(categoriesRes.data);
+    setExperiences(experiencesRes.data);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError('');
+
+      const [categoriesRes, experiencesRes] = await Promise.all([
+        fetchCategories(),
+        fetchPublishedExperiences(),
+      ]);
+
+      if (!active) return;
+
+      if (categoriesRes.error || experiencesRes.error) {
+        setError('We could not load farm experiences right now. Please try again.');
+      }
+
+      setCategories(categoriesRes.data);
+      setExperiences(experiencesRes.data);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const tabs = useMemo(
+    () => [
+      { id: 'all', label: 'All' },
+      ...categories.map((category) => ({
+        id: category.slug,
+        label: category.name,
+      })),
+    ],
+    [categories]
+  );
+
+  const countFor = (tabId) =>
+    tabId === 'all'
+      ? experiences.length
+      : experiences.filter((item) => item.categorySlug === tabId).length;
+
+  const visible = useMemo(() => {
+    return experiences
+      .filter((item) => activeTab === 'all' || item.categorySlug === activeTab)
+      .sort((a, b) => {
+        if (sortBy === 'price-asc') return a.price - b.price;
+        if (sortBy === 'price-desc') return b.price - a.price;
+        if (sortBy === 'slots') return b.totalSlotsLeft - a.totalSlotsLeft;
+        if (sortBy === 'duration') return a.durationMinutes - b.durationMinutes;
+        return 0;
+      });
+  }, [experiences, activeTab, sortBy]);
 
   return (
     <Layout>
@@ -124,41 +124,96 @@ export default function ExperiencesPage() {
               </button>
             ))}
           </div>
-          <label className="sort-control"><span>Sort by:</span><span className="sort-control__select-wrap"><select className="sort-control__select" value={sortBy} onChange={(event) => setSortBy(event.target.value)} aria-label="Sort experiences">{sortOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select><span className="sort-control__chevron" aria-hidden="true">⌄</span></span></label>
+          <label className="sort-control">
+            <span>Sort by:</span>
+            <span className="sort-control__select-wrap">
+              <select
+                className="sort-control__select"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value)}
+                aria-label="Sort experiences"
+              >
+                {sortOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              <span className="sort-control__chevron" aria-hidden="true">⌄</span>
+            </span>
+          </label>
         </div>
 
-        <div className="experience-grid" key={activeTab}>
-          {visible.map((item) => (
-            <article className="experience-card" key={item.id} data-category={item.category}>
-              <img
-                className="experience-card__photo"
-                src={item.photo}
-                alt={item.alt}
-                width="360"
-                height="220"
-                loading="lazy"
-              />
-              <div className="experience-card__body">
-                <p className="experience-card__category">
-                  {item.categoryLabel} · {item.farm}
-                </p>
-                <h3 className="experience-card__name">{item.name}</h3>
-                <p className="experience-card__meta">
-                  {item.duration} · {item.place}
-                </p>
-                <div className="experience-card__footer">
-                  <p className="experience-card__price">
-                    ₱{item.price.toLocaleString('en-PH')} <span>/ guest</span>
+        {error && (
+          <div className="auth-alert auth-alert--error" role="alert">
+            <span>{error}</span>
+            <div className="auth-alert__actions">
+              <button className="auth-alert__action" type="button" onClick={loadExperiences}>
+                Try again
+              </button>
+            </div>
+          </div>
+        )}
+
+        {loading ? (
+          <p className="catalog-state" role="status">
+            Loading farm experiences…
+          </p>
+        ) : visible.length === 0 ? (
+          <div className="catalog-empty">
+            <p>No published experiences match this category yet.</p>
+            {activeTab !== 'all' && (
+              <button
+                className="button button--ghost"
+                type="button"
+                onClick={() => setActiveTab('all')}
+              >
+                View all categories
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="experience-grid" key={activeTab}>
+            {visible.map((item) => (
+              <article className="experience-card" key={item.id} data-category={item.categorySlug}>
+                <img
+                  className="experience-card__photo"
+                  src={item.photo}
+                  alt={`${item.name} at ${item.farmName}`}
+                  width="360"
+                  height="220"
+                  loading="lazy"
+                />
+                <div className="experience-card__body">
+                  <p className="experience-card__category">
+                    {item.categoryLabel} · {item.farmName}
                   </p>
-                  <p className="experience-card__slots">{item.slots} slots left</p>
+                  <h3 className="experience-card__name">{item.name}</h3>
+                  <p className="experience-card__meta">
+                    {item.durationLabel} · {item.farmCity}
+                  </p>
+                  <div className="experience-card__footer">
+                    <p className="experience-card__price">
+                      {item.priceLabel} <span>/ guest</span>
+                    </p>
+                    <p className="experience-card__slots">
+                      {item.totalSlotsLeft > 0
+                        ? `${item.totalSlotsLeft} slots left`
+                        : 'No open slots'}
+                    </p>
+                  </div>
+                  <Link
+                    className="button button--primary experience-card__cta"
+                    to={`/farm/${item.farmId}`}
+                    state={{ experienceId: item.id }}
+                  >
+                    View &amp; book
+                  </Link>
                 </div>
-                <Link className="button button--primary experience-card__cta" to="/farm">
-                  View &amp; book
-                </Link>
-              </div>
-            </article>
-          ))}
-        </div>
+              </article>
+            ))}
+          </div>
+        )}
       </div>
     </Layout>
   );

@@ -1,0 +1,438 @@
+import { supabase } from './supabase.js';
+
+const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
+
+const PROVINCE_COORDS = {
+  Batangas: { latitude: 13.9411, longitude: 121.1639 },
+  Cavite: { latitude: 14.2306, longitude: 120.9744 },
+  Laguna: { latitude: 14.1658, longitude: 121.2414 },
+};
+
+const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function slugifyCategory(name = '') {
+  return String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+export function getCategoryIcon(slug) {
+  if (slug === 'fruit-picking') return 'leaf-check';
+  if (slug === 'farm-tours') return 'photo';
+  if (slug === 'workshops') return 'ticket';
+  return 'sprout';
+}
+
+export function formatPeso(value) {
+  const amount = Number(value ?? 0);
+  const formatted = amount.toLocaleString('en-PH', {
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
+  return `₱${formatted}`;
+}
+
+export function formatDuration(minutes) {
+  const total = Number(minutes ?? 0);
+  if (!total) return '';
+  if (total < 60) return `${total} minutes`;
+  if (total === 60) return '1 hour';
+  if (total === 90) return '90 minutes';
+  if (total % 60 === 0) return `${total / 60} hours`;
+  const hrs = Math.floor(total / 60);
+  const mins = total % 60;
+  return `${hrs} hr${hrs > 1 ? 's' : ''} ${mins} min`;
+}
+
+export function formatTime(timeValue) {
+  if (!timeValue) return '';
+  const [rawHours, rawMinutes] = String(timeValue).split(':');
+  const hours = Number.parseInt(rawHours, 10);
+  const minutes = Number.parseInt(rawMinutes ?? '0', 10);
+  if (Number.isNaN(hours)) return '';
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const displayHour = hours % 12 || 12;
+  const displayMinutes = String(Number.isNaN(minutes) ? 0 : minutes).padStart(2, '0');
+  return `${displayHour}:${displayMinutes} ${period}`;
+}
+
+export function formatSlotDate(dateValue) {
+  if (!dateValue) return '';
+  const parts = String(dateValue).split('-').map((part) => Number.parseInt(part, 10));
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return String(dateValue);
+  const date = new Date(parts[0], parts[1] - 1, parts[2]);
+  return date.toLocaleDateString('en-PH', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function parseCoordinates(pin, province) {
+  if (pin) {
+    const dmsMatch = String(pin).match(
+      /(-?\d+(?:\.\d+)?)\s*°?\s*([NS])?\s*,\s*(-?\d+(?:\.\d+)?)\s*°?\s*([EW])?/i
+    );
+    if (dmsMatch) {
+      let latitude = Number.parseFloat(dmsMatch[1]);
+      let longitude = Number.parseFloat(dmsMatch[3]);
+      if (dmsMatch[2]?.toUpperCase() === 'S') latitude = -Math.abs(latitude);
+      if (dmsMatch[4]?.toUpperCase() === 'W') longitude = -Math.abs(longitude);
+      if (!Number.isNaN(latitude) && !Number.isNaN(longitude)) {
+        return { latitude, longitude };
+      }
+    }
+  }
+  return PROVINCE_COORDS[province] || PROVINCE_COORDS.Batangas;
+}
+
+export function formatOpeningHoursSummary(openingDays = []) {
+  const openDays = [...openingDays]
+    .filter((day) => !day.is_closed && day.opens_at && day.closes_at)
+    .sort((a, b) => a.weekday - b.weekday);
+
+  if (openDays.length === 0) return 'By appointment';
+
+  const groups = new Map();
+  openDays.forEach((day) => {
+    const range = `${formatTime(day.opens_at)} – ${formatTime(day.closes_at)}`;
+    if (!groups.has(range)) groups.set(range, []);
+    groups.get(range).push(WEEKDAY_SHORT[day.weekday] ?? '');
+  });
+
+  return Array.from(groups.entries())
+    .map(([range, days]) => {
+      const dayLabel =
+        days.length > 1
+          ? `${days.slice(0, -1).join(', ')} & ${days[days.length - 1]}`
+          : days[0];
+      return `${dayLabel}, ${range}`;
+    })
+    .join(' · ');
+}
+
+export function normalizeOpeningDays(openingDays = []) {
+  return [...openingDays]
+    .sort((a, b) => a.weekday - b.weekday)
+    .map((day) => ({
+      id: day.id,
+      weekday: day.weekday,
+      dayName: WEEKDAY_LONG[day.weekday] || '',
+      dayShort: WEEKDAY_SHORT[day.weekday] || '',
+      opensAt: day.opens_at,
+      closesAt: day.closes_at,
+      isClosed: Boolean(day.is_closed),
+      hoursLabel:
+        day.is_closed || !day.opens_at || !day.closes_at
+          ? 'Closed'
+          : `${formatTime(day.opens_at)} – ${formatTime(day.closes_at)}`,
+    }));
+}
+
+function normalizeSlot(slot) {
+  const capacity = Number(slot.capacity ?? 0);
+  const bookedCount = Number(slot.booked_count ?? 0);
+  const slotsLeft = Math.max(0, capacity - bookedCount);
+  return {
+    id: slot.id,
+    experienceId: slot.experience_id,
+    slotDate: slot.slot_date,
+    dateLabel: formatSlotDate(slot.slot_date),
+    startsAt: slot.starts_at,
+    endsAt: slot.ends_at,
+    timeLabel: formatTime(slot.starts_at),
+    timeRangeLabel:
+      slot.starts_at && slot.ends_at
+        ? `${formatTime(slot.starts_at)} – ${formatTime(slot.ends_at)}`
+        : formatTime(slot.starts_at),
+    capacity,
+    bookedCount,
+    slotsLeft,
+    isOpen: Boolean(slot.is_open),
+  };
+}
+
+function sortSlots(slots) {
+  return [...slots].sort((a, b) => {
+    const dateCmp = String(a.slotDate || '').localeCompare(String(b.slotDate || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return String(a.startsAt || '').localeCompare(String(b.startsAt || ''));
+  });
+}
+
+function normalizeExperience(exp, farmFallback = null) {
+  const farm = exp.farms || farmFallback;
+  const categoryName = exp.categories?.name || 'Farm experience';
+  const categorySlug = slugifyCategory(categoryName);
+  const openSlots = sortSlots(
+    (exp.experience_slots || [])
+      .filter((slot) => slot.is_open)
+      .map(normalizeSlot)
+  );
+  const availableSlots = openSlots.filter((slot) => slot.slotsLeft > 0);
+  const totalSlotsLeft = availableSlots.reduce((sum, slot) => sum + slot.slotsLeft, 0);
+  const nextSlot = availableSlots[0] || openSlots[0] || null;
+
+  return {
+    id: exp.id,
+    farmId: exp.farm_id || farm?.id || null,
+    farmName: farm?.name || '',
+    farmCity: farm?.city || '',
+    farmProvince: farm?.province || '',
+    farmAddress: farm?.address || '',
+    categoryId: exp.category_id,
+    categoryLabel: categoryName,
+    categorySlug,
+    name: exp.name,
+    description: exp.description || '',
+    durationMinutes: Number(exp.duration_minutes ?? 0),
+    durationLabel: formatDuration(exp.duration_minutes),
+    price: Number(exp.price_per_guest ?? 0),
+    priceLabel: formatPeso(exp.price_per_guest),
+    maxGuests: Number(exp.max_guests ?? 0),
+    photo: exp.photo_url || farm?.main_photo_url || FALLBACK_PHOTO,
+    status: exp.status,
+    slots: openSlots,
+    availableSlots,
+    totalSlotsLeft,
+    nextSlot,
+  };
+}
+
+function normalizeFarm(row) {
+  const publishedExperiences = (row.experiences || [])
+    .filter((exp) => exp.status === 'published')
+    .map((exp) => normalizeExperience(exp, row))
+    .sort((a, b) => a.price - b.price);
+
+  const allOpenSlots = sortSlots(
+    publishedExperiences.flatMap((exp) =>
+      exp.slots.map((slot) => ({
+        ...slot,
+        experienceName: exp.name,
+        experiencePrice: exp.price,
+      }))
+    )
+  );
+  const availableSlots = allOpenSlots.filter((slot) => slot.slotsLeft > 0);
+  const nextSlot = availableSlots[0] || allOpenSlots[0] || null;
+  const totalSlotsLeft = availableSlots.reduce((sum, slot) => sum + slot.slotsLeft, 0);
+  const maxAvailableSlotCapacity = availableSlots.reduce(
+    (max, slot) => Math.max(max, slot.slotsLeft),
+    0
+  );
+  const maxGroupSize = publishedExperiences.reduce(
+    (max, exp) => Math.max(max, exp.maxGuests),
+    0
+  );
+
+  const primaryExperience = publishedExperiences[0] || null;
+  const categoryLabels = Array.from(
+    new Set(publishedExperiences.map((exp) => exp.categoryLabel))
+  );
+  const categorySlugs = Array.from(
+    new Set(publishedExperiences.map((exp) => exp.categorySlug))
+  );
+  const { latitude, longitude } = parseCoordinates(row.pin, row.province);
+  const openingDays = normalizeOpeningDays(row.opening_days || []);
+
+  return {
+    id: row.id,
+    name: row.name,
+    intro: row.intro || '',
+    city: row.city || '',
+    province: row.province || '',
+    address: row.address || '',
+    pin: row.pin || '',
+    photo: row.main_photo_url || primaryExperience?.photo || FALLBACK_PHOTO,
+    status: row.status,
+    approvedAt: row.approved_at,
+    createdAt: row.created_at,
+    latitude,
+    longitude,
+    openingDays,
+    openingHoursSummary: formatOpeningHoursSummary(row.opening_days || []),
+    experiences: publishedExperiences,
+    experienceCount: publishedExperiences.length,
+    primaryExperience,
+    category: categoryLabels[0] || 'Farm experience',
+    categories: categoryLabels,
+    categoryKeys: categorySlugs,
+    price: primaryExperience ? primaryExperience.price : null,
+    priceLabel: primaryExperience ? primaryExperience.priceLabel : null,
+    totalSlotsLeft,
+    maxAvailableSlotCapacity,
+    maxGroupSize,
+    nextSlot,
+    openSlots: allOpenSlots,
+  };
+}
+
+const FARM_CATALOG_SELECT = `
+  id,
+  name,
+  intro,
+  city,
+  province,
+  address,
+  pin,
+  main_photo_url,
+  status,
+  approved_at,
+  created_at,
+  opening_days (
+    id,
+    weekday,
+    opens_at,
+    closes_at,
+    is_closed
+  ),
+  experiences (
+    id,
+    farm_id,
+    category_id,
+    name,
+    description,
+    duration_minutes,
+    price_per_guest,
+    max_guests,
+    photo_url,
+    status,
+    categories (
+      id,
+      name
+    ),
+    experience_slots (
+      id,
+      experience_id,
+      slot_date,
+      starts_at,
+      ends_at,
+      capacity,
+      booked_count,
+      is_open
+    )
+  )
+`;
+
+export async function fetchCategories() {
+  const { data, error } = await supabase
+    .from('categories')
+    .select('id, name, is_archived')
+    .eq('is_archived', false)
+    .order('name', { ascending: true });
+
+  if (error) {
+    return { data: [], error };
+  }
+
+  const normalized = (data || []).map((row) => {
+    const slug = slugifyCategory(row.name);
+    return {
+      id: row.id,
+      name: row.name,
+      slug,
+      icon: getCategoryIcon(slug),
+    };
+  });
+
+  return { data: normalized, error: null };
+}
+
+export async function fetchApprovedFarms() {
+  const { data, error } = await supabase
+    .from('farms')
+    .select(FARM_CATALOG_SELECT)
+    .eq('status', 'approved')
+    .order('approved_at', { ascending: true });
+
+  if (error) {
+    return { data: [], error };
+  }
+
+  return {
+    data: (data || []).map(normalizeFarm),
+    error: null,
+  };
+}
+
+export async function fetchPublishedExperiences() {
+  const { data, error } = await supabase
+    .from('experiences')
+    .select(`
+      id,
+      farm_id,
+      category_id,
+      name,
+      description,
+      duration_minutes,
+      price_per_guest,
+      max_guests,
+      photo_url,
+      status,
+      categories (
+        id,
+        name
+      ),
+      farms (
+        id,
+        name,
+        city,
+        province,
+        address,
+        pin,
+        main_photo_url,
+        status
+      ),
+      experience_slots (
+        id,
+        experience_id,
+        slot_date,
+        starts_at,
+        ends_at,
+        capacity,
+        booked_count,
+        is_open
+      )
+    `)
+    .eq('status', 'published')
+    .order('price_per_guest', { ascending: true });
+
+  if (error) {
+    return { data: [], error };
+  }
+
+  const normalized = (data || [])
+    .filter((exp) => exp.status === 'published' && exp.farms?.status === 'approved')
+    .map((exp) => normalizeExperience(exp));
+
+  return { data: normalized, error: null };
+}
+
+export async function fetchFarmDetail(farmId) {
+  let query = supabase
+    .from('farms')
+    .select(FARM_CATALOG_SELECT)
+    .eq('status', 'approved');
+
+  if (farmId) {
+    query = query.eq('id', farmId);
+  } else {
+    query = query.order('approved_at', { ascending: true }).limit(1);
+  }
+
+  const { data, error } = await query.maybeSingle();
+
+  if (error) {
+    return { data: null, error };
+  }
+
+  return {
+    data: data ? normalizeFarm(data) : null,
+    error: null,
+  };
+}

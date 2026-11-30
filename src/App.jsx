@@ -53,6 +53,7 @@ export default function App() {
       <Route path="/discovery" element={<DiscoveryPage />} />
       <Route path="/experiences" element={<ExperiencesPage />} />
       <Route path="/farm" element={<FarmPage />} />
+      <Route path="/farm/:farmId" element={<FarmPage />} />
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/bookings" element={<TouristOnly><BookingsPage /></TouristOnly>} />
       <Route path="/login" element={<LoginPage />} />
