@@ -1,10 +1,156 @@
+import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import Icon from '../../components/Icon.jsx';
-import { categories } from '../../services/agriData.js';
+import { getCategoryIcon } from '../../lib/catalog.js';
+import {
+  createCategory,
+  fetchAdminWorkspace,
+  updateCategory,
+} from '../../lib/admin.js';
 
-const columns = { gridTemplateColumns: '1.6fr 0.8fr 0.7fr 0.9fr' };
+const COLUMNS = { gridTemplateColumns: '1.5fr 0.9fr 0.7fr 1.1fr' };
 
 export default function AdminCategoriesPage() {
+  const [categories, setCategories] = useState([]);
+  const [experiences, setExperiences] = useState([]);
+  const [farms, setFarms] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+
+  const [editingId, setEditingId] = useState(null);
+  const [categoryName, setCategoryName] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [busyCategoryId, setBusyCategoryId] = useState(null);
+
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const { data, error: fetchError } = await fetchAdminWorkspace();
+    if (fetchError) {
+      setError(fetchError.message || 'We could not load categories right now.');
+      setLoading(false);
+      return;
+    }
+
+    setCategories(data.categories || []);
+    setExperiences(data.experiences || []);
+    setFarms(data.farms || []);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError('');
+      const { data, error: fetchError } = await fetchAdminWorkspace();
+      if (!active) return;
+      if (fetchError) {
+        setError(fetchError.message || 'We could not load categories right now.');
+        setLoading(false);
+        return;
+      }
+
+      setCategories(data.categories || []);
+      setExperiences(data.experiences || []);
+      setFarms(data.farms || []);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const activeCategories = categories.filter((cat) => !cat.isArchived);
+  const archivedCategories = categories.filter((cat) => cat.isArchived);
+  const publishedExpCount = experiences.filter((exp) => exp.status === 'published').length;
+  const farmsWithoutExperiences = farms.filter((farm) => farm.experienceCount === 0).length;
+
+  function startCreate() {
+    setEditingId(null);
+    setCategoryName('');
+    setError('');
+    setNotice('');
+  }
+
+  function startEdit(category) {
+    setEditingId(category.id);
+    setCategoryName(category.name);
+    setError('');
+    setNotice('');
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (saving) return;
+
+    const trimmed = categoryName.trim();
+    if (!trimmed) {
+      setError('Please enter a category name.');
+      return;
+    }
+
+    setSaving(true);
+    setError('');
+    setNotice('');
+
+    if (editingId) {
+      const { error: updateError } = await updateCategory(editingId, { name: trimmed });
+      if (updateError) {
+        setError(updateError.message || 'Could not rename category.');
+        setSaving(false);
+        return;
+      }
+      await loadWorkspace();
+      setNotice(`Renamed category to "${trimmed}".`);
+      setEditingId(null);
+      setCategoryName('');
+      setSaving(false);
+      return;
+    }
+
+    const { error: createError } = await createCategory(trimmed);
+    if (createError) {
+      setError(createError.message || 'Could not create category.');
+      setSaving(false);
+      return;
+    }
+
+    await loadWorkspace();
+    setNotice(`Added category "${trimmed}".`);
+    setCategoryName('');
+    setSaving(false);
+  }
+
+  async function handleToggleArchive(category) {
+    if (busyCategoryId) return;
+    const nextArchived = !category.isArchived;
+    setBusyCategoryId(category.id);
+    setError('');
+    setNotice('');
+
+    const { error: updateError } = await updateCategory(category.id, {
+      isArchived: nextArchived,
+    });
+    if (updateError) {
+      setError(updateError.message || 'Could not update category archive status.');
+      setBusyCategoryId(null);
+      return;
+    }
+
+    await loadWorkspace();
+    setNotice(
+      nextArchived
+        ? `Archived "${category.name}". It is now hidden from public discovery.`
+        : `Restored "${category.name}" to active discovery categories.`
+    );
+    setBusyCategoryId(null);
+  }
+
   return (
     <AdminLayout title="Experience categories" crumb="Administration / Categories">
       <section className="admin-intro">
@@ -12,105 +158,186 @@ export default function AdminCategoriesPage() {
           <p className="admin-eyebrow">Administration / Categories</p>
         </div>
         <div className="admin-actions">
-          <button className="admin-button admin-button--primary" type="button">
+          <button
+            className="admin-button admin-button--primary"
+            type="button"
+            onClick={startCreate}
+          >
             <Icon name="plus" />
             Add category
           </button>
         </div>
       </section>
 
+      {error && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+
+      {notice && (
+        <div className="auth-alert auth-alert--success" role="status">
+          <span>{notice}</span>
+        </div>
+      )}
+
       <section className="admin-metrics">
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Active categories</span><Icon name="tags" /></p>
-          <p className="admin-metric__value">4</p>
-          <p className="admin-metric__note">Used across 68 farms</p>
+          <p className="admin-metric__label">
+            <span>Active categories</span>
+            <Icon name="tags" />
+          </p>
+          <p className="admin-metric__value">{activeCategories.length}</p>
+          <p className="admin-metric__note">Visible in public discovery</p>
         </article>
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Experiences listed</span><Icon name="calendar" /></p>
-          <p className="admin-metric__value">186</p>
-          <p className="admin-metric__note">22 added this month</p>
+          <p className="admin-metric__label">
+            <span>Experiences listed</span>
+            <Icon name="calendar" />
+          </p>
+          <p className="admin-metric__value">{experiences.length}</p>
+          <p className="admin-metric__note">
+            {publishedExpCount} published &middot; {experiences.length - publishedExpCount} draft
+          </p>
         </article>
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Archived categories</span><Icon name="history" /></p>
-          <p className="admin-metric__value">2</p>
+          <p className="admin-metric__label">
+            <span>Archived categories</span>
+            <Icon name="history" />
+          </p>
+          <p className="admin-metric__value">{archivedCategories.length}</p>
           <p className="admin-metric__note">Hidden from discovery</p>
         </article>
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Farms with no category</span><Icon name="info" /></p>
-          <p className="admin-metric__value">3</p>
-          <p className="admin-metric__note">Needs owner follow-up</p>
+          <p className="admin-metric__label">
+            <span>Farms without experiences</span>
+            <Icon name="info" />
+          </p>
+          <p className="admin-metric__value">{farmsWithoutExperiences}</p>
+          <p className="admin-metric__note">Of {farms.length} registered farms</p>
         </article>
       </section>
 
-      <section className="admin-grid">
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">Category catalog</h2>
-            <span className="admin-pill admin-pill--muted">4 active</span>
-          </div>
-
-          <div className="admin-table">
-            <div className="admin-table__head" style={columns}>
-              <span>Category</span>
-              <span>Farms</span>
-              <span>Status</span>
-              <span>Action</span>
+      {loading ? (
+        <p className="catalog-state" role="status">
+          Loading experience categories…
+        </p>
+      ) : (
+        <section className="admin-grid">
+          <div className="admin-panel">
+            <div className="admin-panel__head">
+              <h2 className="admin-panel__title">Category catalog</h2>
+              <span className="admin-pill admin-pill--muted">{activeCategories.length} active</span>
             </div>
-            {categories.map((category) => (
-              <div key={category.name} className="admin-table__row" style={columns}>
-                <div className="admin-split-row">
-                  <span className="admin-icon-box"><Icon name={category.icon} /></span>
-                  <strong>{category.name}</strong>
+
+            {categories.length === 0 ? (
+              <p className="admin-note">No categories found yet. Add one on the right.</p>
+            ) : (
+              <div className="admin-table">
+                <div className="admin-table__head" style={COLUMNS}>
+                  <span>Category</span>
+                  <span>Experiences</span>
+                  <span>Status</span>
+                  <span>Action</span>
                 </div>
-                <span>{category.farms} farms</span>
-                <span className="admin-pill admin-pill--valid">Active</span>
-                <button className="admin-table__action" type="button">Edit</button>
+                {categories.map((category) => (
+                  <div
+                    key={category.id}
+                    className="admin-table__row"
+                    style={{
+                      ...COLUMNS,
+                      background:
+                        category.id === editingId ? 'var(--color-surface-subtle)' : undefined,
+                    }}
+                  >
+                    <div className="admin-split-row">
+                      <span className="admin-icon-box">
+                        <Icon name={getCategoryIcon(category.slug)} />
+                      </span>
+                      <strong>{category.name}</strong>
+                    </div>
+                    <span>
+                      {category.experienceCount}{' '}
+                      {category.experienceCount === 1 ? 'experience' : 'experiences'}
+                    </span>
+                    <span
+                      className={`admin-pill admin-pill--${
+                        category.isArchived ? 'muted' : 'valid'
+                      }`}
+                    >
+                      {category.isArchived ? 'Archived' : 'Active'}
+                    </span>
+                    <div className="admin-actions">
+                      <button
+                        className="admin-table__action"
+                        type="button"
+                        onClick={() => startEdit(category)}
+                      >
+                        Rename
+                      </button>
+                      <button
+                        className="admin-table__action"
+                        type="button"
+                        disabled={busyCategoryId === category.id}
+                        onClick={() => handleToggleArchive(category)}
+                      >
+                        {busyCategoryId === category.id
+                          ? 'Saving…'
+                          : category.isArchived
+                            ? 'Restore'
+                            : 'Archive'}
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">New category</h2>
+            )}
           </div>
 
-          <div className="admin-field">
-            <label htmlFor="cat-name">Category name</label>
-            <input id="cat-name" type="text" placeholder="For example: Farm stay" />
-          </div>
-
-          <div className="admin-field">
-            <label htmlFor="cat-desc">Description</label>
-            <textarea id="cat-desc" rows="3" placeholder="One sentence explaining what visitors do" />
-          </div>
-
-          <div className="admin-actions">
-            <button className="admin-button admin-button--primary" type="button">Create category</button>
-            <button className="admin-button" type="button">Discard draft</button>
-          </div>
-        </div>
-      </section>
-
-      <section className="admin-panel">
-        <h2 className="admin-panel__title">Change history</h2>
-
-        <div className="admin-list">
-          {[
-            { time: 'Current', title: 'Four active categories in discovery', note: 'Names and farm usage match the current catalog' },
-            { time: '2 Nov', title: 'Farm stay category archived', note: 'Low usage · archived by Jules Reyes' },
-            { time: '18 Oct', title: 'Farm-to-table renamed', note: 'Previously called Harvest meals' },
-          ].map((item) => (
-            <div key={item.title} className="admin-list__row">
-              <span className="admin-pill admin-pill--muted">{item.time}</span>
-              <div>
-                <strong>{item.title}</strong>
-                <small>{item.note}</small>
-              </div>
+          <form className="admin-panel" onSubmit={handleSubmit}>
+            <div className="admin-panel__head">
+              <h2 className="admin-panel__title">
+                {editingId ? 'Rename category' : 'New category'}
+              </h2>
             </div>
-          ))}
-        </div>
-      </section>
+
+            <div className="admin-field">
+              <label htmlFor="cat-name">Category name</label>
+              <input
+                id="cat-name"
+                type="text"
+                placeholder="For example: Farm stay"
+                value={categoryName}
+                onChange={(event) => setCategoryName(event.target.value)}
+                disabled={saving}
+                required
+              />
+            </div>
+
+            <div className="admin-actions">
+              <button
+                className="admin-button admin-button--primary"
+                type="submit"
+                disabled={saving || !categoryName.trim()}
+              >
+                {saving
+                  ? 'Saving…'
+                  : editingId
+                    ? 'Save rename'
+                    : 'Create category'}
+              </button>
+              <button
+                className="admin-button"
+                type="button"
+                disabled={saving}
+                onClick={startCreate}
+              >
+                {editingId ? 'Cancel edit' : 'Clear'}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
     </AdminLayout>
   );
 }

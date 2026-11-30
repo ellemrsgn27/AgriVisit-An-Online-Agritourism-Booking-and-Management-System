@@ -1,13 +1,197 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import Icon from '../../components/Icon.jsx';
-import { approvals, applicant } from '../../services/agriData.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import {
+  approveFarm,
+  fetchAdminWorkspace,
+  updateAccountStatus,
+  updateFarmStatus,
+} from '../../lib/admin.js';
 
-const columns = { gridTemplateColumns: '1.2fr 1fr 0.8fr 1fr' };
+const FARM_COLUMNS = { gridTemplateColumns: '1.2fr 1fr 0.9fr 0.9fr' };
+const OWNER_COLUMNS = { gridTemplateColumns: '1.1fr 1.2fr 0.8fr 1.1fr' };
+
+const STATUS_LABELS = {
+  pending: 'Pending',
+  approved: 'Approved',
+  documents_missing: 'Documents missing',
+  visit_due: 'Visit due',
+  suspended: 'Suspended',
+};
+
+const STATUS_TONES = {
+  pending: 'pending',
+  approved: 'valid',
+  documents_missing: 'warning',
+  visit_due: 'warning',
+  suspended: 'danger',
+};
+
+function formatDate(isoValue) {
+  if (!isoValue) return '—';
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('en-PH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
 export default function AdminApprovalsPage() {
-  const [selected, setSelected] = useState(applicant.farm);
-  const [note, setNote] = useState('Approved after document check.');
+  const { account } = useAuth();
+  const [farms, setFarms] = useState([]);
+  const [accounts, setAccounts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [provinceFilter, setProvinceFilter] = useState('all');
+  const [selectedFarmId, setSelectedFarmId] = useState(null);
+  const [note, setNote] = useState('');
+  const [busyAction, setBusyAction] = useState('');
+
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const { data, error: fetchError } = await fetchAdminWorkspace();
+    if (fetchError) {
+      setError(fetchError.message || 'We could not load farm approvals right now.');
+      setLoading(false);
+      return;
+    }
+
+    const loadedFarms = data.farms || [];
+    setFarms(loadedFarms);
+    setAccounts(data.accounts || []);
+    setSelectedFarmId((current) => {
+      if (current && loadedFarms.some((farm) => farm.id === current)) return current;
+      const firstPending = loadedFarms.find((farm) => farm.status !== 'approved');
+      return firstPending?.id || loadedFarms[0]?.id || null;
+    });
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError('');
+      const { data, error: fetchError } = await fetchAdminWorkspace();
+      if (!active) return;
+      if (fetchError) {
+        setError(fetchError.message || 'We could not load farm approvals right now.');
+        setLoading(false);
+        return;
+      }
+
+      const loadedFarms = data.farms || [];
+      setFarms(loadedFarms);
+      setAccounts(data.accounts || []);
+      const firstPending = loadedFarms.find((farm) => farm.status !== 'approved');
+      setSelectedFarmId(firstPending?.id || loadedFarms[0]?.id || null);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filteredFarms = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return farms.filter((farm) => {
+      if (statusFilter !== 'all' && farm.status !== statusFilter) return false;
+      if (provinceFilter !== 'all' && farm.province !== provinceFilter) return false;
+      if (query) {
+        const haystack = `${farm.name} ${farm.ownerName} ${farm.city} ${farm.province}`.toLowerCase();
+        if (!haystack.includes(query)) return false;
+      }
+      return true;
+    });
+  }, [farms, search, statusFilter, provinceFilter]);
+
+  const selectedFarm =
+    filteredFarms.find((farm) => farm.id === selectedFarmId) || filteredFarms[0] || null;
+
+  useEffect(() => {
+    if (selectedFarm) {
+      setNote(selectedFarm.rejectionNote || '');
+    }
+  }, [selectedFarm?.id, selectedFarm?.rejectionNote]);
+
+  const pendingFarmsCount = farms.filter(
+    (farm) =>
+      farm.status === 'pending' ||
+      farm.status === 'documents_missing' ||
+      farm.status === 'visit_due'
+  ).length;
+  const approvedFarmsCount = farms.filter((farm) => farm.status === 'approved').length;
+  const pendingOwners = accounts.filter(
+    (item) => item.role === 'owner' && item.status === 'pending'
+  );
+
+  async function handleApproveFarm() {
+    if (!selectedFarm || !account?.id || busyAction) return;
+    setBusyAction('approve');
+    setError('');
+    setNotice('');
+
+    const { error: approveError } = await approveFarm(selectedFarm.id, account.id, note);
+    if (approveError) {
+      setError(approveError.message || 'Could not approve this farm.');
+      setBusyAction('');
+      return;
+    }
+
+    await loadWorkspace();
+    setNotice(`Approved "${selectedFarm.name}" for public discovery.`);
+    setBusyAction('');
+  }
+
+  async function handleFarmStatusChange(nextStatus, label) {
+    if (!selectedFarm || busyAction) return;
+    setBusyAction(nextStatus);
+    setError('');
+    setNotice('');
+
+    const { error: updateError } = await updateFarmStatus(selectedFarm.id, nextStatus, note);
+    if (updateError) {
+      setError(updateError.message || 'Could not update farm status.');
+      setBusyAction('');
+      return;
+    }
+
+    await loadWorkspace();
+    setNotice(`Updated "${selectedFarm.name}" to ${label}.`);
+    setBusyAction('');
+  }
+
+  async function handleOwnerAccountAction(owner, nextStatus) {
+    if (busyAction) return;
+    setBusyAction(`owner-${owner.id}-${nextStatus}`);
+    setError('');
+    setNotice('');
+
+    const { error: updateError } = await updateAccountStatus(owner.id, nextStatus);
+    if (updateError) {
+      setError(updateError.message || 'Could not update owner account status.');
+      setBusyAction('');
+      return;
+    }
+
+    await loadWorkspace();
+    setNotice(
+      nextStatus === 'active'
+        ? `Approved farm owner account for ${owner.fullName}.`
+        : `Suspended farm owner account for ${owner.fullName}.`
+    );
+    setBusyAction('');
+  }
 
   return (
     <AdminLayout title="Farm approvals" crumb="Administration / Farm approvals">
@@ -16,122 +200,298 @@ export default function AdminApprovalsPage() {
           <p className="admin-eyebrow">Administration / Farm approvals</p>
         </div>
         <div className="admin-actions">
-          <button className="admin-button" type="button">
+          <button
+            className="admin-button"
+            type="button"
+            disabled={loading}
+            onClick={loadWorkspace}
+          >
             <Icon name="history" />
-            View decision history
+            Refresh queue
           </button>
         </div>
       </section>
 
+      {error && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+
+      {notice && (
+        <div className="auth-alert auth-alert--success" role="status">
+          <span>{notice}</span>
+        </div>
+      )}
+
       <section className="admin-metrics" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Pending registrations</span><Icon name="tractor" /></p>
-          <p className="admin-metric__value">4</p>
-          <p className="admin-metric__note">2 waiting longer than 5 days</p>
-        </article>
-        <article className="admin-metric">
-          <p className="admin-metric__label"><span>Documents to verify</span><Icon name="shield" /></p>
-          <p className="admin-metric__value">7</p>
-          <p className="admin-metric__note">Permits and owner IDs</p>
-        </article>
-        <article className="admin-metric">
-          <p className="admin-metric__label"><span>Review process</span></p>
-          <p className="admin-note">
-            Verify farm details, contact info, and documents before approving.
+          <p className="admin-metric__label">
+            <span>Pending farm listings</span>
+            <Icon name="tractor" />
           </p>
+          <p className="admin-metric__value">{pendingFarmsCount}</p>
+          <p className="admin-metric__note">Pending, documents missing, or visit due</p>
+        </article>
+        <article className="admin-metric">
+          <p className="admin-metric__label">
+            <span>Pending owner accounts</span>
+            <Icon name="shield" />
+          </p>
+          <p className="admin-metric__value">{pendingOwners.length}</p>
+          <p className="admin-metric__note">Awaiting owner portal activation</p>
+        </article>
+        <article className="admin-metric">
+          <p className="admin-metric__label">
+            <span>Approved farms</span>
+            <Icon name="check" />
+          </p>
+          <p className="admin-metric__value">{approvedFarmsCount}</p>
+          <p className="admin-metric__note">Live in public discovery</p>
         </article>
       </section>
 
       <section className="admin-filters">
         <div className="admin-field">
           <label htmlFor="ap-search">Search farm or owner</label>
-          <input id="ap-search" type="search" placeholder="Farm name, owner, city" />
+          <input
+            id="ap-search"
+            type="search"
+            placeholder="Farm name, owner, city"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         </div>
         <div className="admin-field">
           <label htmlFor="ap-status">Status</label>
-          <select id="ap-status" defaultValue="all">
+          <select
+            id="ap-status"
+            value={statusFilter}
+            onChange={(event) => setStatusFilter(event.target.value)}
+          >
             <option value="all">All statuses</option>
             <option value="pending">Pending</option>
-            <option value="missing">Documents missing</option>
-            <option value="visit">Visit due</option>
+            <option value="documents_missing">Documents missing</option>
+            <option value="visit_due">Visit due</option>
+            <option value="approved">Approved</option>
+            <option value="suspended">Suspended</option>
           </select>
         </div>
         <div className="admin-field">
-          <label htmlFor="ap-date">Submitted from</label>
-          <input id="ap-date" type="date" />
+          <label htmlFor="ap-province">Province</label>
+          <select
+            id="ap-province"
+            value={provinceFilter}
+            onChange={(event) => setProvinceFilter(event.target.value)}
+          >
+            <option value="all">All provinces</option>
+            <option value="Batangas">Batangas</option>
+            <option value="Cavite">Cavite</option>
+            <option value="Laguna">Laguna</option>
+          </select>
         </div>
       </section>
 
-      <section className="admin-grid">
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">Registration queue</h2>
-            <span className="admin-pill admin-pill--pending">4 pending</span>
-          </div>
-
-          <div className="admin-table">
-            <div className="admin-table__head" style={columns}>
-              <span>Farm</span>
-              <span>Owner</span>
-              <span>City</span>
-              <span>Status</span>
-            </div>
-            {approvals.map((row) => (
-              <button
-                key={row.farm}
-                type="button"
-                className="admin-table__row"
-                style={{ ...columns, border: 0, background: row.farm === selected ? 'var(--color-surface-subtle)' : 'var(--color-surface)', textAlign: 'left', cursor: 'pointer' }}
-                onClick={() => setSelected(row.farm)}
-              >
-                <strong>{row.farm}</strong>
-                <span>{row.owner}</span>
-                <span>{row.city}</span>
-                <span className={`admin-pill admin-pill--${row.statusTone}`}>{row.status}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">Approval detail</h2>
-            <span className="admin-pill admin-pill--pending">Pending</span>
-          </div>
-
-          <div>
-            <strong>{selected}</strong>
-            <p className="admin-note">{applicant.owner} &middot; {applicant.city}</p>
-            <p className="admin-note">Submitted {applicant.submitted}</p>
-            <p className="admin-note">{applicant.experiences}</p>
-          </div>
-
-          <div className="admin-panel__body">
-            {applicant.checks.map((check) => (
-              <div key={check} className="admin-split-row">
-                <Icon name="check" className="admin-callout__icon" />
-                <span className="admin-note">{check}</span>
+      {loading ? (
+        <p className="catalog-state" role="status">
+          Loading farm registrations…
+        </p>
+      ) : (
+        <>
+          <section className="admin-grid">
+            <div className="admin-panel">
+              <div className="admin-panel__head">
+                <h2 className="admin-panel__title">Farm listing queue</h2>
+                <span className="admin-pill admin-pill--muted">{filteredFarms.length} farms</span>
               </div>
-            ))}
-          </div>
 
-          <div className="admin-field">
-            <label htmlFor="ap-note">Decision note</label>
-            <textarea id="ap-note" rows="3" value={note} onChange={(event) => setNote(event.target.value)} />
-          </div>
+              {filteredFarms.length === 0 ? (
+                <p className="admin-note">No farm listings match the current filters.</p>
+              ) : (
+                <div className="admin-table">
+                  <div className="admin-table__head" style={FARM_COLUMNS}>
+                    <span>Farm</span>
+                    <span>Owner</span>
+                    <span>City</span>
+                    <span>Status</span>
+                  </div>
+                  {filteredFarms.map((farm) => (
+                    <button
+                      key={farm.id}
+                      type="button"
+                      className="admin-table__row"
+                      style={{
+                        ...FARM_COLUMNS,
+                        border: 0,
+                        background:
+                          farm.id === selectedFarm?.id
+                            ? 'var(--color-surface-subtle)'
+                            : 'var(--color-surface)',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                      }}
+                      onClick={() => {
+                        setSelectedFarmId(farm.id);
+                        setNotice('');
+                        setError('');
+                      }}
+                    >
+                      <strong>{farm.name}</strong>
+                      <span>{farm.ownerName}</span>
+                      <span>{farm.city}</span>
+                      <span
+                        className={`admin-pill admin-pill--${
+                          STATUS_TONES[farm.status] || 'pending'
+                        }`}
+                      >
+                        {STATUS_LABELS[farm.status] || farm.status}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
-          <div className="admin-actions">
-            <button className="admin-button admin-button--primary" type="button">
-              <Icon name="check" />
-              Approve farm
-            </button>
-            <button className="admin-button" type="button">Request changes</button>
-            <button className="admin-button admin-button--destructive" type="button">
-              Reject registration
-            </button>
-          </div>
-        </div>
-      </section>
+            <div className="admin-panel">
+              {selectedFarm ? (
+                <>
+                  <div className="admin-panel__head">
+                    <h2 className="admin-panel__title">Approval detail</h2>
+                    <span
+                      className={`admin-pill admin-pill--${
+                        STATUS_TONES[selectedFarm.status] || 'pending'
+                      }`}
+                    >
+                      {STATUS_LABELS[selectedFarm.status] || selectedFarm.status}
+                    </span>
+                  </div>
+
+                  <div>
+                    <strong>{selectedFarm.name}</strong>
+                    <p className="admin-note">
+                      {selectedFarm.ownerName} ({selectedFarm.ownerEmail || 'no email'})
+                    </p>
+                    <p className="admin-note">
+                      {selectedFarm.city} &middot; {selectedFarm.province}
+                    </p>
+                    <p className="admin-note">{selectedFarm.address}</p>
+                    <p className="admin-note">
+                      Submitted {formatDate(selectedFarm.createdAt)}
+                      {selectedFarm.approvedAt
+                        ? ` · Approved ${formatDate(selectedFarm.approvedAt)}`
+                        : ''}
+                    </p>
+                    <p className="admin-note">
+                      {selectedFarm.experienceCount}{' '}
+                      {selectedFarm.experienceCount === 1 ? 'experience' : 'experiences'} listed
+                    </p>
+                    {selectedFarm.intro && <p className="admin-note">{selectedFarm.intro}</p>}
+                  </div>
+
+                  <div className="admin-field">
+                    <label htmlFor="ap-note">Decision or reviewer note</label>
+                    <textarea
+                      id="ap-note"
+                      rows="3"
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="Optional note saved to rejection_note"
+                      disabled={Boolean(busyAction)}
+                    />
+                  </div>
+
+                  <div className="admin-actions">
+                    <button
+                      className="admin-button admin-button--primary"
+                      type="button"
+                      disabled={Boolean(busyAction)}
+                      onClick={handleApproveFarm}
+                    >
+                      <Icon name="check" />
+                      {busyAction === 'approve' ? 'Approving…' : 'Approve farm'}
+                    </button>
+                    <button
+                      className="admin-button"
+                      type="button"
+                      disabled={Boolean(busyAction)}
+                      onClick={() =>
+                        handleFarmStatusChange('documents_missing', 'Documents missing')
+                      }
+                    >
+                      Request documents
+                    </button>
+                    <button
+                      className="admin-button"
+                      type="button"
+                      disabled={Boolean(busyAction)}
+                      onClick={() => handleFarmStatusChange('visit_due', 'Site visit due')}
+                    >
+                      Mark visit due
+                    </button>
+                    <button
+                      className="admin-button admin-button--destructive"
+                      type="button"
+                      disabled={Boolean(busyAction)}
+                      onClick={() => handleFarmStatusChange('suspended', 'Suspended')}
+                    >
+                      Suspend / reject
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="admin-note">Select a farm listing from the queue to review it.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="admin-panel">
+            <div className="admin-panel__head">
+              <h2 className="admin-panel__title">Pending farm owner accounts</h2>
+              <span className="admin-pill admin-pill--pending">
+                {pendingOwners.length} pending
+              </span>
+            </div>
+
+            {pendingOwners.length === 0 ? (
+              <p className="admin-note">No farm owner accounts are waiting for approval.</p>
+            ) : (
+              <div className="admin-table">
+                <div className="admin-table__head" style={OWNER_COLUMNS}>
+                  <span>Owner</span>
+                  <span>Email</span>
+                  <span>Signed up</span>
+                  <span>Action</span>
+                </div>
+                {pendingOwners.map((owner) => (
+                  <div key={owner.id} className="admin-table__row" style={OWNER_COLUMNS}>
+                    <strong>{owner.fullName}</strong>
+                    <span>{owner.email}</span>
+                    <span>{formatDate(owner.createdAt)}</span>
+                    <div className="admin-actions">
+                      <button
+                        className="admin-button admin-button--primary"
+                        type="button"
+                        disabled={Boolean(busyAction)}
+                        onClick={() => handleOwnerAccountAction(owner, 'active')}
+                      >
+                        Approve
+                      </button>
+                      <button
+                        className="admin-button admin-button--destructive"
+                        type="button"
+                        disabled={Boolean(busyAction)}
+                        onClick={() => handleOwnerAccountAction(owner, 'suspended')}
+                      >
+                        Suspend
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </>
+      )}
     </AdminLayout>
   );
 }
