@@ -1,52 +1,173 @@
+import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
-import Icon from '../../components/Icon.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { supabase } from '../../lib/supabase.js';
+import { fetchAdminWorkspace } from '../../lib/admin.js';
 
-const sections = [
-  {
-    title: 'Role & access administration',
-    rows: [
-      { label: 'Role-based access controls', value: 'Enabled' },
-      { label: 'Administrator grant approvals', value: 'Required' },
-      { label: 'Role changes require a reason', value: 'Required' },
-      { label: 'Access review cycle', value: 'Every 6 months' },
-    ],
-  },
-  {
-    title: 'Booking & slot rules',
-    rows: [
-      { label: 'Tourist booking window', value: '90 days' },
-      { label: 'Free cancellation window', value: '48 hours' },
-      { label: 'Cancellation request rules', value: 'Owner approval' },
-      { label: 'Owner payout schedule', value: 'Weekly, every Monday' },
-    ],
-  },
-  {
-    title: 'QR ticket validation',
-    rows: [
-      { label: 'Gate check-in window', value: '1 hour before session' },
-      { label: 'Duplicate scan handling', value: 'Blocked with warning' },
-      { label: 'Manual code fallback', value: 'Enabled for owners' },
-    ],
-  },
-  {
-    title: 'Reviews & moderation',
-    rows: [
-      { label: 'Review visibility', value: 'After a verified visit' },
-      { label: 'Flag threshold', value: '2 reports' },
-      { label: 'Owner replies to reviews', value: 'Enabled' },
-      { label: 'Reviewer identity', value: 'First name and initial' },
-    ],
-  },
-  {
-    title: 'Security & session policy',
-    rows: [
-      { label: 'Administrator session timeout', value: '30 minutes' },
-      { label: 'Role change confirmation', value: 'Requires platform lead' },
-    ],
-  },
-];
+const INITIAL_POLICY_PREFS = {
+  requireOwnerApproval: true,
+  requireFarmApproval: true,
+  freeCancelHours: '48 hours',
+  manualGateFallback: true,
+  duplicateScanBlock: true,
+  defaultBookingFee: '₱100',
+};
+
+function formatDate(isoValue) {
+  if (!isoValue) return '—';
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('en-PH', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
 export default function AdminSettingsPage() {
+  const { account } = useAuth();
+  const [summary, setSummary] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const [prefs, setPrefs] = useState(INITIAL_POLICY_PREFS);
+  const [prefsNotice, setPrefsNotice] = useState('');
+
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [updatingPassword, setUpdatingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
+  const [passwordNotice, setPasswordNotice] = useState('');
+
+  const loadSummary = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const { data, error: fetchError } = await fetchAdminWorkspace();
+    if (fetchError) {
+      setError(fetchError.message || 'We could not load database summary counts right now.');
+      setLoading(false);
+      return;
+    }
+
+    setSummary({
+      accounts: data.accounts.length,
+      activeAccounts: data.accounts.filter((a) => a.status === 'active').length,
+      farms: data.farms.length,
+      approvedFarms: data.farms.filter((f) => f.status === 'approved').length,
+      categories: data.categories.length,
+      activeCategories: data.categories.filter((c) => !c.isArchived).length,
+      experiences: data.experiences.length,
+      publishedExperiences: data.experiences.filter((e) => e.status === 'published').length,
+      slots: data.slots.length,
+      openSlots: data.slots.filter((s) => s.isOpen).length,
+      bookings: data.bookings.length,
+      payments: data.payments.length,
+      tickets: data.tickets.length,
+    });
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError('');
+      const { data, error: fetchError } = await fetchAdminWorkspace();
+      if (!active) return;
+      if (fetchError) {
+        setError(fetchError.message || 'We could not load database summary counts right now.');
+        setLoading(false);
+        return;
+      }
+
+      setSummary({
+        accounts: data.accounts.length,
+        activeAccounts: data.accounts.filter((a) => a.status === 'active').length,
+        farms: data.farms.length,
+        approvedFarms: data.farms.filter((f) => f.status === 'approved').length,
+        categories: data.categories.length,
+        activeCategories: data.categories.filter((c) => !c.isArchived).length,
+        experiences: data.experiences.length,
+        publishedExperiences: data.experiences.filter((e) => e.status === 'published').length,
+        slots: data.slots.length,
+        openSlots: data.slots.filter((s) => s.isOpen).length,
+        bookings: data.bookings.length,
+        payments: data.payments.length,
+        tickets: data.tickets.length,
+      });
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function togglePref(key) {
+    setPrefs((current) => ({ ...current, [key]: !current[key] }));
+    setPrefsNotice('');
+  }
+
+  function handleExportSnapshot() {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      administrator: account
+        ? {
+            id: account.id,
+            name: `${account.first_name} ${account.last_name}`.trim(),
+            email: account.email,
+            role: account.role,
+          }
+        : null,
+      databaseSummary: summary,
+      policyConfiguration: prefs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'agrivisit-admin-settings.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handlePasswordUpdate(event) {
+    event.preventDefault();
+    setPasswordError('');
+    setPasswordNotice('');
+
+    if (newPassword.length < 8) {
+      setPasswordError('New password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('Password confirmation does not match.');
+      return;
+    }
+
+    setUpdatingPassword(true);
+    const { error: updateError } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (updateError) {
+      setPasswordError(updateError.message || 'Could not update password.');
+      setUpdatingPassword(false);
+      return;
+    }
+
+    setNewPassword('');
+    setConfirmPassword('');
+    setPasswordNotice('Administrator password updated.');
+    setUpdatingPassword(false);
+  }
+
+  const adminFullName = account
+    ? `${account.first_name || ''} ${account.last_name || ''}`.trim() || account.email
+    : 'Administrator';
+
   return (
     <AdminLayout title="Platform settings and policies" crumb="Administration / Settings">
       <section className="admin-intro">
@@ -54,113 +175,311 @@ export default function AdminSettingsPage() {
           <p className="admin-eyebrow">Administration / Settings</p>
         </div>
         <div className="admin-actions">
-          <button className="admin-button" type="button">Export settings</button>
+          <button className="admin-button" type="button" onClick={handleExportSnapshot}>
+            Export settings
+          </button>
         </div>
       </section>
 
+      {error && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{error}</span>
+          <div className="auth-alert__actions">
+            <button className="auth-alert__action" type="button" onClick={loadSummary}>
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+
       <section className="admin-grid">
         <div className="admin-panel">
-          {sections.slice(0, 3).map((section) => (
-            <div key={section.title} className="admin-panel__body">
-              <h2 className="admin-panel__title" style={{ fontSize: 18 }}>{section.title}</h2>
-              {section.rows.map((row) => (
-                <div
-                  key={row.label}
-                  className="admin-list__row"
-                  style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <strong>{row.label}</strong>
-                  </div>
-                  <span className="admin-pill admin-pill--valid">{row.value}</span>
-                  <span className="admin-table__action">Edit</span>
-                </div>
-              ))}
+          <div className="admin-panel__body">
+            <h2 className="admin-panel__title" style={{ fontSize: 18 }}>
+              Role &amp; verification policies
+            </h2>
+
+            <div
+              className="admin-list__row"
+              style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
+            >
+              <div style={{ flex: 1 }}>
+                <strong>Farm owner account approval</strong>
+              </div>
+              <span
+                className={`admin-pill admin-pill--${
+                  prefs.requireOwnerApproval ? 'valid' : 'muted'
+                }`}
+              >
+                {prefs.requireOwnerApproval ? 'Required' : 'Auto-approved'}
+              </span>
+              <button
+                className="admin-table__action"
+                type="button"
+                onClick={() => togglePref('requireOwnerApproval')}
+              >
+                Toggle
+              </button>
             </div>
-          ))}
+
+            <div
+              className="admin-list__row"
+              style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
+            >
+              <div style={{ flex: 1 }}>
+                <strong>Farm listing approval before discovery</strong>
+              </div>
+              <span
+                className={`admin-pill admin-pill--${
+                  prefs.requireFarmApproval ? 'valid' : 'muted'
+                }`}
+              >
+                {prefs.requireFarmApproval ? 'Required' : 'Immediate'}
+              </span>
+              <button
+                className="admin-table__action"
+                type="button"
+                onClick={() => togglePref('requireFarmApproval')}
+              >
+                Toggle
+              </button>
+            </div>
+
+            <div
+              className="admin-list__row"
+              style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
+            >
+              <div style={{ flex: 1 }}>
+                <strong>Free cancellation window</strong>
+              </div>
+              <span className="admin-pill admin-pill--valid">{prefs.freeCancelHours}</span>
+            </div>
+
+            <div
+              className="admin-list__row"
+              style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
+            >
+              <div style={{ flex: 1 }}>
+                <strong>Standard booking fee</strong>
+              </div>
+              <span className="admin-pill admin-pill--valid">{prefs.defaultBookingFee}</span>
+            </div>
+          </div>
+
+          <div className="admin-panel__body">
+            <h2 className="admin-panel__title" style={{ fontSize: 18 }}>
+              QR gate check-in controls
+            </h2>
+
+            <div
+              className="admin-list__row"
+              style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
+            >
+              <div style={{ flex: 1 }}>
+                <strong>Duplicate scan protection</strong>
+              </div>
+              <span
+                className={`admin-pill admin-pill--${
+                  prefs.duplicateScanBlock ? 'valid' : 'muted'
+                }`}
+              >
+                {prefs.duplicateScanBlock ? 'Blocked' : 'Warn only'}
+              </span>
+              <button
+                className="admin-table__action"
+                type="button"
+                onClick={() => togglePref('duplicateScanBlock')}
+              >
+                Toggle
+              </button>
+            </div>
+
+            <div
+              className="admin-list__row"
+              style={{ borderTop: '1px solid var(--color-border)', borderBottom: 0, paddingInline: 0 }}
+            >
+              <div style={{ flex: 1 }}>
+                <strong>Manual ticket/ref lookup fallback</strong>
+              </div>
+              <span
+                className={`admin-pill admin-pill--${
+                  prefs.manualGateFallback ? 'valid' : 'muted'
+                }`}
+              >
+                {prefs.manualGateFallback ? 'Enabled' : 'Disabled'}
+              </span>
+              <button
+                className="admin-table__action"
+                type="button"
+                onClick={() => togglePref('manualGateFallback')}
+              >
+                Toggle
+              </button>
+            </div>
+          </div>
+
+          {prefsNotice && (
+            <div className="auth-alert auth-alert--success" role="status">
+              <span>{prefsNotice}</span>
+            </div>
+          )}
+
+          <div className="admin-actions">
+            <button
+              className="admin-button"
+              type="button"
+              onClick={() => {
+                setPrefs(INITIAL_POLICY_PREFS);
+                setPrefsNotice('Reset policy preferences to platform defaults.');
+              }}
+            >
+              Reset defaults
+            </button>
+            <button
+              className="admin-button admin-button--primary"
+              type="button"
+              onClick={() =>
+                setPrefsNotice('Session policy preferences updated for this workspace.')
+              }
+            >
+              Apply preferences
+            </button>
+          </div>
         </div>
 
-        <div className="admin-panel">
-          <h2 className="admin-panel__title" style={{ fontSize: 20 }}>Your administrator account</h2>
+        <form className="admin-panel" onSubmit={handlePasswordUpdate}>
+          <h2 className="admin-panel__title" style={{ fontSize: 20 }}>
+            Your administrator account
+          </h2>
 
           <div>
-            <strong>Jules Reyes</strong>
-            <p className="admin-note">Administrator · Platform operations</p>
+            <strong>{adminFullName}</strong>
+            <p className="admin-note">
+              Administrator &middot; Status: {account?.status || 'active'}
+              {account?.created_at ? ` · Member since ${formatDate(account.created_at)}` : ''}
+            </p>
           </div>
 
           <div className="admin-field">
             <label htmlFor="st-email">Email address</label>
-            <input id="st-email" type="email" defaultValue="jules@agrivisit.ph" />
+            <input id="st-email" type="email" value={account?.email || ''} readOnly />
           </div>
 
           <div className="admin-field">
-            <label htmlFor="st-password">Password</label>
-            <input id="st-password" type="password" placeholder="Enter a new password" autoComplete="new-password" />
+            <label htmlFor="st-phone">Phone number</label>
+            <input id="st-phone" type="text" value={account?.phone || 'Not provided'} readOnly />
           </div>
 
-          <p className="admin-note">
-            Password changes end other active sessions.
-          </p>
-
-          <h2 className="admin-panel__title" style={{ fontSize: 20 }}>Recent activity</h2>
-
-          <div className="admin-list">
-            {[
-              { time: '09:45', title: 'System report generated', note: 'Monthly booking value' },
-              { time: '09:12', title: 'Farm approval granted', note: 'Hiraya Family Farm' },
-            ].map((item) => (
-              <div key={item.title} className="admin-list__row">
-                <span className="admin-pill admin-pill--muted">{item.time}</span>
-                <div>
-                  <strong>{item.title}</strong>
-                  <small>{item.note}</small>
-                </div>
-              </div>
-            ))}
+          <div className="admin-field">
+            <label htmlFor="st-password">New password</label>
+            <input
+              id="st-password"
+              type="password"
+              placeholder="Enter a new password (min 8 chars)"
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              disabled={updatingPassword}
+            />
           </div>
+
+          <div className="admin-field">
+            <label htmlFor="st-password-confirm">Confirm new password</label>
+            <input
+              id="st-password-confirm"
+              type="password"
+              placeholder="Re-enter new password"
+              autoComplete="new-password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              disabled={updatingPassword}
+            />
+          </div>
+
+          {passwordError && (
+            <div className="auth-alert auth-alert--error" role="alert">
+              <span>{passwordError}</span>
+            </div>
+          )}
+
+          {passwordNotice && (
+            <div className="auth-alert auth-alert--success" role="status">
+              <span>{passwordNotice}</span>
+            </div>
+          )}
 
           <div className="admin-actions">
-            <button className="admin-button" type="button">Discard</button>
-            <button className="admin-button admin-button--primary" type="button">Save changes</button>
+            <button
+              className="admin-button"
+              type="button"
+              disabled={updatingPassword}
+              onClick={() => {
+                setNewPassword('');
+                setConfirmPassword('');
+                setPasswordError('');
+                setPasswordNotice('');
+              }}
+            >
+              Clear
+            </button>
+            <button
+              className="admin-button admin-button--primary"
+              type="submit"
+              disabled={updatingPassword || !newPassword}
+            >
+              {updatingPassword ? 'Updating…' : 'Update password'}
+            </button>
           </div>
-        </div>
+        </form>
       </section>
 
-      <section className="admin-grid">
-        <div className="admin-panel">
-          {sections.slice(3).map((section) => (
-            <div key={section.title} className="admin-panel__body">
-              <h2 className="admin-panel__title" style={{ fontSize: 18 }}>{section.title}</h2>
-              {section.rows.map((row) => (
-                <div
-                  key={row.label}
-                  className="admin-list__row"
-                  style={{ borderTop: '1px solid var(--color-border-soft)', borderBottom: 0, paddingInline: 0 }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <strong>{row.label}</strong>
-                  </div>
-                  <span className="admin-pill admin-pill--valid">{row.value}</span>
-                  <span className="admin-table__action">Edit</span>
-                </div>
-              ))}
-            </div>
-          ))}
+      <section className="admin-panel">
+        <div className="admin-panel__head">
+          <h2 className="admin-panel__title">Live Supabase database summary</h2>
+          <span className="admin-pill admin-pill--valid">Connected</span>
         </div>
 
-        <div className="admin-panel">
-          <h2 className="admin-panel__title" style={{ fontSize: 20 }}>Before you save</h2>
-
-          <div className="admin-field">
-            <label htmlFor="st-reason">Change reason</label>
-            <input id="st-reason" type="text" placeholder="Short note for the activity log" />
+        {loading || !summary ? (
+          <p className="admin-note">Loading live table counts…</p>
+        ) : (
+          <div className="admin-metrics">
+            <article className="admin-metric">
+              <p className="admin-metric__label">
+                <span>Accounts</span>
+              </p>
+              <p className="admin-metric__value">{summary.accounts}</p>
+              <p className="admin-metric__note">{summary.activeAccounts} active</p>
+            </article>
+            <article className="admin-metric">
+              <p className="admin-metric__label">
+                <span>Farms &amp; categories</span>
+              </p>
+              <p className="admin-metric__value">{summary.farms}</p>
+              <p className="admin-metric__note">
+                {summary.approvedFarms} approved &middot; {summary.activeCategories} active
+                categories
+              </p>
+            </article>
+            <article className="admin-metric">
+              <p className="admin-metric__label">
+                <span>Experiences &amp; slots</span>
+              </p>
+              <p className="admin-metric__value">{summary.experiences}</p>
+              <p className="admin-metric__note">
+                {summary.publishedExperiences} published &middot; {summary.openSlots} open slots
+              </p>
+            </article>
+            <article className="admin-metric">
+              <p className="admin-metric__label">
+                <span>Bookings, payments &amp; tickets</span>
+              </p>
+              <p className="admin-metric__value">{summary.bookings}</p>
+              <p className="admin-metric__note">
+                {summary.payments} payments &middot; {summary.tickets} QR passes
+              </p>
+            </article>
           </div>
-
-          <div className="admin-field">
-            <label htmlFor="st-effective">Change to take effect</label>
-            <input id="st-effective" type="date" />
-          </div>
-        </div>
+        )}
       </section>
     </AdminLayout>
   );

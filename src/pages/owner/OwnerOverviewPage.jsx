@@ -1,89 +1,312 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
-import { farm, bookings, reviews, peso } from '../../services/agriData.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { formatPeso } from '../../lib/catalog.js';
+import { fetchOwnerWorkspace } from '../../lib/owner.js';
 
-const arrivals = [
-  { time: '9:00 AM', name: 'Andrea Mendoza', guests: 3, status: 'confirmed' },
-  { time: '9:00 AM', name: 'Jomar Dela Cruz', guests: 4, status: 'confirmed' },
-  { time: '11:00 AM', name: 'Rica Villanueva', guests: 2, status: 'completed' },
-  { time: '2:00 PM', name: 'Paolo Reyes', guests: 5, status: 'pending' },
-];
-
-const statusLabel = {
+const BOOKING_STATUS_LABEL = {
   confirmed: 'Not checked in',
   completed: 'Checked in',
   pending: 'Pending',
+  cancelled: 'Cancelled',
+  declined: 'Declined',
 };
 
+const FARM_STATUS_LABEL = {
+  approved: 'Approved · Live on catalog',
+  pending: 'Pending verification',
+  documents_missing: 'Documents missing',
+  visit_due: 'Site visit due',
+  suspended: 'Suspended',
+};
+
+function getGreeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+function getTodayIso() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export default function OwnerOverviewPage() {
-  const pending = bookings.filter((b) => b.status === 'pending').length;
-  const waiting = reviews.filter((r) => r.status === 'waiting').length;
+  const { account } = useAuth();
+  const [workspace, setWorkspace] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadWorkspace = useCallback(async () => {
+    if (!account?.id) return;
+    setLoading(true);
+    setError('');
+    const { data, error: fetchError } = await fetchOwnerWorkspace(account.id);
+    if (fetchError) {
+      setError(fetchError.message || 'We could not load your owner workspace right now.');
+      setLoading(false);
+      return;
+    }
+    setWorkspace(data);
+    setLoading(false);
+  }, [account?.id]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      if (!account?.id) return;
+      setLoading(true);
+      setError('');
+      const { data, error: fetchError } = await fetchOwnerWorkspace(account.id);
+      if (!active) return;
+      if (fetchError) {
+        setError(fetchError.message || 'We could not load your owner workspace right now.');
+        setLoading(false);
+        return;
+      }
+      setWorkspace(data);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, [account?.id]);
+
+  const farm = workspace?.farm || null;
+  const experiences = workspace?.experiences || [];
+  const slots = workspace?.slots || [];
+  const bookings = workspace?.bookings || [];
+
+  const todayIso = getTodayIso();
+  const activeBookings = bookings.filter(
+    (booking) => booking.status !== 'cancelled' && booking.status !== 'declined'
+  );
+  const todaysBookings = activeBookings.filter((booking) => booking.slotDate === todayIso);
+  const todaysGuests = todaysBookings.reduce((sum, booking) => sum + booking.guests, 0);
+  const upcomingBookings = bookings.filter(
+    (booking) => booking.status === 'pending' || booking.status === 'confirmed'
+  );
+  const pendingCount = bookings.filter((booking) => booking.status === 'pending').length;
+  const completedCount = bookings.filter((booking) => booking.status === 'completed').length;
+
+  const grossRevenue = bookings
+    .filter((booking) => booking.status === 'confirmed' || booking.status === 'completed')
+    .reduce((sum, booking) => sum + booking.total, 0);
+  const paidRevenue = bookings
+    .filter((booking) => booking.payment?.status === 'paid')
+    .reduce((sum, booking) => sum + booking.payment.amount, 0);
+
+  const publishedExperiences = experiences.filter((exp) => exp.status === 'published');
+  const draftExperiences = experiences.filter((exp) => exp.status === 'draft');
+  const openSlotsLeft = slots
+    .filter((slot) => slot.isOpen)
+    .reduce((sum, slot) => sum + slot.slotsLeft, 0);
+  const lowSlots = slots.filter(
+    (slot) => slot.isOpen && slot.slotsLeft > 0 && slot.slotsLeft <= 3
+  );
+
+  const arrivalsList = (todaysBookings.length > 0 ? todaysBookings : upcomingBookings)
+    .slice()
+    .sort((a, b) => {
+      const dateCmp = String(a.slotDate || '').localeCompare(String(b.slotDate || ''));
+      if (dateCmp !== 0) return dateCmp;
+      return String(a.slotStartsAt || '').localeCompare(String(b.slotStartsAt || ''));
+    })
+    .slice(0, 5);
+
+  const farmStatusTone =
+    farm?.status === 'approved'
+      ? 'valid'
+      : farm?.status === 'suspended'
+        ? 'cancelled'
+        : 'pending';
 
   return (
     <OwnerLayout title="Overview">
       <div className="console-heading">
         <div>
-          <h1 className="console-heading__title">Good morning, Maya.</h1>
+          <h1 className="console-heading__title">
+            {getGreeting()}, {account?.first_name || 'Host'}.
+          </h1>
+          {farm && (
+            <p className="console-card__text">
+              {farm.name} &middot; {farm.city} &middot;{' '}
+              <span className={`booking-status booking-status--${farmStatusTone}`}>
+                {FARM_STATUS_LABEL[farm.status] || farm.status}
+              </span>
+            </p>
+          )}
         </div>
-        <Link className="button button--primary" to="/owner/qr-checkin">
-          Open check-in <Icon name="scan" className="button__icon" />
-        </Link>
-      </div>
-
-      <div className="stat-grid">
-        <article className="stat-card">
-          <p className="stat-card__label">Today's guests</p>
-          <p className="stat-card__value">14</p>
-          <p className="stat-card__note">2 sessions &middot; 9:00 AM and 2:00 PM</p>
-        </article>
-        <article className="stat-card">
-          <p className="stat-card__label">Upcoming bookings</p>
-          <p className="stat-card__value">{bookings.length}</p>
-          <p className="stat-card__note">Next 14 days &middot; {pending} awaiting confirmation</p>
-        </article>
-        <article className="stat-card">
-          <p className="stat-card__label">Income this month</p>
-          <p className="stat-card__value">{peso(38400)}</p>
-          <p className="stat-card__note">Up 12% from October</p>
-        </article>
-        <article className="stat-card">
-          <p className="stat-card__label">Average rating</p>
-          <p className="stat-card__value">4.9</p>
-          <p className="stat-card__note">128 reviews &middot; {waiting} to moderate</p>
-        </article>
-      </div>
-
-      <div className="console-columns">
-        <article className="console-card">
-          <h2 className="console-card__title">Today's arrivals</h2>
-          <ul className="arrival-list">
-            {arrivals.map((a) => (
-              <li key={a.name}>
-                <span className="arrival-list__time">{a.time}</span>
-                <span className="arrival-list__name">{a.name}</span>
-                <span className="arrival-list__guests">{a.guests} guests</span>
-                <span className={`booking-status booking-status--${a.status === 'completed' ? 'checked-in' : a.status === 'pending' ? 'pending' : 'not-checked-in'}`}>
-                  {statusLabel[a.status]}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <Link className="link-button" to="/owner/bookings">
-            See all bookings <Icon name="arrow" className="link-button__icon" />
+        {farm ? (
+          <Link className="button button--primary" to="/owner/qr-checkin">
+            Open check-in <Icon name="scan" className="button__icon" />
           </Link>
-        </article>
-
-        <article className="console-card">
-          <h2 className="console-card__title">Needs a look</h2>
-          <ul className="attention-list">
-            <li><strong>{waiting} {waiting === 1 ? 'review' : 'reviews'}</strong> waiting for moderation</li>
-            <li><strong>{pending} {pending === 1 ? 'booking' : 'bookings'}</strong> awaiting your confirmation</li>
-            <li><strong>Saturday 11:00 AM</strong> has only 2 slots left</li>
-            <li><strong>Farm photos</strong> were last updated in September</li>
-          </ul>
-        </article>
+        ) : (
+          <Link className="button button--primary" to="/owner/farm-profile">
+            Set up farm profile
+          </Link>
+        )}
       </div>
+
+      {error && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{error}</span>
+          <div className="auth-alert__actions">
+            <button className="auth-alert__action" type="button" onClick={loadWorkspace}>
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loading && (
+        <p className="catalog-state" role="status">
+          Loading your farm overview…
+        </p>
+      )}
+
+      {!loading && !error && !farm && (
+        <article className="console-card">
+          <h2 className="console-card__title">Complete your farm profile to get started</h2>
+          <p className="console-card__text">
+            Your owner account is active, but you have not submitted your farm listing yet. Add
+            your farm details, location, and opening hours so an administrator can verify and
+            publish your farm.
+          </p>
+          <div>
+            <Link className="button button--primary" to="/owner/farm-profile">
+              Create farm profile
+            </Link>
+          </div>
+        </article>
+      )}
+
+      {!loading && !error && farm && (
+        <>
+          <div className="stat-grid">
+            <article className="stat-card">
+              <p className="stat-card__label">Today&rsquo;s guests</p>
+              <p className="stat-card__value">{todaysGuests}</p>
+              <p className="stat-card__note">
+                {todaysBookings.length > 0
+                  ? `${todaysBookings.length} ${todaysBookings.length === 1 ? 'booking' : 'bookings'} scheduled today`
+                  : 'No arrivals scheduled for today'}
+              </p>
+            </article>
+            <article className="stat-card">
+              <p className="stat-card__label">Upcoming bookings</p>
+              <p className="stat-card__value">{upcomingBookings.length}</p>
+              <p className="stat-card__note">
+                {pendingCount} awaiting confirmation &middot; {completedCount} completed
+              </p>
+            </article>
+            <article className="stat-card">
+              <p className="stat-card__label">Confirmed revenue</p>
+              <p className="stat-card__value">{formatPeso(grossRevenue)}</p>
+              <p className="stat-card__note">{formatPeso(paidRevenue)} recorded as paid</p>
+            </article>
+            <article className="stat-card">
+              <p className="stat-card__label">Published experiences</p>
+              <p className="stat-card__value">{publishedExperiences.length}</p>
+              <p className="stat-card__note">
+                {openSlotsLeft} open {openSlotsLeft === 1 ? 'slot' : 'slots'} &middot;{' '}
+                {draftExperiences.length} draft
+              </p>
+            </article>
+          </div>
+
+          <div className="console-columns">
+            <article className="console-card">
+              <h2 className="console-card__title">
+                {todaysBookings.length > 0 ? "Today's arrivals" : 'Upcoming arrivals'}
+              </h2>
+              {arrivalsList.length === 0 ? (
+                <p className="console-card__text">
+                  No upcoming guest bookings yet. Publish an experience with open time slots so
+                  visitors can book your farm.
+                </p>
+              ) : (
+                <ul className="arrival-list">
+                  {arrivalsList.map((booking) => (
+                    <li key={booking.id}>
+                      <span className="arrival-list__time">
+                        {todaysBookings.length > 0
+                          ? booking.slotTimeLabel || 'Scheduled'
+                          : booking.slotDateLabel}
+                      </span>
+                      <span className="arrival-list__name">{booking.guestName}</span>
+                      <span className="arrival-list__guests">
+                        {booking.guests} {booking.guests === 1 ? 'guest' : 'guests'}
+                      </span>
+                      <span
+                        className={`booking-status booking-status--${
+                          booking.status === 'completed'
+                            ? 'checked-in'
+                            : booking.status === 'pending'
+                              ? 'pending'
+                              : 'not-checked-in'
+                        }`}
+                      >
+                        {BOOKING_STATUS_LABEL[booking.status] || booking.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Link className="link-button" to="/owner/bookings">
+                See all bookings <Icon name="arrow" className="link-button__icon" />
+              </Link>
+            </article>
+
+            <article className="console-card">
+              <h2 className="console-card__title">Needs a look</h2>
+              <ul className="attention-list">
+                <li>
+                  <strong>Farm listing status:</strong>{' '}
+                  {FARM_STATUS_LABEL[farm.status] || farm.status}
+                  {farm.rejectionNote ? ` (${farm.rejectionNote})` : ''}
+                </li>
+                <li>
+                  <strong>
+                    {pendingCount} {pendingCount === 1 ? 'booking' : 'bookings'}
+                  </strong>{' '}
+                  awaiting your confirmation
+                </li>
+                <li>
+                  <strong>
+                    {draftExperiences.length}{' '}
+                    {draftExperiences.length === 1 ? 'experience' : 'experiences'}
+                  </strong>{' '}
+                  currently saved as draft
+                </li>
+                {lowSlots.length > 0 ? (
+                  <li>
+                    <strong>
+                      {lowSlots[0].dateLabel} {lowSlots[0].timeLabel}
+                    </strong>{' '}
+                    has only {lowSlots[0].slotsLeft}{' '}
+                    {lowSlots[0].slotsLeft === 1 ? 'slot' : 'slots'} left
+                  </li>
+                ) : (
+                  <li>
+                    <strong>{openSlotsLeft}</strong> open guest{' '}
+                    {openSlotsLeft === 1 ? 'slot' : 'slots'} across scheduled sessions
+                  </li>
+                )}
+              </ul>
+            </article>
+          </div>
+        </>
+      )}
     </OwnerLayout>
   );
 }

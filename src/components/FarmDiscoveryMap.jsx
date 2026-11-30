@@ -20,14 +20,20 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
+function formatPinPrice(price) {
+  if (price == null || Number.isNaN(Number(price))) return 'View';
+  return `₱${Number(price).toLocaleString('en-PH')}`;
+}
+
 function buildPinIcon(farm, { isSelected, isHovered }) {
   const classes = ['farm-map-pin'];
   if (isSelected) classes.push('is-selected');
   if (isHovered) classes.push('is-hovered');
+  const priceLabel = formatPinPrice(farm.price);
 
   return L.divIcon({
     className: 'farm-map-marker-icon',
-    html: `<span class="${classes.join(' ')}" role="button" aria-label="${escapeHtml(farm.name)}, ₱${farm.price} per guest">${SPROUT_SVG}<span>₱${farm.price}</span></span>`,
+    html: `<span class="${classes.join(' ')}" role="button" aria-label="${escapeHtml(farm.name)}, ${escapeHtml(priceLabel)} per guest">${SPROUT_SVG}<span>${escapeHtml(priceLabel)}</span></span>`,
     iconSize: [0, 0],
     iconAnchor: [0, 0],
     popupAnchor: [0, -42],
@@ -35,13 +41,16 @@ function buildPinIcon(farm, { isSelected, isHovered }) {
 }
 
 function buildPopupContent(farm) {
+  const farmPath = `/farm/${encodeURIComponent(farm.id)}`;
+  const priceText =
+    farm.price != null ? `₱${Number(farm.price).toLocaleString('en-PH')} <span>/ guest</span>` : 'View sessions';
   return `
     <div class="farm-map-popup">
       <h3 class="farm-map-popup__name">${escapeHtml(farm.name)}</h3>
-      <p class="farm-map-popup__location">${escapeHtml(farm.location)}</p>
+      <p class="farm-map-popup__location">${escapeHtml(farm.location || farm.city || '')}</p>
       <div class="farm-map-popup__footer">
-        <p class="farm-map-popup__price">₱${farm.price} <span>/ guest</span></p>
-        <a class="farm-map-popup__link" href="/farm" data-farm-link="/farm">View farm</a>
+        <p class="farm-map-popup__price">${priceText}</p>
+        <a class="farm-map-popup__link" href="${farmPath}" data-farm-link="${farmPath}">View farm</a>
       </div>
     </div>
   `;
@@ -114,6 +123,7 @@ export default function FarmDiscoveryMap({
     }
 
     farms.forEach((farm) => {
+      if (farm.latitude == null || farm.longitude == null) return;
       if (markersRef.current.has(farm.id)) return;
 
       const marker = L.marker([farm.latitude, farm.longitude], {

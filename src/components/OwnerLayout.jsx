@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { farm } from '../services/agriData.js';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
 import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon } from 'lucide-react';
 
@@ -33,7 +34,19 @@ const menu = [
 
 export default function OwnerLayout({ title, children }) {
   const { theme, toggleTheme } = useTheme();
+  const { user, account, signOut } = useAuth();
+  const navigate = useNavigate();
   const [aviOpen, setAviOpen] = useState(false);
+
+  const ownerName = account
+    ? `${account.first_name} ${account.last_name}`.trim()
+    : farm.owner;
+  const ownerInitials = getAccountInitials(account, user);
+
+  async function handleSignOut() {
+    await signOut();
+    navigate('/login', { replace: true });
+  }
 
   useEffect(() => {
     document.body.classList.add('is-console');
@@ -68,12 +81,14 @@ export default function OwnerLayout({ title, children }) {
         </nav>
 
         <div className="console-account">
-          <span className="console-account__avatar">MS</span>
+          <span className="console-account__avatar">{ownerInitials}</span>
           <div>
-            <p className="console-account__name">{farm.owner}</p>
+            <p className="console-account__name">{ownerName}</p>
             <p className="console-account__role">Farm owner &middot; Lipa</p>
           </div>
-          <NavLink className="console-account__exit" to="/login">Log out</NavLink>
+          <button className="console-account__exit" type="button" onClick={handleSignOut}>
+            Log out
+          </button>
         </div>
       </aside>
 

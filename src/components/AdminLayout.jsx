@@ -1,5 +1,6 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import Icon from './Icon.jsx';
 import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings, Sun, Moon } from 'lucide-react';
 import './AdminLayout.css';
@@ -16,6 +17,18 @@ const menu = [
 
 export default function AdminLayout({ title, crumb, children }) {
   const { theme, toggleTheme } = useTheme();
+  const { user, account, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const adminName = account
+    ? `${account.first_name} ${account.last_name}`.trim()
+    : 'Administrator';
+  const adminInitials = getAccountInitials(account, user);
+
+  async function handleSignOut() {
+    await signOut();
+    navigate('/admin/sign-in', { replace: true });
+  }
 
   return (
     <div className="admin">
@@ -72,9 +85,11 @@ export default function AdminLayout({ title, crumb, children }) {
             <span className="admin-topbar__bell" aria-hidden="true">
               <Icon name="bell" />
             </span>
-            <span className="admin-avatar">JR</span>
-            <span className="admin-topbar__name">Jules Reyes</span>
-            <NavLink className="admin-topbar__exit" to="/admin/sign-in">Log out</NavLink>
+            <span className="admin-avatar">{adminInitials}</span>
+            <span className="admin-topbar__name">{adminName}</span>
+            <button className="admin-topbar__exit" type="button" onClick={handleSignOut}>
+              Log out
+            </button>
           </div>
         </header>
 

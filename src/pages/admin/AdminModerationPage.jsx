@@ -1,186 +1,442 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import Icon from '../../components/Icon.jsx';
-import { moderation, users, categories } from '../../services/agriData.js';
+import { formatPeso } from '../../lib/catalog.js';
+import {
+  fetchAdminWorkspace,
+  updateExperienceStatus,
+} from '../../lib/admin.js';
+
+const BOOKING_COLUMNS = { gridTemplateColumns: '1fr 1.2fr 0.7fr 0.7fr' };
+
+const BOOKING_STATUS_TONE = {
+  confirmed: 'valid',
+  completed: 'valid',
+  pending: 'pending',
+  cancelled: 'danger',
+  declined: 'danger',
+};
+
+function formatDate(isoValue) {
+  if (!isoValue) return '—';
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('en-PH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
 
 export default function AdminModerationPage() {
-  const [active, setActive] = useState(moderation[0].id);
-  const current = moderation.find((item) => item.id === active) ?? moderation[0];
+  const [workspace, setWorkspace] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [expFilter, setExpFilter] = useState('all');
+  const [selectedExpId, setSelectedExpId] = useState(null);
+  const [bookingStatusFilter, setBookingStatusFilter] = useState('all');
+  const [updatingExpId, setUpdatingExpId] = useState(null);
+
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    const { data, error: fetchError } = await fetchAdminWorkspace();
+    if (fetchError) {
+      setError(fetchError.message || 'We could not load moderation data right now.');
+      setLoading(false);
+      return;
+    }
+
+    setWorkspace(data);
+    setSelectedExpId((current) => {
+      if (current && data.experiences.some((item) => item.id === current)) return current;
+      return data.experiences[0]?.id || null;
+    });
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError('');
+      const { data, error: fetchError } = await fetchAdminWorkspace();
+      if (!active) return;
+      if (fetchError) {
+        setError(fetchError.message || 'We could not load moderation data right now.');
+        setLoading(false);
+        return;
+      }
+
+      setWorkspace(data);
+      setSelectedExpId(data.experiences[0]?.id || null);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const experiences = workspace?.experiences || [];
+  const farms = workspace?.farms || [];
+  const bookings = workspace?.bookings || [];
+  const tickets = workspace?.tickets || [];
+
+  const filteredExperiences = useMemo(() => {
+    if (expFilter === 'all') return experiences;
+    return experiences.filter((exp) => exp.status === expFilter);
+  }, [experiences, expFilter]);
+
+  const selectedExp =
+    filteredExperiences.find((exp) => exp.id === selectedExpId) ||
+    filteredExperiences[0] ||
+    null;
+
+  const filteredBookings = useMemo(() => {
+    if (bookingStatusFilter === 'all') return bookings;
+    return bookings.filter((booking) => booking.status === bookingStatusFilter);
+  }, [bookings, bookingStatusFilter]);
+
+  const bookingById = useMemo(
+    () => new Map(bookings.map((booking) => [booking.id, booking])),
+    [bookings]
+  );
+
+  const publishedCount = experiences.filter((exp) => exp.status === 'published').length;
+  const draftCount = experiences.filter((exp) => exp.status === 'draft').length;
+  const usedTicketsCount = tickets.filter((ticket) => Boolean(ticket.usedAt)).length;
+  const approvedFarmsCount = farms.filter((farm) => farm.status === 'approved').length;
+
+  async function handleToggleExperienceStatus(experience, nextStatus) {
+    if (updatingExpId) return;
+    setUpdatingExpId(experience.id);
+    setError('');
+    setNotice('');
+
+    const { error: updateError } = await updateExperienceStatus(experience.id, nextStatus);
+    if (updateError) {
+      setError(updateError.message || 'Could not update experience status.');
+      setUpdatingExpId(null);
+      return;
+    }
+
+    await loadWorkspace();
+    setNotice(
+      nextStatus === 'published'
+        ? `Published "${experience.name}" to public discovery.`
+        : `Unpublished "${experience.name}" (moved to draft).`
+    );
+    setUpdatingExpId(null);
+  }
 
   return (
-    <AdminLayout title="Reviews and content moderation" crumb="Administration / Reviews & moderation">
+    <AdminLayout title="Moderation and platform oversight" crumb="Administration / Moderation">
       <section className="admin-intro">
         <div className="admin-intro__copy">
-          <p className="admin-eyebrow">Administration / Reviews &amp; moderation</p>
+          <p className="admin-eyebrow">Administration / Moderation &amp; oversight</p>
         </div>
         <div className="admin-actions">
-          <button className="admin-button" type="button">
+          <button
+            className="admin-button"
+            type="button"
+            disabled={loading}
+            onClick={loadWorkspace}
+          >
             <Icon name="history" />
-            View activity log
+            Refresh data
           </button>
         </div>
       </section>
 
+      {error && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{error}</span>
+        </div>
+      )}
+
+      {notice && (
+        <div className="auth-alert auth-alert--success" role="status">
+          <span>{notice}</span>
+        </div>
+      )}
+
       <section className="admin-metrics">
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Reviews this month</span><Icon name="star" /></p>
-          <p className="admin-metric__value">412</p>
-          <p className="admin-metric__note">Average rating 4.6</p>
+          <p className="admin-metric__label">
+            <span>Published experiences</span>
+            <Icon name="star" />
+          </p>
+          <p className="admin-metric__value">{publishedCount}</p>
+          <p className="admin-metric__note">{draftCount} saved as draft</p>
         </article>
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Awaiting moderation</span><Icon name="shield" /></p>
-          <p className="admin-metric__value">12</p>
-          <p className="admin-metric__note">8 pending · 4 flagged</p>
+          <p className="admin-metric__label">
+            <span>Platform bookings</span>
+            <Icon name="calendar" />
+          </p>
+          <p className="admin-metric__value">{bookings.length}</p>
+          <p className="admin-metric__note">
+            {bookings.filter((b) => b.status === 'pending').length} pending &middot;{' '}
+            {bookings.filter((b) => b.status === 'confirmed').length} confirmed
+          </p>
         </article>
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Flagged this week</span><Icon name="info" /></p>
-          <p className="admin-metric__value">4</p>
-          <p className="admin-metric__note">3 promotional · 1 dispute</p>
+          <p className="admin-metric__label">
+            <span>Issued QR passes</span>
+            <Icon name="ticket" />
+          </p>
+          <p className="admin-metric__value">{tickets.length}</p>
+          <p className="admin-metric__note">{usedTicketsCount} checked in at gate</p>
         </article>
         <article className="admin-metric">
-          <p className="admin-metric__label"><span>Hidden reviews</span><Icon name="history" /></p>
-          <p className="admin-metric__value">7</p>
-          <p className="admin-metric__note">Last 30 days</p>
+          <p className="admin-metric__label">
+            <span>Approved farms</span>
+            <Icon name="shield" />
+          </p>
+          <p className="admin-metric__value">{approvedFarmsCount}</p>
+          <p className="admin-metric__note">Of {farms.length} registered farms</p>
         </article>
       </section>
 
-      <section className="admin-grid">
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">Review queue</h2>
-            <span className="admin-pill admin-pill--pending">4 flagged · 8 pending</span>
-          </div>
-
-          <div className="admin-tabs">
-            <button className="admin-button admin-button--primary admin-button--quiet" type="button">Needs review</button>
-            <button className="admin-button admin-button--quiet" type="button">Flagged only</button>
-            <button className="admin-button admin-button--quiet" type="button">Filters</button>
-          </div>
-
-          <div className="admin-list">
-            {moderation.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="admin-list__row"
-                style={{
-                  border: '1px solid var(--color-border)',
-                  borderRadius: 8,
-                  padding: 14,
-                  background: item.id === active ? 'var(--color-surface-subtle)' : 'var(--color-surface)',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                }}
-                onClick={() => setActive(item.id)}
-              >
-                <div style={{ flex: 1 }}>
-                  <strong>{item.guest} &middot; {item.farm}</strong>
-                  <small>{item.date}</small>
-                  <p className="admin-note" style={{ marginTop: 6 }}>&ldquo;{item.text}&rdquo;</p>
-                  <span className={`admin-pill admin-pill--${item.tone}`} style={{ marginTop: 8 }}>
-                    {item.flag}
-                  </span>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          <p className="admin-note">Showing 3 of 12 reviews awaiting a decision.</p>
-        </div>
-
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">Review detail</h2>
-            <span className="admin-pill admin-pill--muted">{current.id}</span>
-          </div>
-
-          <p className="admin-panel__title" style={{ fontSize: 20 }}>Review inspection</p>
-
-          <div className="admin-callout admin-callout--alert">
-            <Icon name="info" />
-            <div>
-              Reported by 2 community members. This review is not currently public.
-            </div>
-          </div>
-
-          <div>
-            <strong>{current.guest} &middot; {current.farm}</strong>
-            <p className="admin-note">{current.date}</p>
-            <p className="admin-note">Verified booking · AQV-261108-079</p>
-          </div>
-
-          <p className="admin-note">&ldquo;{current.text}&rdquo;</p>
-
-          <div className="admin-field">
-            <label htmlFor="mod-decision">Decision reason</label>
-            <select id="mod-decision" defaultValue="promo">
-              <option value="promo">Promotional or unrelated content</option>
-              <option value="dispute">Booking dispute</option>
-              <option value="language">Inappropriate language</option>
-              <option value="valid">Valid review</option>
-            </select>
-          </div>
-
-          <div className="admin-field">
-            <label htmlFor="mod-note">Internal note</label>
-            <textarea id="mod-note" rows="3" defaultValue="Includes an external sales link unrelated to the farm visit." />
-          </div>
-
-          <div className="admin-actions">
-            <button className="admin-button admin-button--destructive" type="button">Hide review</button>
-            <button className="admin-button" type="button">Publish review</button>
-          </div>
-        </div>
-      </section>
-
-      <section className="admin-grid">
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">User accounts</h2>
-            <span className="admin-pill admin-pill--muted">2,900 accounts</span>
-          </div>
-
-          <div className="admin-table">
-            <div className="admin-table__head" style={{ gridTemplateColumns: '1.3fr 0.9fr 0.7fr 0.8fr' }}>
-              <span>User</span>
-              <span>Role</span>
-              <span>Status</span>
-              <span>Action</span>
-            </div>
-            {users.slice(0, 5).map((user) => (
-              <div key={user.name} className="admin-table__row" style={{ gridTemplateColumns: '1.3fr 0.9fr 0.7fr 0.8fr' }}>
-                <strong>{user.name}</strong>
-                <span>{user.role}</span>
-                <span className={`admin-pill admin-pill--${user.tone}`}>{user.status}</span>
-                <span className="admin-table__action">Edit role</span>
+      {loading ? (
+        <p className="catalog-state" role="status">
+          Loading platform listings, bookings, and tickets…
+        </p>
+      ) : (
+        <>
+          <section className="admin-grid">
+            <div className="admin-panel">
+              <div className="admin-panel__head">
+                <h2 className="admin-panel__title">Experience listings</h2>
+                <span className="admin-pill admin-pill--muted">
+                  {filteredExperiences.length} listings
+                </span>
               </div>
-            ))}
-          </div>
-        </div>
 
-        <div className="admin-panel">
-          <div className="admin-panel__head">
-            <h2 className="admin-panel__title">Experience categories</h2>
-            <button className="admin-button admin-button--quiet" type="button">
-              <Icon name="plus" />
-              Add
-            </button>
-          </div>
-
-          <div className="admin-list">
-            {categories.map((category) => (
-              <div key={category.name} className="admin-list__row">
-                <span className="admin-icon-box"><Icon name={category.icon} /></span>
-                <div style={{ flex: 1 }}>
-                  <strong>{category.name}</strong>
-                  <small>{category.farms} farms · Active</small>
-                </div>
-                <span className="admin-table__action">Edit</span>
+              <div className="admin-tabs">
+                {[
+                  { id: 'all', label: `All (${experiences.length})` },
+                  { id: 'published', label: `Published (${publishedCount})` },
+                  { id: 'draft', label: `Draft (${draftCount})` },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    className={`admin-button admin-button--quiet${
+                      expFilter === tab.id ? ' admin-button--primary' : ''
+                    }`}
+                    onClick={() => setExpFilter(tab.id)}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
+
+              {filteredExperiences.length === 0 ? (
+                <p className="admin-note">No experiences in this filter.</p>
+              ) : (
+                <div className="admin-list">
+                  {filteredExperiences.map((exp) => (
+                    <button
+                      key={exp.id}
+                      type="button"
+                      className="admin-list__row"
+                      style={{
+                        border: '1px solid var(--color-border)',
+                        borderRadius: 8,
+                        padding: 14,
+                        background:
+                          exp.id === selectedExp?.id
+                            ? 'var(--color-surface-subtle)'
+                            : 'var(--color-surface)',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                      }}
+                      onClick={() => {
+                        setSelectedExpId(exp.id);
+                        setNotice('');
+                        setError('');
+                      }}
+                    >
+                      <div style={{ flex: 1 }}>
+                        <strong>
+                          {exp.name} &middot; {exp.farmName}
+                        </strong>
+                        <small>
+                          {exp.categoryName} &middot; {exp.durationLabel} &middot; {exp.priceLabel}
+                        </small>
+                        <div style={{ marginTop: 8 }}>
+                          <span
+                            className={`admin-pill admin-pill--${
+                              exp.status === 'published' ? 'valid' : 'pending'
+                            }`}
+                          >
+                            {exp.status === 'published' ? 'Published' : 'Draft'}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="admin-panel">
+              {selectedExp ? (
+                <>
+                  <div className="admin-panel__head">
+                    <h2 className="admin-panel__title">Experience inspection</h2>
+                    <span
+                      className={`admin-pill admin-pill--${
+                        selectedExp.status === 'published' ? 'valid' : 'pending'
+                      }`}
+                    >
+                      {selectedExp.status === 'published' ? 'Published' : 'Draft'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <strong>{selectedExp.name}</strong>
+                    <p className="admin-note">
+                      {selectedExp.farmName}
+                      {selectedExp.farmCity ? ` · ${selectedExp.farmCity}` : ''}
+                    </p>
+                    <p className="admin-note">
+                      {selectedExp.categoryName} &middot; {selectedExp.durationLabel} &middot;{' '}
+                      {selectedExp.priceLabel} / guest &middot; Max {selectedExp.maxGuests} guests
+                    </p>
+                  </div>
+
+                  <p className="admin-note">
+                    {selectedExp.description || 'No description provided for this experience.'}
+                  </p>
+
+                  <div className="admin-actions">
+                    {selectedExp.status !== 'published' ? (
+                      <button
+                        className="admin-button admin-button--primary"
+                        type="button"
+                        disabled={updatingExpId === selectedExp.id}
+                        onClick={() => handleToggleExperienceStatus(selectedExp, 'published')}
+                      >
+                        <Icon name="check" />
+                        {updatingExpId === selectedExp.id ? 'Updating…' : 'Publish experience'}
+                      </button>
+                    ) : (
+                      <button
+                        className="admin-button admin-button--destructive"
+                        type="button"
+                        disabled={updatingExpId === selectedExp.id}
+                        onClick={() => handleToggleExperienceStatus(selectedExp, 'draft')}
+                      >
+                        {updatingExpId === selectedExp.id ? 'Updating…' : 'Unpublish to draft'}
+                      </button>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <p className="admin-note">Select an experience listing to inspect it.</p>
+              )}
+            </div>
+          </section>
+
+          <section className="admin-grid">
+            <div className="admin-panel">
+              <div className="admin-panel__head">
+                <h2 className="admin-panel__title">All platform bookings</h2>
+                <select
+                  aria-label="Filter bookings by status"
+                  value={bookingStatusFilter}
+                  onChange={(event) => setBookingStatusFilter(event.target.value)}
+                >
+                  <option value="all">All ({bookings.length})</option>
+                  <option value="pending">Pending</option>
+                  <option value="confirmed">Confirmed</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                  <option value="declined">Declined</option>
+                </select>
+              </div>
+
+              {filteredBookings.length === 0 ? (
+                <p className="admin-note">No bookings match this filter.</p>
+              ) : (
+                <div className="admin-table">
+                  <div className="admin-table__head" style={BOOKING_COLUMNS}>
+                    <span>Reference</span>
+                    <span>Guest &amp; farm</span>
+                    <span>Status</span>
+                    <span>Total</span>
+                  </div>
+                  {filteredBookings.slice(0, 12).map((booking) => (
+                    <div key={booking.id} className="admin-table__row" style={BOOKING_COLUMNS}>
+                      <div>
+                        <strong>{booking.ref}</strong>
+                        <p className="admin-note">{booking.slotDateLabel}</p>
+                      </div>
+                      <div>
+                        <strong>{booking.guestName}</strong>
+                        <p className="admin-note">{booking.farmName}</p>
+                      </div>
+                      <span
+                        className={`admin-pill admin-pill--${
+                          BOOKING_STATUS_TONE[booking.status] || 'muted'
+                        }`}
+                      >
+                        {booking.status}
+                      </span>
+                      <span>{formatPeso(booking.total)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="admin-panel">
+              <div className="admin-panel__head">
+                <h2 className="admin-panel__title">Issued QR gate passes</h2>
+                <span className="admin-pill admin-pill--muted">{tickets.length} passes</span>
+              </div>
+
+              {tickets.length === 0 ? (
+                <p className="admin-note">No QR gate passes have been issued yet.</p>
+              ) : (
+                <div className="admin-list">
+                  {tickets.slice(0, 10).map((ticket) => {
+                    const booking = bookingById.get(ticket.bookingId);
+                    return (
+                      <div key={ticket.id} className="admin-list__row">
+                        <span className="admin-icon-box">
+                          <Icon name="ticket" />
+                        </span>
+                        <div style={{ flex: 1 }}>
+                          <strong>{ticket.code}</strong>
+                          <small>
+                            {booking
+                              ? `${booking.ref} · ${booking.guestName} · ${booking.farmName}`
+                              : `Issued ${formatDate(ticket.issuedAt)}`}
+                          </small>
+                        </div>
+                        <span
+                          className={`admin-pill admin-pill--${
+                            ticket.usedAt ? 'muted' : 'valid'
+                          }`}
+                        >
+                          {ticket.usedAt ? 'Checked in' : 'Valid'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </section>
+        </>
+      )}
     </AdminLayout>
   );
 }

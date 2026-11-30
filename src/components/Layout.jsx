@@ -1,12 +1,36 @@
 import { useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.jsx';
+import {
+  getAccountInitials,
+  getDefaultRouteForAccount,
+  useAuth,
+} from '../context/AuthContext.jsx';
 import Icon from './Icon.jsx';
 import '../layout.css';
 
 export default function Layout({ children }) {
   const [open, setOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { user, account, role, status, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  const initials = getAccountInitials(account, user);
+  const portalTarget = getDefaultRouteForAccount(account);
+  const portalLabel =
+    role === 'admin'
+      ? 'Admin console'
+      : role === 'owner'
+        ? status === 'active'
+          ? 'Owner workspace'
+          : 'Approval pending'
+        : null;
+
+  async function handleSignOut() {
+    setOpen(false);
+    await signOut();
+    navigate('/login');
+  }
 
   return (
     <>
@@ -47,16 +71,44 @@ export default function Layout({ children }) {
             </NavLink>
 
             <div className="account-actions">
-              <Link className="account-actions__host" to="/register/owner" onClick={() => setOpen(false)}>
-                Register your farm
-              </Link>
-              <span className="account-actions__divider" aria-hidden="true"></span>
-              <Link className="account-actions__link" to="/login" onClick={() => setOpen(false)}>
-                Log in
-              </Link>
-              <Link className="visitor-avatar" to="/register/tourist" aria-label="Create an account">
-                AM
-              </Link>
+              {user ? (
+                <>
+                  {portalLabel ? (
+                    <Link className="account-actions__host" to={portalTarget} onClick={() => setOpen(false)}>
+                      {portalLabel}
+                    </Link>
+                  ) : (
+                    <Link className="account-actions__host" to="/register/owner" onClick={() => setOpen(false)}>
+                      Register your farm
+                    </Link>
+                  )}
+                  <span className="account-actions__divider" aria-hidden="true"></span>
+                  <button className="account-actions__link" type="button" onClick={handleSignOut}>
+                    Log out
+                  </button>
+                  <Link
+                    className="visitor-avatar"
+                    to={portalTarget}
+                    aria-label={account ? `${account.first_name} ${account.last_name}` : 'Account'}
+                    onClick={() => setOpen(false)}
+                  >
+                    {initials}
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link className="account-actions__host" to="/register/owner" onClick={() => setOpen(false)}>
+                    Register your farm
+                  </Link>
+                  <span className="account-actions__divider" aria-hidden="true"></span>
+                  <Link className="account-actions__link" to="/login" onClick={() => setOpen(false)}>
+                    Log in
+                  </Link>
+                  <Link className="visitor-avatar" to="/register/tourist" aria-label="Create an account" onClick={() => setOpen(false)}>
+                    AM
+                  </Link>
+                </>
+              )}
             </div>
           </nav>
 

@@ -1,144 +1,307 @@
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
-
-const sessions = [
-  {
-    id: 'orchard',
-    name: 'Orchard walk & calamansi picking',
-    meta: '2 hours · Sat, 14 Nov 2026 · 9:00 AM',
-    text: 'A slow walk through the orchard with kuya Ramon, then pick your own basket. Juice and a small snack after.',
-    price: 650,
-    slots: 8,
-    total: 12,
-  },
-  {
-    id: 'breakfast',
-    name: 'Farm-to-table breakfast',
-    meta: '90 minutes · Sun, 15 Nov 2026 · 7:30 AM',
-    text: 'Longganisa, eggs, and greens picked that morning, served under the bamboo hut.',
-    price: 420,
-    slots: 5,
-    total: 10,
-  },
-];
-
-const reviews = [
-  {
-    name: 'Andrea M.',
-    rating: '5.0',
-    date: '24 Oct 2026',
-    text: 'Kuya Ramon let the kids pick as much as they wanted and taught them how to tell a ripe fruit. We left with two baskets and a new habit.',
-  },
-  {
-    name: 'Jomar D.',
-    rating: '4.8',
-    date: '8 Oct 2026',
-    text: 'Easy check-in with the QR at the gate. The orchard is steep in places, so wear proper shoes.',
-  },
-];
+import { fetchFarmDetail } from '../lib/catalog.js';
 
 export default function FarmPage() {
+  const { farmId: paramFarmId } = useParams();
+  const [searchParams] = useSearchParams();
+  const resolvedFarmId = paramFarmId || searchParams.get('id') || null;
+
+  const [farm, setFarm] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadFarm = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    const { data, error: fetchError } = await fetchFarmDetail(resolvedFarmId);
+
+    if (fetchError) {
+      setError('We could not load this farm right now. Please try again.');
+      setFarm(null);
+      setLoading(false);
+      return;
+    }
+
+    setFarm(data);
+    setLoading(false);
+  }, [resolvedFarmId]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError('');
+
+      const { data, error: fetchError } = await fetchFarmDetail(resolvedFarmId);
+      if (!active) return;
+
+      if (fetchError) {
+        setError('We could not load this farm right now. Please try again.');
+        setFarm(null);
+        setLoading(false);
+        return;
+      }
+
+      setFarm(data);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, [resolvedFarmId]);
+
+  const firstBookable = farm?.experiences
+    ?.flatMap((experience) =>
+      experience.availableSlots.map((slot) => ({ experience, slot }))
+    )?.[0] || null;
+
   return (
     <Layout>
       <div className="page-shell">
         <nav className="breadcrumb" aria-label="Breadcrumb">
           <Link to="/discovery">Explore farms</Link>
           <span aria-hidden="true">/</span>
-          <span>Hiraya Family Farm</span>
+          <span>{farm?.name || (loading ? 'Loading farm…' : 'Farm details')}</span>
         </nav>
 
-        <section className="farm-hero">
-          <img
-            className="farm-hero__photo"
-            src="/images/story/farm-landscape.jpg"
-            alt="Vegetable rows at Hiraya Family Farm"
-            width="760"
-            height="420"
-          />
-          <div className="farm-hero__summary">
-            <p className="farm-hero__tags">
-              <span className="booking-status booking-status--valid">Verified farm</span>
-              <span className="farm-hero__category">Fruit picking</span>
-            </p>
-            <h1 className="farm-hero__name" id="farm-heading">Hiraya Family Farm</h1>
-            <p className="farm-hero__location">Lipa, Batangas · 12 km away · Hosted by Maya Santos</p>
-            <p className="farm-hero__rating">4.9 · 128 reviews</p>
-            <p className="farm-hero__description">
-              Three generations of the Santos family grow calamansi, greens and herbs on this slope above
-              Lipa. Guests walk the orchard, pick their own fruit, and take home a basket.
-            </p>
-            <dl className="farm-hero__facts">
-              <div>
-                <dt>Open</dt>
-                <dd>Sat &amp; Sun, 8 AM – 4 PM</dd>
-              </div>
-              <div>
-                <dt>Group size</dt>
-                <dd>Up to 12 guests</dd>
-              </div>
-              <div>
-                <dt>Languages</dt>
-                <dd>Filipino, English</dd>
-              </div>
-            </dl>
-          </div>
-        </section>
-
-        <div className="farm-layout">
-          <div className="farm-layout__main">
-            <h2 className="section-heading__title">Experiences at this farm</h2>
-
-            {sessions.map((s) => (
-              <article className="session-card" key={s.id}>
-                <div className="session-card__body">
-                  <h3 className="session-card__name">{s.name}</h3>
-                  <p className="session-card__meta">{s.meta}</p>
-                  <p className="session-card__text">{s.text}</p>
-                </div>
-                <div className="session-card__aside">
-                  <p className="session-card__price">
-                    ₱{s.price.toLocaleString('en-PH')} <span>/ guest</span>
-                  </p>
-                  <p className="session-card__slots">
-                    {s.slots} of {s.total} slots left
-                  </p>
-                  <Link className="button button--primary" to="/checkout">
-                    Book this slot
-                  </Link>
-                </div>
-              </article>
-            ))}
-
-            <h2 className="section-heading__title">What guests say</h2>
-            {reviews.map((r) => (
-              <article className="review-entry" key={r.name}>
-                <p className="review-entry__head">
-                  <span className="review-entry__name">{r.name}</span>
-                  <span className="rating">★ {r.rating}</span>
-                  <span className="review-entry__date">{r.date}</span>
-                </p>
-                <p className="review-entry__text">{r.text}</p>
-              </article>
-            ))}
-          </div>
-
-          <aside className="farm-layout__aside">
-            <div className="booking-summary booking-summary--sticky">
-              <p className="booking-summary__label">Starting at</p>
-              <p className="booking-summary__total">
-                ₱420 <span>/ guest</span>
-              </p>
-              <p className="booking-summary__note">Next available: Sat, 14 Nov · 9:00 AM</p>
-              <Link className="button button--primary booking-summary__cta" to="/checkout">
-                Choose a slot
+        {error && (
+          <div className="auth-alert auth-alert--error" role="alert">
+            <span>{error}</span>
+            <div className="auth-alert__actions">
+              <button className="auth-alert__action" type="button" onClick={loadFarm}>
+                Try again
+              </button>
+              <Link className="auth-alert__action" to="/discovery">
+                Back to explore farms
               </Link>
-              <p className="booking-summary__note">Free cancellation until 12 Nov.</p>
             </div>
-            <div className="map-thumbnail">
-              <span className="map-thumbnail__label">Lipa, Batangas</span>
+          </div>
+        )}
+
+        {loading && (
+          <p className="catalog-state" role="status">
+            Loading farm profile and available sessions…
+          </p>
+        )}
+
+        {!loading && !error && !farm && (
+          <div className="catalog-empty">
+            <h1 className="farm-hero__name">Farm not found</h1>
+            <p>This farm may no longer be listed or is not yet approved for public visits.</p>
+            <Link className="button button--primary" to="/discovery">
+              Browse verified farms
+            </Link>
+          </div>
+        )}
+
+        {!loading && farm && (
+          <>
+            <section className="farm-hero">
+              <img
+                className="farm-hero__photo"
+                src={farm.photo}
+                alt={`${farm.name} in ${farm.city}`}
+                width="760"
+                height="420"
+              />
+              <div className="farm-hero__summary">
+                <p className="farm-hero__tags">
+                  <span className="booking-status booking-status--valid">Verified farm</span>
+                  {farm.categories.map((categoryName) => (
+                    <span className="farm-hero__category" key={categoryName}>
+                      {categoryName}
+                    </span>
+                  ))}
+                </p>
+                <h1 className="farm-hero__name" id="farm-heading">{farm.name}</h1>
+                <p className="farm-hero__location">
+                  {farm.city} · {farm.address}
+                </p>
+                <p className="farm-hero__rating">
+                  {farm.experienceCount} published{' '}
+                  {farm.experienceCount === 1 ? 'experience' : 'experiences'} ·{' '}
+                  {farm.totalSlotsLeft} open {farm.totalSlotsLeft === 1 ? 'slot' : 'slots'}
+                </p>
+                <p className="farm-hero__description">{farm.intro}</p>
+                <dl className="farm-hero__facts">
+                  <div>
+                    <dt>Open</dt>
+                    <dd>{farm.openingHoursSummary}</dd>
+                  </div>
+                  <div>
+                    <dt>Group size</dt>
+                    <dd>
+                      {farm.maxGroupSize > 0
+                        ? `Up to ${farm.maxGroupSize} guests`
+                        : 'By session'}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Province</dt>
+                    <dd>{farm.province}</dd>
+                  </div>
+                </dl>
+              </div>
+            </section>
+
+            <div className="farm-layout">
+              <div className="farm-layout__main" id="farm-experiences">
+                <h2 className="section-heading__title">Experiences at this farm</h2>
+
+                {farm.experiences.length === 0 ? (
+                  <p className="catalog-state">
+                    No published experiences are scheduled for this farm yet.
+                  </p>
+                ) : (
+                  farm.experiences.map((experience) => (
+                    <article className="session-card session-card--experience" key={experience.id}>
+                      <div className="session-card__body">
+                        <p className="farm-result-information__category">
+                          {experience.categoryLabel}
+                        </p>
+                        <h3 className="session-card__name">{experience.name}</h3>
+                        <p className="session-card__meta">
+                          {experience.durationLabel} · Up to {experience.maxGuests} guests
+                        </p>
+                        {experience.description && (
+                          <p className="session-card__text">{experience.description}</p>
+                        )}
+
+                        {experience.slots.length > 0 ? (
+                          <div className="session-slot-list">
+                            {experience.slots.map((slot) => (
+                              <div className="session-slot-item" key={slot.id}>
+                                <div className="session-slot-item__info">
+                                  <strong>{slot.dateLabel}</strong>
+                                  <span>
+                                    {slot.timeRangeLabel} · {slot.slotsLeft} of {slot.capacity} slots left
+                                  </span>
+                                </div>
+                                {slot.slotsLeft > 0 ? (
+                                  <Link
+                                    className="button button--primary"
+                                    to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(experience.id)}&slotId=${encodeURIComponent(slot.id)}`}
+                                    state={{
+                                      farm: {
+                                        id: farm.id,
+                                        name: farm.name,
+                                        city: farm.city,
+                                        photo: farm.photo,
+                                      },
+                                      experience,
+                                      slot,
+                                    }}
+                                  >
+                                    Book this slot
+                                  </Link>
+                                ) : (
+                                  <span className="session-card__slots">Fully booked</span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="session-card__slots">No open time slots scheduled yet.</p>
+                        )}
+                      </div>
+
+                      <div className="session-card__aside">
+                        <p className="session-card__price">
+                          {experience.priceLabel} <span>/ guest</span>
+                        </p>
+                        <p className="session-card__slots">
+                          {experience.totalSlotsLeft > 0
+                            ? `${experience.totalSlotsLeft} slots left`
+                            : 'Check back soon'}
+                        </p>
+                      </div>
+                    </article>
+                  ))
+                )}
+
+                {farm.openingDays.length > 0 && (
+                  <>
+                    <h2 className="section-heading__title">Opening hours</h2>
+                    <div className="farm-hours-list">
+                      {farm.openingDays.map((day) => (
+                        <div className="farm-hours-row" key={day.id || day.weekday}>
+                          <span className="farm-hours-row__day">{day.dayName}</span>
+                          <span className="farm-hours-row__hours">{day.hoursLabel}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                <h2 className="section-heading__title">What guests say</h2>
+                <article className="review-entry">
+                  <p className="review-entry__text">
+                    Guest reviews will appear here after completed farm visits.
+                  </p>
+                </article>
+              </div>
+
+              <aside className="farm-layout__aside">
+                <div className="booking-summary booking-summary--sticky">
+                  <p className="booking-summary__label">Starting at</p>
+                  <p className="booking-summary__total">
+                    {farm.priceLabel ? (
+                      <>
+                        {farm.priceLabel} <span>/ guest</span>
+                      </>
+                    ) : (
+                      'Coming soon'
+                    )}
+                  </p>
+                  <p className="booking-summary__note">
+                    {farm.nextSlot
+                      ? `Next available: ${farm.nextSlot.dateLabel} · ${farm.nextSlot.timeLabel}`
+                      : 'No upcoming open sessions yet'}
+                  </p>
+                  {firstBookable ? (
+                    <Link
+                      className="button button--primary booking-summary__cta"
+                      to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(firstBookable.experience.id)}&slotId=${encodeURIComponent(firstBookable.slot.id)}`}
+                      state={{
+                        farm: {
+                          id: farm.id,
+                          name: farm.name,
+                          city: farm.city,
+                          photo: farm.photo,
+                        },
+                        experience: firstBookable.experience,
+                        slot: firstBookable.slot,
+                      }}
+                    >
+                      Choose a slot
+                    </Link>
+                  ) : (
+                    <a
+                      className="button button--primary booking-summary__cta"
+                      href="#farm-experiences"
+                    >
+                      View experiences
+                    </a>
+                  )}
+                  <p className="booking-summary__note">
+                    Instant QR gate pass issued once your visit is confirmed.
+                  </p>
+                </div>
+                <div className="map-thumbnail">
+                  <span className="map-thumbnail__label">
+                    {farm.pin ? `${farm.city} · ${farm.pin}` : farm.city}
+                  </span>
+                </div>
+              </aside>
             </div>
-          </aside>
-        </div>
+          </>
+        )}
       </div>
     </Layout>
   );

@@ -1,65 +1,115 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
-
-const CATEGORIES = [
-  { key: 'all', label: 'All experiences', icon: 'sprout' },
-  { key: 'fruit-picking', label: 'Fruit picking', icon: 'leaf-check' },
-  { key: 'farm-tours', label: 'Farm tours', icon: 'photo' },
-  { key: 'workshops', label: 'Workshops', icon: 'ticket' },
-  { key: 'farm-to-table', label: 'Farm-to-table', icon: 'sprout' },
-];
-
-const EXPERIENCES = [
-  {
-    id: 'orchard',
-    category: 'fruit-picking',
-    host: 'Hiraya Family Farm',
-    rating: '4.9 (128)',
-    name: 'Orchard walk & calamansi picking',
-    meta: 'Lipa, Batangas · 2 hours',
-    price: '₱650',
-    image: '/images/story/farm-growers.jpg',
-    alt: 'A grower guiding visitors through a citrus orchard',
-  },
-  {
-    id: 'lunch',
-    category: 'farm-to-table',
-    host: 'Luntian Grove',
-    rating: '4.8 (96)',
-    name: 'Farm-to-table breakfast',
-    meta: 'Silang, Cavite · 90 minutes',
-    price: '₱950',
-    image: '/images/story/farm-landscape.jpg',
-    alt: 'Green vegetable rows across a working farm',
-  },
-  {
-    id: 'workshop',
-    category: 'workshops',
-    host: 'Bukid & Bloom',
-    rating: '4.9 (74)',
-    name: 'Grow a little, learn a lot',
-    meta: 'San Pablo, Laguna · 90 minutes · take-home seedling',
-    price: '₱450',
-    image: '/images/story/farm-landscape.jpg',
-    alt: 'Farmers tending green crop rows',
-  },
-];
+import {
+  fetchApprovedFarms,
+  fetchCategories,
+  fetchPublishedExperiences,
+} from '../lib/catalog.js';
 
 export default function HomePage() {
+  const navigate = useNavigate();
+  const [categories, setCategories] = useState([]);
+  const [farms, setFarms] = useState([]);
+  const [experiences, setExperiences] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [activeCategory, setActiveCategory] = useState('all');
   const [saved, setSaved] = useState([]);
+  const [searchLocation, setSearchLocation] = useState('');
+  const [searchDate, setSearchDate] = useState('');
+  const [searchCategory, setSearchCategory] = useState('all');
+
+  const loadCatalog = useCallback(async () => {
+    setLoading(true);
+    setError('');
+
+    const [categoriesRes, farmsRes, experiencesRes] = await Promise.all([
+      fetchCategories(),
+      fetchApprovedFarms(),
+      fetchPublishedExperiences(),
+    ]);
+
+    const firstError = categoriesRes.error || farmsRes.error || experiencesRes.error;
+    if (firstError) {
+      setError('We could not load farm experiences right now. Please try again.');
+    }
+
+    setCategories(categoriesRes.data);
+    setFarms(farmsRes.data);
+    setExperiences(experiencesRes.data);
+    setLoading(false);
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      setLoading(true);
+      setError('');
+
+      const [categoriesRes, farmsRes, experiencesRes] = await Promise.all([
+        fetchCategories(),
+        fetchApprovedFarms(),
+        fetchPublishedExperiences(),
+      ]);
+
+      if (!active) return;
+
+      const firstError = categoriesRes.error || farmsRes.error || experiencesRes.error;
+      if (firstError) {
+        setError('We could not load farm experiences right now. Please try again.');
+      }
+
+      setCategories(categoriesRes.data);
+      setFarms(farmsRes.data);
+      setExperiences(experiencesRes.data);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const categoryChips = useMemo(
+    () => [
+      { key: 'all', label: 'All experiences', icon: 'sprout' },
+      ...categories.map((category) => ({
+        key: category.slug,
+        label: category.name,
+        icon: category.icon,
+      })),
+    ],
+    [categories]
+  );
+
+  const featuredFarm = farms[0] || null;
+
+  const visible = useMemo(() => {
+    const filtered = experiences.filter(
+      (item) => activeCategory === 'all' || item.categorySlug === activeCategory
+    );
+    return filtered.slice(0, 6);
+  }, [experiences, activeCategory]);
 
   const toggleSaved = (id) => {
     setSaved((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
     );
   };
 
-  const visible = EXPERIENCES.filter(
-    (item) => activeCategory === 'all' || item.category === activeCategory,
-  );
+  function handleSearchSubmit(event) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    if (searchLocation.trim()) params.set('location', searchLocation.trim());
+    if (searchDate.trim()) params.set('date', searchDate.trim());
+    if (searchCategory && searchCategory !== 'all') params.set('category', searchCategory);
+    const queryString = params.toString();
+    navigate(queryString ? `/discovery?${queryString}` : '/discovery');
+  }
 
   return (
     <Layout>
@@ -74,7 +124,7 @@ export default function HomePage() {
               Explore working farms, harvest sessions, and farm-to-table visits—with instant digital QR gate passes.
             </p>
             <div className="home-hero__actions">
-              <Link className="button button--primary" to="/register/tourist">
+              <Link className="button button--primary" to="/discovery">
                 <Icon className="button__icon" name="arrow" />
                 Find your farm day
               </Link>
@@ -95,19 +145,35 @@ export default function HomePage() {
             </div>
           </div>
           <div className="home-hero__media">
-            <img src="/images/story/farm-landscape.jpg" alt="A wide landscape of cultivated farm plots" width="715" height="475" />
+            <img
+              src={featuredFarm?.photo || '/images/story/farm-landscape.jpg'}
+              alt={
+                featuredFarm
+                  ? `${featuredFarm.name} in ${featuredFarm.city}`
+                  : 'A wide landscape of cultivated farm plots'
+              }
+              width="715"
+              height="475"
+            />
             <div className="home-hero__label">
               <p className="home-hero__label-kicker">FEATURED FARM</p>
-              <p className="home-hero__label-name">Bukid &amp; Bloom</p>
-              <p className="home-hero__label-place">
-                <Icon name="pin" /> San Pablo, Laguna
+              <p className="home-hero__label-name">
+                {loading && !featuredFarm ? 'Loading featured farm…' : featuredFarm?.name || 'Verified local farms'}
               </p>
-              <Link className="home-hero__label-link" to="/farm">View farm →</Link>
+              <p className="home-hero__label-place">
+                <Icon name="pin" /> {featuredFarm ? featuredFarm.city : 'Batangas, Cavite & Laguna'}
+              </p>
+              <Link
+                className="home-hero__label-link"
+                to={featuredFarm ? `/farm/${featuredFarm.id}` : '/discovery'}
+              >
+                View farm →
+              </Link>
             </div>
           </div>
         </section>
 
-        <form className="home-search" onSubmit={(event) => event.preventDefault()}>
+        <form className="home-search" onSubmit={handleSearchSubmit}>
           <div className="form-field">
             <label className="form-field__label" htmlFor="home-location">
               Where
@@ -119,7 +185,9 @@ export default function HomePage() {
                 id="home-location"
                 name="location"
                 type="text"
-                defaultValue="Any location"
+                placeholder="Any location"
+                value={searchLocation}
+                onChange={(event) => setSearchLocation(event.target.value)}
               />
             </div>
           </div>
@@ -134,7 +202,9 @@ export default function HomePage() {
                 id="home-date"
                 name="date"
                 type="text"
-                defaultValue="Sat, 14 November 2026"
+                placeholder="Any date"
+                value={searchDate}
+                onChange={(event) => setSearchDate(event.target.value)}
               />
             </div>
           </div>
@@ -144,11 +214,19 @@ export default function HomePage() {
             </label>
             <div className="input input--select">
               <Icon className="input__icon" name="sprout" />
-              <select className="input__control" id="home-experience" name="experience">
-                <option>Fruit picking</option>
-                <option>Farm-to-table</option>
-                <option>Workshops</option>
-                <option>Farm tours</option>
+              <select
+                className="input__control"
+                id="home-experience"
+                name="experience"
+                value={searchCategory}
+                onChange={(event) => setSearchCategory(event.target.value)}
+              >
+                <option value="all">All categories</option>
+                {categories.map((category) => (
+                  <option key={category.id} value={category.slug}>
+                    {category.name}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -181,14 +259,14 @@ export default function HomePage() {
                 Book fruit picking, hands-on workshops, and farm-to-table meals directly with local growers.
               </p>
             </div>
-            <Link className="button button--ghost" to="/register/tourist">
+            <Link className="button button--ghost" to="/experiences">
               <Icon className="button__icon" name="arrow" />
               View all experiences
             </Link>
           </div>
 
           <div className="home-categories" role="group" aria-label="Experience categories">
-            {CATEGORIES.map((category) => (
+            {categoryChips.map((category) => (
               <button
                 key={category.key}
                 className={`category-chip${activeCategory === category.key ? ' is-active' : ''}`}
@@ -201,47 +279,72 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="home-cards" key={activeCategory}>
-            {visible.map((item) => (
-              <article className="experience-card" key={item.id}>
-                <div className="experience-card__media">
-                  <img src={item.image} alt={item.alt} width="520" height="300" loading="lazy" />
-                  <span className="experience-card__tag">
-                    {CATEGORIES.find((category) => category.key === item.category)?.label}
-                  </span>
-                  <button
-                    className="experience-card__save"
-                    type="button"
-                    aria-label="Save experience"
-                    aria-pressed={saved.includes(item.id)}
-                    onClick={() => toggleSaved(item.id)}
-                  >
-                    <Icon name="star" />
-                  </button>
-                </div>
-                <div className="experience-card__body">
-                  <div className="experience-card__row">
-                    <span className="experience-card__host">{item.host}</span>
-                    <span>★ {item.rating}</span>
-                  </div>
-                  <h3 className="experience-card__name">{item.name}</h3>
-                  <p className="experience-card__meta">{item.meta}</p>
-                  <div className="experience-card__price">
-                    <p>
-                      <strong>{item.price}</strong> / person
-                    </p>
-                    <Icon name="arrow" />
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
+          {error && (
+            <div className="auth-alert auth-alert--error" role="alert">
+              <span>{error}</span>
+              <div className="auth-alert__actions">
+                <button className="auth-alert__action" type="button" onClick={loadCatalog}>
+                  Try again
+                </button>
+              </div>
+            </div>
+          )}
 
-          {visible.length === 0 && (
+          {loading ? (
+            <p className="catalog-state" role="status">
+              Loading farm experiences…
+            </p>
+          ) : visible.length > 0 ? (
+            <div className="home-cards" key={activeCategory}>
+              {visible.map((item) => (
+                <article className="experience-card" key={item.id}>
+                  <div className="experience-card__media">
+                    <img
+                      src={item.photo}
+                      alt={`${item.name} at ${item.farmName}`}
+                      width="520"
+                      height="300"
+                      loading="lazy"
+                    />
+                    <span className="experience-card__tag">{item.categoryLabel}</span>
+                    <button
+                      className="experience-card__save"
+                      type="button"
+                      aria-label="Save experience"
+                      aria-pressed={saved.includes(item.id)}
+                      onClick={() => toggleSaved(item.id)}
+                    >
+                      <Icon name="star" />
+                    </button>
+                  </div>
+                  <Link className="experience-card__body" to={`/farm/${item.farmId}`}>
+                    <div className="experience-card__row">
+                      <span className="experience-card__host">{item.farmName}</span>
+                      <span>
+                        {item.totalSlotsLeft > 0
+                          ? `${item.totalSlotsLeft} slots left`
+                          : 'View schedule'}
+                      </span>
+                    </div>
+                    <h3 className="experience-card__name">{item.name}</h3>
+                    <p className="experience-card__meta">
+                      {item.farmCity} · {item.durationLabel}
+                    </p>
+                    <div className="experience-card__price">
+                      <p>
+                        <strong>{item.priceLabel}</strong> / person
+                      </p>
+                      <Icon name="arrow" />
+                    </div>
+                  </Link>
+                </article>
+              ))}
+            </div>
+          ) : !error ? (
             <p className="home-discover__description">
               No experiences in this category yet. Pick another one to keep exploring.
             </p>
-          )}
+          ) : null}
 
           <div className="home-map-callout">
             <div className="home-map-callout__copy">
@@ -251,11 +354,13 @@ export default function HomePage() {
                   Browse farms on the interactive map
                 </p>
                 <p className="home-map-callout__text">
-                  Explore 48 verified independent farms.
+                  {farms.length > 0
+                    ? `Explore ${farms.length} verified independent ${farms.length === 1 ? 'farm' : 'farms'}.`
+                    : 'Explore verified independent farms across Batangas, Cavite, and Laguna.'}
                 </p>
               </div>
             </div>
-            <Link className="button button--ghost" to="/register/tourist">
+            <Link className="button button--ghost" to="/discovery">
               <Icon className="button__icon" name="arrow" />
               Explore the farm map
             </Link>

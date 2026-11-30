@@ -1,36 +1,142 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Loader2, X } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import { AviEmblem } from '../../components/AviOwnerDrawer.jsx';
-import Icon from '../../components/Icon.jsx';
-import { farm, peso } from '../../services/agriData.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { formatPeso } from '../../lib/catalog.js';
+import {
+  fetchOwnerWorkspace,
+  saveExperienceSlot,
+  saveOwnerExperience,
+  toggleSlotOpen,
+} from '../../lib/owner.js';
 import { draftExperienceListing } from '../../services/aviService.js';
 
-const CATEGORY_OPTIONS = ['Fruit picking', 'Farm-to-table', 'Workshops', 'Farm tours'];
-
 const EMPTY_DRAFT = {
-  title: '',
-  category: 'Fruit picking',
-  duration: '',
-  price: '',
+  id: null,
+  name: '',
+  categoryId: '',
+  durationMinutes: '90',
+  pricePerGuest: '',
+  maxGuests: '12',
+  photoUrl: '/images/story/farm-landscape.jpg',
+  status: 'draft',
   description: '',
 };
 
+const EMPTY_SLOT_FORM = {
+  slotDate: '',
+  startsAt: '09:00',
+  endsAt: '11:00',
+  capacity: '12',
+};
+
+function parseDurationToMinutes(rawDuration) {
+  if (typeof rawDuration === 'number' && !Number.isNaN(rawDuration)) {
+    return Math.max(15, Math.round(rawDuration));
+  }
+  const text = String(rawDuration || '').toLowerCase();
+  const numMatch = text.match(/(\d+(?:\.\d+)?)/);
+  if (!numMatch) return 90;
+  const value = Number.parseFloat(numMatch[1]);
+  if (text.includes('hr') || text.includes('hour')) {
+    return Math.max(15, Math.round(value * 60));
+  }
+  return Math.max(15, Math.round(value));
+}
+
 export default function OwnerExperiencesPage() {
-  const [experiences, setExperiences] = useState(farm.experiences);
-  const [selectedId, setSelectedId] = useState(farm.experiences[0].id);
-  const [capacity, setCapacity] = useState(farm.experiences[0].guests);
-  const [saved, setSaved] = useState(false);
+  const { account } = useAuth();
+  const [farm, setFarm] = useState(null);
+  const [categories, setCategories] = useState([]);
+  const [experiences, setExperiences] = useState([]);
+  const [selectedId, setSelectedId] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
   const [createOpen, setCreateOpen] = useState(false);
   const [keywords, setKeywords] = useState('');
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [drafting, setDrafting] = useState(false);
   const [draftNotice, setDraftNotice] = useState('');
-  const [createdNotice, setCreatedNotice] = useState('');
+  const [savingExperience, setSavingExperience] = useState(false);
+  const [togglingExpId, setTogglingExpId] = useState(null);
 
-  const selected = experiences.find((experience) => experience.id === selectedId) || experiences[0];
-  const usedSlots = selected.slotsLeft == null ? 0 : selected.guests - selected.slotsLeft;
-  const availableSlots = Math.max(0, capacity - usedSlots);
+  const [slotForm, setSlotForm] = useState(EMPTY_SLOT_FORM);
+  const [slotCapacities, setSlotCapacities] = useState({});
+  const [savingSlot, setSavingSlot] = useState(false);
+  const [busySlotId, setBusySlotId] = useState(null);
+
+  const [actionNotice, setActionNotice] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  const loadWorkspace = useCallback(async () => {
+    if (!account?.id) return;
+    setLoading(true);
+    setLoadError('');
+    const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (error) {
+      setLoadError(error.message || 'We could not load your experiences right now.');
+      setLoading(false);
+      return;
+    }
+
+    setFarm(data.farm);
+    setCategories(data.categories || []);
+    setExperiences(data.experiences || []);
+    setSelectedId((current) => {
+      if (current && data.experiences.some((item) => item.id === current)) return current;
+      return data.experiences[0]?.id || null;
+    });
+    setLoading(false);
+  }, [account?.id]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      if (!account?.id) return;
+      setLoading(true);
+      setLoadError('');
+      const { data, error } = await fetchOwnerWorkspace(account.id);
+      if (!active) return;
+      if (error) {
+        setLoadError(error.message || 'We could not load your experiences right now.');
+        setLoading(false);
+        return;
+      }
+
+      setFarm(data.farm);
+      setCategories(data.categories || []);
+      setExperiences(data.experiences || []);
+      setSelectedId((current) => {
+        if (current && data.experiences.some((item) => item.id === current)) return current;
+        return data.experiences[0]?.id || null;
+      });
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, [account?.id]);
+
+  const selected = experiences.find((experience) => experience.id === selectedId) || experiences[0] || null;
+
+  useEffect(() => {
+    if (!selected) return;
+    setSlotForm((current) => ({
+      ...current,
+      capacity: String(selected.maxGuests || 12),
+    }));
+    const nextCapacities = {};
+    selected.slots.forEach((slot) => {
+      nextCapacities[slot.id] = String(slot.capacity);
+    });
+    setSlotCapacities(nextCapacities);
+  }, [selected]);
 
   useEffect(() => {
     if (!createOpen) return undefined;
@@ -42,56 +148,220 @@ export default function OwnerExperiencesPage() {
   }, [createOpen]);
 
   function openCreateModal() {
-    setDraft(EMPTY_DRAFT);
+    setDraft({
+      ...EMPTY_DRAFT,
+      categoryId: categories[0]?.id || '',
+      photoUrl: farm?.mainPhotoUrl || '/images/story/farm-landscape.jpg',
+    });
     setKeywords('');
     setDraftNotice('');
+    setActionError('');
+    setCreateOpen(true);
+  }
+
+  function openEditModal(experience) {
+    setDraft({
+      id: experience.id,
+      name: experience.name || '',
+      categoryId: experience.categoryId || categories[0]?.id || '',
+      durationMinutes: String(experience.durationMinutes || 90),
+      pricePerGuest: String(experience.pricePerGuest ?? ''),
+      maxGuests: String(experience.maxGuests || 12),
+      photoUrl: experience.photoUrl || farm?.mainPhotoUrl || '/images/story/farm-landscape.jpg',
+      status: experience.status || 'draft',
+      description: experience.description || '',
+    });
+    setKeywords('');
+    setDraftNotice('');
+    setActionError('');
     setCreateOpen(true);
   }
 
   async function handleDraftWithAvi() {
-    if (drafting) return;
+    if (drafting || !farm) return;
     setDrafting(true);
     setDraftNotice('');
     try {
       const generated = await draftExperienceListing({ keywords, farmContext: farm });
-      setDraft({
-        title: generated.title || '',
-        category: CATEGORY_OPTIONS.includes(generated.category) ? generated.category : 'Fruit picking',
-        duration: generated.duration || '',
-        price: generated.price != null ? String(generated.price) : '',
-        description: generated.description || '',
-      });
+      const matchedCategory = categories.find(
+        (cat) => cat.name.toLowerCase() === String(generated.category || '').toLowerCase()
+      );
+      setDraft((current) => ({
+        ...current,
+        name: generated.title || current.name,
+        categoryId: matchedCategory?.id || current.categoryId || categories[0]?.id || '',
+        durationMinutes: String(parseDurationToMinutes(generated.duration)),
+        pricePerGuest: generated.price != null ? String(generated.price) : current.pricePerGuest,
+        description: generated.description || current.description,
+      }));
       setDraftNotice('Draft filled by AVI. Review and adjust any field before saving.');
     } finally {
       setDrafting(false);
     }
   }
 
-  function handleCreateSubmit(event) {
+  async function handleSaveExperience(event) {
     event.preventDefault();
-    const numericPrice = Math.max(0, Number(draft.price) || 0);
-    if (!draft.title.trim()) return;
+    if (!farm?.id || savingExperience) return;
+    if (!draft.name.trim() || !draft.categoryId) {
+      setActionError('Please enter an experience title and choose a category.');
+      return;
+    }
 
-    const newExperience = {
-      id: `exp-${Date.now()}`,
-      name: draft.title.trim(),
-      category: draft.category,
-      duration: draft.duration.trim() || '2 hours',
-      price: numericPrice,
-      guests: 12,
-      slotsLeft: null,
-      time: 'No schedule yet',
-      status: 'draft',
+    setSavingExperience(true);
+    setActionError('');
+    setActionNotice('');
+
+    const { data: savedExp, error } = await saveOwnerExperience(farm.id, {
+      id: draft.id,
+      categoryId: draft.categoryId,
+      name: draft.name.trim(),
       description: draft.description.trim(),
-      image: '/images/story/farm-landscape.jpg',
-    };
+      durationMinutes: Number(draft.durationMinutes) || 90,
+      pricePerGuest: Math.max(0, Number(draft.pricePerGuest) || 0),
+      maxGuests: Math.max(1, Number(draft.maxGuests) || 10),
+      photoUrl: draft.photoUrl.trim() || farm.mainPhotoUrl,
+      status: draft.status,
+    });
 
-    setExperiences((list) => [newExperience, ...list]);
-    setSelectedId(newExperience.id);
-    setCapacity(newExperience.guests);
-    setSaved(false);
+    if (error) {
+      setActionError(error.message || 'Could not save this experience. Please try again.');
+      setSavingExperience(false);
+      return;
+    }
+
+    setExperiences((list) => {
+      if (draft.id) {
+        return list.map((item) => (item.id === savedExp.id ? savedExp : item));
+      }
+      return [savedExp, ...list];
+    });
+    setSelectedId(savedExp.id);
     setCreateOpen(false);
-    setCreatedNotice(`Added "${newExperience.name}" (${peso(newExperience.price)} / guest) as a draft.`);
+    setSavingExperience(false);
+    setActionNotice(
+      draft.id
+        ? `Updated "${savedExp.name}".`
+        : `Added "${savedExp.name}" (${formatPeso(savedExp.pricePerGuest)} / guest).`
+    );
+  }
+
+  async function handleTogglePublish(experience) {
+    if (!farm?.id || togglingExpId) return;
+    const nextStatus = experience.status === 'published' ? 'draft' : 'published';
+    setTogglingExpId(experience.id);
+    setActionError('');
+    setActionNotice('');
+
+    const { data: updated, error } = await saveOwnerExperience(farm.id, {
+      id: experience.id,
+      categoryId: experience.categoryId,
+      name: experience.name,
+      description: experience.description,
+      durationMinutes: experience.durationMinutes,
+      pricePerGuest: experience.pricePerGuest,
+      maxGuests: experience.maxGuests,
+      photoUrl: experience.photoUrl,
+      status: nextStatus,
+    });
+
+    if (error) {
+      setActionError(error.message || 'Could not update experience status.');
+      setTogglingExpId(null);
+      return;
+    }
+
+    setExperiences((list) => list.map((item) => (item.id === updated.id ? updated : item)));
+    setActionNotice(
+      nextStatus === 'published'
+        ? `"${updated.name}" is now published.`
+        : `"${updated.name}" moved back to draft.`
+    );
+    setTogglingExpId(null);
+  }
+
+  async function handleAddSlot(event) {
+    event.preventDefault();
+    if (!selected || savingSlot) return;
+    setActionError('');
+    setActionNotice('');
+
+    if (!slotForm.slotDate || !slotForm.startsAt || !slotForm.endsAt) {
+      setActionError('Choose a slot date, start time, and end time.');
+      return;
+    }
+
+    setSavingSlot(true);
+    const { data: createdSlot, error } = await saveExperienceSlot(selected.id, {
+      slotDate: slotForm.slotDate,
+      startsAt: slotForm.startsAt,
+      endsAt: slotForm.endsAt,
+      capacity: Math.max(1, Number(slotForm.capacity) || selected.maxGuests || 10),
+      isOpen: true,
+    });
+
+    if (error) {
+      setActionError(error.message || 'Could not create this time slot.');
+      setSavingSlot(false);
+      return;
+    }
+
+    await loadWorkspace();
+    setSlotForm((current) => ({ ...current, slotDate: '' }));
+    setActionNotice(
+      `Added slot on ${createdSlot.dateLabel} (${createdSlot.timeRangeLabel}) for "${selected.name}".`
+    );
+    setSavingSlot(false);
+  }
+
+  async function handleUpdateSlotCapacity(slot) {
+    if (!selected || busySlotId) return;
+    const nextCapacity = Math.max(1, Number(slotCapacities[slot.id]) || slot.capacity);
+    setBusySlotId(slot.id);
+    setActionError('');
+    setActionNotice('');
+
+    const { error } = await saveExperienceSlot(selected.id, {
+      id: slot.id,
+      slotDate: slot.slotDate,
+      startsAt: slot.startsAt,
+      endsAt: slot.endsAt,
+      capacity: nextCapacity,
+      isOpen: slot.isOpen,
+    });
+
+    if (error) {
+      setActionError(error.message || 'Could not update slot capacity.');
+      setBusySlotId(null);
+      return;
+    }
+
+    await loadWorkspace();
+    setActionNotice(`Updated capacity to ${nextCapacity} for ${slot.dateLabel} ${slot.timeLabel}.`);
+    setBusySlotId(null);
+  }
+
+  async function handleToggleSlot(slot) {
+    if (busySlotId) return;
+    const nextOpen = !slot.isOpen;
+    setBusySlotId(slot.id);
+    setActionError('');
+    setActionNotice('');
+
+    const { error } = await toggleSlotOpen(slot.id, nextOpen);
+    if (error) {
+      setActionError(error.message || 'Could not update slot status.');
+      setBusySlotId(null);
+      return;
+    }
+
+    await loadWorkspace();
+    setActionNotice(
+      nextOpen
+        ? `Reopened ${slot.dateLabel} (${slot.timeLabel}).`
+        : `Closed ${slot.dateLabel} (${slot.timeLabel}) to new bookings.`
+    );
+    setBusySlotId(null);
   }
 
   return (
@@ -100,98 +370,300 @@ export default function OwnerExperiencesPage() {
         <div>
           <h1 className="console-heading__title">Experiences</h1>
         </div>
-        <button className="button button--primary" type="button" onClick={openCreateModal}>
-          Add an experience
-        </button>
+        {farm && (
+          <button className="button button--primary" type="button" onClick={openCreateModal}>
+            Add an experience
+          </button>
+        )}
       </div>
 
-      {createdNotice && (
+      {loadError && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{loadError}</span>
+          <div className="auth-alert__actions">
+            <button className="auth-alert__action" type="button" onClick={loadWorkspace}>
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {actionNotice && (
         <p className="owner-action-notice" role="status">
-          {createdNotice}
+          {actionNotice}
         </p>
       )}
 
-      <div className="owner-experience-workspace">
-        <div className="experience-admin-list">
-          {experiences.map((e) => (
-            <article key={e.id} className={`experience-admin-row${selectedId === e.id ? ' is-selected' : ''}`}>
-              <img src={e.image} alt="" width="96" height="72" loading="lazy" />
-              <div className="experience-admin-row__body">
-                <p className="experience-admin-row__title">{e.name}</p>
-                <p className="experience-admin-row__meta">
-                  {e.category} &middot; {e.duration} &middot; {peso(e.price)} per guest
-                </p>
-              </div>
-              <div className="experience-admin-row__slots">
-                <p>{e.slotsLeft ? `${e.slotsLeft} of ${e.guests} slots left` : 'Draft'}</p>
-                <p className="experience-admin-row__sub">{e.time}</p>
-              </div>
-              <span className={`booking-status booking-status--${e.status === 'draft' ? 'pending' : 'valid'}`}>
-                {e.status === 'draft' ? 'Draft' : 'Published'}
-              </span>
-              <button
-                className="button button--ghost"
-                type="button"
-                onClick={() => {
-                  setSelectedId(e.id);
-                  setCapacity(e.guests);
-                  setSaved(false);
-                }}
-              >
-                Manage slots
-              </button>
-            </article>
-          ))}
-        </div>
+      {loading && (
+        <p className="catalog-state" role="status">
+          Loading your experiences and session slots…
+        </p>
+      )}
 
-        <aside className="owner-experience-side">
-          <div className="console-card">
-            <h2 className="console-card__title">Slot settings</h2>
-            <div className="form-row">
-              <div className="form-field">
-                <label className="form-field__label" htmlFor="es-capacity">Guests per session</label>
-                <div className="input">
-                  <input
-                    className="input__control"
-                    id="es-capacity"
-                    type="number"
-                    min="1"
-                    value={capacity}
-                    onChange={(event) => {
-                      setCapacity(Number(event.target.value));
-                      setSaved(false);
-                    }}
-                  />
-                </div>
-              </div>
-              <div className="form-field">
-                <label className="form-field__label" htmlFor="es-lead">Booking lead time</label>
-                <div className="input input--select">
-                  <select className="input__control" id="es-lead" defaultValue="1 day before">
-                    <option>1 day before</option>
-                    <option>2 days before</option>
-                    <option>Same day</option>
-                  </select>
-                  <Icon name="chevron" className="input__icon" />
-                </div>
-              </div>
-            </div>
+      {!loading && !loadError && !farm && (
+        <article className="console-card">
+          <h2 className="console-card__title">Set up your farm profile first</h2>
+          <p className="console-card__text">
+            Create your farm profile before adding experiences and scheduling guest sessions.
+          </p>
+          <div>
+            <Link className="button button--primary" to="/owner/farm-profile">
+              Create farm profile
+            </Link>
           </div>
-          <section className="console-card upcoming-capacity-card">
-            <p className="gate-panel__eyebrow">Upcoming session capacity</p>
-            <h2 className="console-card__title">{selected.name}</h2>
-            <p className="upcoming-capacity-card__session">{selected.time}</p>
-            <div className="capacity-meter">
-              <span style={{ width: `${capacity ? Math.min(100, (usedSlots / capacity) * 100) : 0}%` }} />
-            </div>
-            <p className="capacity-meter__label">{availableSlots} of {capacity} guest spots available</p>
-            <button className="button button--ghost" type="button" onClick={() => setSaved(true)}>
-              Save capacity
+        </article>
+      )}
+
+      {!loading && !loadError && farm && experiences.length === 0 && (
+        <article className="console-card">
+          <h2 className="console-card__title">No experiences yet</h2>
+          <p className="console-card__text">
+            Add your first guided tour, harvest session, or workshop for {farm.name}.
+          </p>
+          <div>
+            <button className="button button--primary" type="button" onClick={openCreateModal}>
+              Add your first experience
             </button>
-            {saved && <p className="owner-action-notice" role="status">Capacity updated for this session.</p>}
-          </section>
-        </aside>
-      </div>
+          </div>
+        </article>
+      )}
+
+      {!loading && !loadError && farm && experiences.length > 0 && (
+        <div className="owner-experience-workspace">
+          <div className="experience-admin-list">
+            {experiences.map((experience) => (
+              <article
+                key={experience.id}
+                className={`experience-admin-row${selected?.id === experience.id ? ' is-selected' : ''}`}
+              >
+                <img src={experience.photoUrl} alt="" width="96" height="72" loading="lazy" />
+                <div className="experience-admin-row__body">
+                  <p className="experience-admin-row__title">{experience.name}</p>
+                  <p className="experience-admin-row__meta">
+                    {experience.categoryName} &middot; {experience.durationLabel} &middot;{' '}
+                    {experience.priceLabel} per guest
+                  </p>
+                </div>
+                <div className="experience-admin-row__slots">
+                  <p>
+                    {experience.openSlots.length > 0
+                      ? `${experience.totalSlotsLeft} open slots`
+                      : 'No open slots'}
+                  </p>
+                  <p className="experience-admin-row__sub">
+                    {experience.nextSlot
+                      ? `${experience.nextSlot.dateLabel} · ${experience.nextSlot.timeLabel}`
+                      : 'Add a time slot'}
+                  </p>
+                </div>
+                <span
+                  className={`booking-status booking-status--${
+                    experience.status === 'draft' ? 'pending' : 'valid'
+                  }`}
+                >
+                  {experience.status === 'draft' ? 'Draft' : 'Published'}
+                </span>
+                <div className="owner-inspector-actions">
+                  <button
+                    className="button button--ghost"
+                    type="button"
+                    disabled={togglingExpId === experience.id}
+                    onClick={() => handleTogglePublish(experience)}
+                  >
+                    {experience.status === 'published' ? 'Unpublish' : 'Publish'}
+                  </button>
+                  <button
+                    className="button button--ghost"
+                    type="button"
+                    onClick={() => openEditModal(experience)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="button button--ghost"
+                    type="button"
+                    onClick={() => {
+                      setSelectedId(experience.id);
+                      setActionError('');
+                      setActionNotice('');
+                    }}
+                  >
+                    Manage slots
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {selected && (
+            <aside className="owner-experience-side">
+              <form className="console-card" onSubmit={handleAddSlot}>
+                <p className="gate-panel__eyebrow">Add session slot</p>
+                <h2 className="console-card__title">{selected.name}</h2>
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="slot-date">
+                    Date
+                  </label>
+                  <div className="input">
+                    <input
+                      className="input__control"
+                      id="slot-date"
+                      type="date"
+                      value={slotForm.slotDate}
+                      onChange={(event) =>
+                        setSlotForm((current) => ({ ...current, slotDate: event.target.value }))
+                      }
+                      disabled={savingSlot}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="form-row">
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="slot-start">
+                      Starts at
+                    </label>
+                    <div className="input">
+                      <input
+                        className="input__control"
+                        id="slot-start"
+                        type="time"
+                        value={slotForm.startsAt}
+                        onChange={(event) =>
+                          setSlotForm((current) => ({ ...current, startsAt: event.target.value }))
+                        }
+                        disabled={savingSlot}
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="slot-end">
+                      Ends at
+                    </label>
+                    <div className="input">
+                      <input
+                        className="input__control"
+                        id="slot-end"
+                        type="time"
+                        value={slotForm.endsAt}
+                        onChange={(event) =>
+                          setSlotForm((current) => ({ ...current, endsAt: event.target.value }))
+                        }
+                        disabled={savingSlot}
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="slot-capacity">
+                    Guest capacity
+                  </label>
+                  <div className="input">
+                    <input
+                      className="input__control"
+                      id="slot-capacity"
+                      type="number"
+                      min="1"
+                      value={slotForm.capacity}
+                      onChange={(event) =>
+                        setSlotForm((current) => ({ ...current, capacity: event.target.value }))
+                      }
+                      disabled={savingSlot}
+                      required
+                    />
+                  </div>
+                </div>
+                <button className="button button--primary" type="submit" disabled={savingSlot}>
+                  {savingSlot ? 'Adding slot…' : 'Add time slot'}
+                </button>
+              </form>
+
+              <section className="console-card upcoming-capacity-card">
+                <p className="gate-panel__eyebrow">Scheduled slots</p>
+                <h2 className="console-card__title">
+                  {selected.slots.length}{' '}
+                  {selected.slots.length === 1 ? 'session' : 'sessions'}
+                </h2>
+                {selected.slots.length === 0 ? (
+                  <p className="console-card__text">
+                    No time slots scheduled yet. Use the form above to open dates for booking.
+                  </p>
+                ) : (
+                  <div className="session-slot-list">
+                    {selected.slots.map((slot) => {
+                      const fillPercent = slot.capacity
+                        ? Math.min(100, (slot.bookedCount / slot.capacity) * 100)
+                        : 0;
+                      return (
+                        <div key={slot.id} className="session-slot-item">
+                          <div className="session-slot-item__info">
+                            <strong>{slot.dateLabel}</strong>
+                            <span>
+                              {slot.timeRangeLabel} &middot; {slot.slotsLeft} of {slot.capacity}{' '}
+                              left ({slot.bookedCount} booked)
+                            </span>
+                            <div className="capacity-meter">
+                              <span style={{ width: `${fillPercent}%` }} />
+                            </div>
+                            <span
+                              className={`booking-status booking-status--${
+                                slot.isOpen ? 'valid' : 'cancelled'
+                              }`}
+                            >
+                              {slot.isOpen ? 'Open' : 'Closed'}
+                            </span>
+                          </div>
+                          <div className="owner-inspector-actions">
+                            <input
+                              className="input__control"
+                              type="number"
+                              min={Math.max(1, slot.bookedCount)}
+                              aria-label={`Capacity for ${slot.dateLabel}`}
+                              style={{ width: '76px' }}
+                              value={slotCapacities[slot.id] ?? String(slot.capacity)}
+                              onChange={(event) =>
+                                setSlotCapacities((current) => ({
+                                  ...current,
+                                  [slot.id]: event.target.value,
+                                }))
+                              }
+                              disabled={busySlotId === slot.id}
+                            />
+                            <button
+                              className="button button--ghost"
+                              type="button"
+                              disabled={busySlotId === slot.id}
+                              onClick={() => handleUpdateSlotCapacity(slot)}
+                            >
+                              Save
+                            </button>
+                            <button
+                              className="button button--ghost"
+                              type="button"
+                              disabled={busySlotId === slot.id}
+                              onClick={() => handleToggleSlot(slot)}
+                            >
+                              {slot.isOpen ? 'Close' : 'Open'}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            </aside>
+          )}
+        </div>
+      )}
 
       {createOpen && (
         <div
@@ -201,16 +673,23 @@ export default function OwnerExperiencesPage() {
             if (event.target === event.currentTarget) setCreateOpen(false);
           }}
         >
-          <div className="avi-modal" role="dialog" aria-modal="true" aria-labelledby="add-experience-title">
+          <div
+            className="avi-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-experience-title"
+          >
             <header className="avi-modal__header">
               <div>
-                <p className="avi-modal__eyebrow">{farm.name}</p>
-                <h2 id="add-experience-title" className="avi-modal__title">Add an experience</h2>
+                <p className="avi-modal__eyebrow">{farm?.name || 'Your farm'}</p>
+                <h2 id="add-experience-title" className="avi-modal__title">
+                  {draft.id ? 'Edit experience' : 'Add an experience'}
+                </h2>
               </div>
               <button
                 className="avi-drawer__close"
                 type="button"
-                aria-label="Close add experience modal"
+                aria-label="Close experience modal"
                 onClick={() => setCreateOpen(false)}
               >
                 <X size={18} strokeWidth={2} aria-hidden="true" />
@@ -229,17 +708,22 @@ export default function OwnerExperiencesPage() {
                   value={keywords}
                   onChange={(event) => setKeywords(event.target.value)}
                   placeholder="e.g., Kapeng Barako tasting, kids herb potting, calamansi harvest"
-                  disabled={drafting}
+                  disabled={drafting || savingExperience}
                 />
                 <button
                   className={`avi-action-button${drafting ? ' is-drafting' : ''}`}
                   type="button"
-                  disabled={drafting}
+                  disabled={drafting || savingExperience}
                   onClick={handleDraftWithAvi}
                 >
                   {drafting ? (
                     <>
-                      <Loader2 className="avi-spinner" size={16} strokeWidth={2} aria-hidden="true" />
+                      <Loader2
+                        className="avi-spinner"
+                        size={16}
+                        strokeWidth={2}
+                        aria-hidden="true"
+                      />
                       Drafting…
                     </>
                   ) : (
@@ -257,83 +741,184 @@ export default function OwnerExperiencesPage() {
               )}
             </div>
 
-            <form className="avi-modal__form" onSubmit={handleCreateSubmit}>
+            <form className="avi-modal__form" onSubmit={handleSaveExperience}>
               <div className="form-field">
-                <label className="form-field__label" htmlFor="exp-title">Experience title</label>
+                <label className="form-field__label" htmlFor="exp-title">
+                  Experience title
+                </label>
                 <input
                   id="exp-title"
                   className="input__control"
                   type="text"
                   required
-                  value={draft.title}
-                  onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
+                  value={draft.name}
+                  onChange={(event) =>
+                    setDraft((current) => ({ ...current, name: event.target.value }))
+                  }
                   placeholder="e.g., Orchard walk & calamansi picking"
+                  disabled={savingExperience}
                 />
               </div>
 
               <div className="avi-modal__grid">
                 <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-category">Category</label>
+                  <label className="form-field__label" htmlFor="exp-category">
+                    Category
+                  </label>
                   <select
                     id="exp-category"
                     className="input__control"
-                    value={draft.category}
-                    onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))}
+                    value={draft.categoryId}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, categoryId: event.target.value }))
+                    }
+                    disabled={savingExperience}
+                    required
                   >
-                    {CATEGORY_OPTIONS.map((option) => (
-                      <option key={option} value={option}>{option}</option>
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name}
+                      </option>
                     ))}
                   </select>
                 </div>
 
                 <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-duration">Duration</label>
+                  <label className="form-field__label" htmlFor="exp-duration">
+                    Duration (minutes)
+                  </label>
                   <input
                     id="exp-duration"
                     className="input__control"
-                    type="text"
-                    value={draft.duration}
-                    onChange={(event) => setDraft((current) => ({ ...current, duration: event.target.value }))}
-                    placeholder="e.g., 2 hours"
+                    type="number"
+                    min="15"
+                    step="15"
+                    value={draft.durationMinutes}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, durationMinutes: event.target.value }))
+                    }
+                    disabled={savingExperience}
+                    required
                   />
                 </div>
 
                 <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-price">Price per guest (₱)</label>
+                  <label className="form-field__label" htmlFor="exp-price">
+                    Price per guest (₱)
+                  </label>
                   <div className="avi-peso-field">
-                    <span className="avi-peso-field__symbol" aria-hidden="true">₱</span>
+                    <span className="avi-peso-field__symbol" aria-hidden="true">
+                      ₱
+                    </span>
                     <input
                       id="exp-price"
                       className="input__control"
                       type="number"
                       min="0"
                       step="10"
-                      value={draft.price}
-                      onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))}
+                      value={draft.pricePerGuest}
+                      onChange={(event) =>
+                        setDraft((current) => ({ ...current, pricePerGuest: event.target.value }))
+                      }
                       placeholder="650"
+                      disabled={savingExperience}
+                      required
                     />
                   </div>
                 </div>
               </div>
 
+              <div className="avi-modal__grid">
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="exp-max-guests">
+                    Max guests per session
+                  </label>
+                  <input
+                    id="exp-max-guests"
+                    className="input__control"
+                    type="number"
+                    min="1"
+                    value={draft.maxGuests}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, maxGuests: event.target.value }))
+                    }
+                    disabled={savingExperience}
+                    required
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="exp-status">
+                    Status
+                  </label>
+                  <select
+                    id="exp-status"
+                    className="input__control"
+                    value={draft.status}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, status: event.target.value }))
+                    }
+                    disabled={savingExperience}
+                  >
+                    <option value="draft">Draft</option>
+                    <option value="published">Published</option>
+                  </select>
+                </div>
+
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="exp-photo">
+                    Photo URL
+                  </label>
+                  <input
+                    id="exp-photo"
+                    className="input__control"
+                    type="text"
+                    value={draft.photoUrl}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, photoUrl: event.target.value }))
+                    }
+                    placeholder="/images/story/farm-landscape.jpg"
+                    disabled={savingExperience}
+                  />
+                </div>
+              </div>
+
               <div className="form-field">
-                <label className="form-field__label" htmlFor="exp-description">Description</label>
+                <label className="form-field__label" htmlFor="exp-description">
+                  Description
+                </label>
                 <textarea
                   id="exp-description"
                   className="input__control"
                   rows="4"
                   value={draft.description}
-                  onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))}
+                  onChange={(event) =>
+                    setDraft((current) => ({ ...current, description: event.target.value }))
+                  }
                   placeholder="Share what guests will experience, harvest, or taste during their visit…"
+                  disabled={savingExperience}
                 />
               </div>
 
               <div className="avi-modal__actions">
-                <button className="button button--ghost" type="button" onClick={() => setCreateOpen(false)}>
+                <button
+                  className="button button--ghost"
+                  type="button"
+                  onClick={() => setCreateOpen(false)}
+                  disabled={savingExperience}
+                >
                   Cancel
                 </button>
-                <button className="button button--primary" type="submit" disabled={!draft.title.trim()}>
-                  Save experience
+                <button
+                  className="button button--primary"
+                  type="submit"
+                  disabled={savingExperience || !draft.name.trim()}
+                >
+                  {savingExperience
+                    ? 'Saving…'
+                    : draft.id
+                      ? 'Save changes'
+                      : 'Save experience'}
                 </button>
               </div>
             </form>
