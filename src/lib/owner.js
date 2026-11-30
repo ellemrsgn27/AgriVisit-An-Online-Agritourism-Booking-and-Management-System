@@ -1,0 +1,915 @@
+import { supabase } from './supabase.js';
+import {
+  formatDuration,
+  formatOpeningHoursSummary,
+  formatPeso,
+  formatSlotDate,
+  formatTime,
+  normalizeOpeningDays,
+  slugifyCategory,
+} from './catalog.js';
+import { getPaymentMethodLabel } from './bookings.js';
+
+const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
+
+export const PROVINCES = ['Batangas', 'Cavite', 'Laguna'];
+
+export const WEEKDAY_NAMES = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+export function buildDefaultOpeningDays(openingDays = []) {
+  const byWeekday = new Map();
+  openingDays.forEach((row) => {
+    byWeekday.set(Number(row.weekday), row);
+  });
+
+  return WEEKDAY_NAMES.map((dayName, weekday) => {
+    const existing = byWeekday.get(weekday);
+    if (existing) {
+      const isClosed = Boolean(existing.is_closed || existing.isClosed);
+      const opensAt = existing.opens_at ?? existing.opensAt ?? '08:00';
+      const closesAt = existing.closes_at ?? existing.closesAt ?? '17:00';
+      return {
+        id: existing.id || null,
+        weekday,
+        dayName,
+        opensAt: isClosed ? '' : String(opensAt).slice(0, 5),
+        closesAt: isClosed ? '' : String(closesAt).slice(0, 5),
+        isClosed,
+        hoursLabel: isClosed || !opensAt || !closesAt
+          ? 'Closed'
+          : `${formatTime(opensAt)} – ${formatTime(closesAt)}`,
+      };
+    }
+
+    const isWeekend = weekday === 0 || weekday === 6;
+    return {
+      id: null,
+      weekday,
+      dayName,
+      opensAt: isWeekend ? '08:00' : '',
+      closesAt: isWeekend ? '17:00' : '',
+      isClosed: !isWeekend,
+      hoursLabel: isWeekend ? `${formatTime('08:00')} – ${formatTime('17:00')}` : 'Closed',
+    };
+  });
+}
+
+export function generateTicketCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let token = '';
+  for (let index = 0; index < 8; index += 1) {
+    token += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return `TKT-AGV-${token}`;
+}
+
+function normalizeOwnerSlot(slot, experienceName = '') {
+  const capacity = Number(slot.capacity ?? 0);
+  const bookedCount = Number(slot.booked_count ?? 0);
+  const slotsLeft = Math.max(0, capacity - bookedCount);
+  return {
+    id: slot.id,
+    experienceId: slot.experience_id,
+    experienceName,
+    slotDate: slot.slot_date,
+    dateLabel: formatSlotDate(slot.slot_date),
+    startsAt: String(slot.starts_at || '').slice(0, 5),
+    endsAt: String(slot.ends_at || '').slice(0, 5),
+    timeLabel: formatTime(slot.starts_at),
+    timeRangeLabel:
+      slot.starts_at && slot.ends_at
+        ? `${formatTime(slot.starts_at)} – ${formatTime(slot.ends_at)}`
+        : formatTime(slot.starts_at),
+    capacity,
+    bookedCount,
+    slotsLeft,
+    isOpen: Boolean(slot.is_open),
+  };
+}
+
+function sortSlots(slots) {
+  return [...slots].sort((a, b) => {
+    const dateCmp = String(a.slotDate || '').localeCompare(String(b.slotDate || ''));
+    if (dateCmp !== 0) return dateCmp;
+    return String(a.startsAt || '').localeCompare(String(b.startsAt || ''));
+  });
+}
+
+function normalizeOwnerExperience(row, farmPhoto = FALLBACK_PHOTO) {
+  const slots = sortSlots(
+    (row.experience_slots || []).map((slot) => normalizeOwnerSlot(slot, row.name))
+  );
+  const openSlots = slots.filter((slot) => slot.isOpen);
+  const totalSlotsLeft = openSlots.reduce((sum, slot) => sum + slot.slotsLeft, 0);
+  const totalBooked = openSlots.reduce((sum, slot) => sum + slot.bookedCount, 0);
+  const nextSlot = openSlots.find((slot) => slot.slotsLeft > 0) || openSlots[0] || slots[0] || null;
+  const categoryName = row.categories?.name || 'Farm experience';
+
+  return {
+    id: row.id,
+    farmId: row.farm_id,
+    categoryId: row.category_id,
+    categoryName,
+    categorySlug: slugifyCategory(categoryName),
+    name: row.name,
+    description: row.description || '',
+    durationMinutes: Number(row.duration_minutes ?? 60),
+    durationLabel: formatDuration(row.duration_minutes),
+    pricePerGuest: Number(row.price_per_guest ?? 0),
+    priceLabel: formatPeso(row.price_per_guest),
+    maxGuests: Number(row.max_guests ?? 1),
+    photoUrl: row.photo_url || farmPhoto || FALLBACK_PHOTO,
+    status: row.status || 'draft',
+    slots,
+    openSlots,
+    totalSlotsLeft,
+    totalBooked,
+    nextSlot,
+  };
+}
+
+function normalizeOwnerBooking(row) {
+  const experience = row.experiences || {};
+  const slot = row.experience_slots || null;
+  const paymentList = Array.isArray(row.payments)
+    ? row.payments
+    : row.payments
+      ? [row.payments]
+      : [];
+  const payment = paymentList[0] || null;
+  const ticket = Array.isArray(row.tickets) ? row.tickets[0] || null : row.tickets || null;
+
+  const guestName = `${row.guest_first_name || ''} ${row.guest_last_name || ''}`.trim() || 'Guest';
+  const slotDate = slot?.slot_date || null;
+  const slotDateLabel = slotDate ? formatSlotDate(slotDate) : 'Unscheduled';
+  const slotTimeRange =
+    slot?.starts_at && slot?.ends_at
+      ? `${formatTime(slot.starts_at)} – ${formatTime(slot.ends_at)}`
+      : slot?.starts_at
+        ? formatTime(slot.starts_at)
+        : '';
+
+  return {
+    id: row.id,
+    ref: row.ref,
+    touristId: row.tourist_id,
+    farmId: row.farm_id,
+    experienceId: row.experience_id,
+    experienceName: experience.name || 'Farm experience',
+    slotId: row.slot_id,
+    slotDate,
+    slotDateLabel,
+    slotStartsAt: slot?.starts_at ? String(slot.starts_at).slice(0, 5) : '',
+    slotEndsAt: slot?.ends_at ? String(slot.ends_at).slice(0, 5) : '',
+    slotTimeLabel: slot?.starts_at ? formatTime(slot.starts_at) : '',
+    slotTimeRange,
+    guestFirstName: row.guest_first_name || '',
+    guestLastName: row.guest_last_name || '',
+    guestName,
+    guestEmail: row.guest_email || '',
+    guestPhone: row.guest_phone || '',
+    guests: Number(row.guests ?? 1),
+    pricePerGuest: Number(row.price_per_guest ?? 0),
+    bookingFee: Number(row.booking_fee ?? 0),
+    total: Number(row.total ?? 0),
+    totalLabel: formatPeso(row.total),
+    paymentMethod: row.payment_method,
+    paymentMethodLabel: getPaymentMethodLabel(row.payment_method),
+    status: row.status,
+    cancellationReason: row.cancellation_reason || '',
+    cancelFreeUntil: row.cancel_free_until,
+    checkedInAt: row.checked_in_at,
+    createdAt: row.created_at,
+    payment: payment
+      ? {
+          id: payment.id,
+          bookingId: row.id,
+          provider: payment.provider,
+          providerRef: payment.provider_ref,
+          amount: Number(payment.amount ?? row.total ?? 0),
+          status: payment.status,
+          paidAt: payment.paid_at,
+        }
+      : null,
+    ticket: ticket
+      ? {
+          id: ticket.id,
+          bookingId: row.id,
+          code: ticket.code,
+          issuedAt: ticket.issued_at,
+          usedAt: ticket.used_at,
+        }
+      : null,
+  };
+}
+
+export async function fetchOwnerWorkspace(ownerId) {
+  if (!ownerId) {
+    return {
+      data: {
+        farm: null,
+        openingDays: buildDefaultOpeningDays([]),
+        categories: [],
+        experiences: [],
+        slots: [],
+        bookings: [],
+        payments: [],
+        tickets: [],
+      },
+      error: null,
+    };
+  }
+
+  const [farmRes, categoriesRes] = await Promise.all([
+    supabase
+      .from('farms')
+      .select(
+        'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at'
+      )
+      .eq('owner_id', ownerId)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from('categories')
+      .select('id, name, is_archived')
+      .eq('is_archived', false)
+      .order('name', { ascending: true }),
+  ]);
+
+  if (farmRes.error) {
+    return { data: null, error: farmRes.error };
+  }
+
+  const categories = (categoriesRes.data || []).map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: slugifyCategory(row.name),
+  }));
+
+  const farmRow = farmRes.data;
+  if (!farmRow) {
+    return {
+      data: {
+        farm: null,
+        openingDays: buildDefaultOpeningDays([]),
+        categories,
+        experiences: [],
+        slots: [],
+        bookings: [],
+        payments: [],
+        tickets: [],
+      },
+      error: categoriesRes.error || null,
+    };
+  }
+
+  const [openingDaysRes, experiencesRes, bookingsRes] = await Promise.all([
+    supabase
+      .from('opening_days')
+      .select('id, farm_id, weekday, opens_at, closes_at, is_closed')
+      .eq('farm_id', farmRow.id)
+      .order('weekday', { ascending: true }),
+    supabase
+      .from('experiences')
+      .select(`
+        id,
+        farm_id,
+        category_id,
+        name,
+        description,
+        duration_minutes,
+        price_per_guest,
+        max_guests,
+        photo_url,
+        status,
+        categories (
+          id,
+          name
+        ),
+        experience_slots (
+          id,
+          experience_id,
+          slot_date,
+          starts_at,
+          ends_at,
+          capacity,
+          booked_count,
+          is_open
+        )
+      `)
+      .eq('farm_id', farmRow.id)
+      .order('name', { ascending: true }),
+    supabase
+      .from('bookings')
+      .select(`
+        id,
+        ref,
+        tourist_id,
+        farm_id,
+        experience_id,
+        slot_id,
+        guest_first_name,
+        guest_last_name,
+        guest_email,
+        guest_phone,
+        guests,
+        price_per_guest,
+        booking_fee,
+        total,
+        payment_method,
+        status,
+        cancellation_reason,
+        cancel_free_until,
+        checked_in_at,
+        created_at,
+        experiences (
+          id,
+          name,
+          duration_minutes,
+          photo_url
+        ),
+        experience_slots (
+          id,
+          slot_date,
+          starts_at,
+          ends_at,
+          capacity,
+          booked_count,
+          is_open
+        ),
+        payments (
+          id,
+          provider,
+          provider_ref,
+          amount,
+          status,
+          paid_at
+        ),
+        tickets (
+          id,
+          code,
+          issued_at,
+          used_at
+        )
+      `)
+      .eq('farm_id', farmRow.id)
+      .order('created_at', { ascending: false }),
+  ]);
+
+  const firstError =
+    openingDaysRes.error || experiencesRes.error || bookingsRes.error || categoriesRes.error;
+  if (firstError) {
+    return { data: null, error: firstError };
+  }
+
+  const rawOpeningDays = openingDaysRes.data || [];
+  const openingDays = buildDefaultOpeningDays(rawOpeningDays);
+  const experiences = (experiencesRes.data || []).map((row) =>
+    normalizeOwnerExperience(row, farmRow.main_photo_url)
+  );
+  const slots = sortSlots(experiences.flatMap((experience) => experience.slots));
+  const bookings = (bookingsRes.data || []).map(normalizeOwnerBooking);
+  const payments = bookings.map((booking) => booking.payment).filter(Boolean);
+  const tickets = bookings.map((booking) => booking.ticket).filter(Boolean);
+
+  const farm = {
+    id: farmRow.id,
+    ownerId: farmRow.owner_id,
+    name: farmRow.name,
+    intro: farmRow.intro || '',
+    city: farmRow.city || '',
+    province: farmRow.province || 'Batangas',
+    address: farmRow.address || '',
+    pin: farmRow.pin || '',
+    mainPhotoUrl: farmRow.main_photo_url || FALLBACK_PHOTO,
+    status: farmRow.status,
+    rejectionNote: farmRow.rejection_note || '',
+    approvedAt: farmRow.approved_at,
+    approvedBy: farmRow.approved_by,
+    createdAt: farmRow.created_at,
+    openingHoursSummary: formatOpeningHoursSummary(rawOpeningDays),
+    openingDaysNormalized: normalizeOpeningDays(rawOpeningDays),
+  };
+
+  return {
+    data: {
+      farm,
+      openingDays,
+      categories,
+      experiences,
+      slots,
+      bookings,
+      payments,
+      tickets,
+    },
+    error: null,
+  };
+}
+
+export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
+  if (!ownerId) {
+    return { data: null, error: new Error('Missing authenticated owner account.') };
+  }
+
+  const province = PROVINCES.includes(farmPayload.province) ? farmPayload.province : 'Batangas';
+  const baseFields = {
+    name: String(farmPayload.name || '').trim(),
+    intro: String(farmPayload.intro || '').trim(),
+    city: String(farmPayload.city || '').trim(),
+    province,
+    address: String(farmPayload.address || '').trim(),
+    pin: String(farmPayload.pin || '').trim() || null,
+    main_photo_url: String(farmPayload.mainPhotoUrl ?? farmPayload.main_photo_url ?? '').trim() || null,
+  };
+
+  if (!baseFields.name || !baseFields.intro || !baseFields.city || !baseFields.address) {
+    return {
+      data: null,
+      error: new Error('Farm name, introduction, city, and full address are required.'),
+    };
+  }
+
+  let savedFarm = null;
+
+  if (farmPayload.id) {
+    const { data, error } = await supabase
+      .from('farms')
+      .update(baseFields)
+      .eq('id', farmPayload.id)
+      .eq('owner_id', ownerId)
+      .select(
+        'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at'
+      )
+      .single();
+
+    if (error) {
+      return { data: null, error };
+    }
+    savedFarm = data;
+  } else {
+    const { data, error } = await supabase
+      .from('farms')
+      .insert({
+        owner_id: ownerId,
+        ...baseFields,
+        status: 'pending',
+        approved_at: null,
+        approved_by: null,
+      })
+      .select(
+        'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at'
+      )
+      .single();
+
+    if (error) {
+      return { data: null, error };
+    }
+    savedFarm = data;
+  }
+
+  let savedOpeningDays = [];
+
+  if (Array.isArray(openingDays)) {
+    const { error: deleteError } = await supabase
+      .from('opening_days')
+      .delete()
+      .eq('farm_id', savedFarm.id);
+
+    if (deleteError) {
+      return { data: { farm: savedFarm, openingDays: [] }, error: deleteError };
+    }
+
+    const rowsToInsert = openingDays
+      .map((day) => {
+        const weekday = Number(day.weekday);
+        const isClosed = Boolean(day.isClosed ?? day.is_closed);
+        const opensAt = isClosed ? null : (day.opensAt ?? day.opens_at ?? '08:00') || '08:00';
+        const closesAt = isClosed ? null : (day.closesAt ?? day.closes_at ?? '17:00') || '17:00';
+        return {
+          farm_id: savedFarm.id,
+          weekday,
+          opens_at: opensAt,
+          closes_at: closesAt,
+          is_closed: isClosed,
+        };
+      })
+      .filter((day) => Number.isInteger(day.weekday) && day.weekday >= 0 && day.weekday <= 6);
+
+    if (rowsToInsert.length > 0) {
+      const { data: insertedDays, error: insertDaysError } = await supabase
+        .from('opening_days')
+        .insert(rowsToInsert)
+        .select('id, farm_id, weekday, opens_at, closes_at, is_closed')
+        .order('weekday', { ascending: true });
+
+      if (insertDaysError) {
+        return { data: { farm: savedFarm, openingDays: [] }, error: insertDaysError };
+      }
+      savedOpeningDays = insertedDays || [];
+    }
+  }
+
+  return {
+    data: {
+      farm: savedFarm,
+      openingDays: buildDefaultOpeningDays(savedOpeningDays),
+    },
+    error: null,
+  };
+}
+
+export async function saveOwnerExperience(farmId, experiencePayload) {
+  if (!farmId) {
+    return { data: null, error: new Error('Create your farm profile before adding experiences.') };
+  }
+
+  const fields = {
+    category_id: experiencePayload.categoryId ?? experiencePayload.category_id,
+    name: String(experiencePayload.name || '').trim(),
+    description: String(experiencePayload.description || '').trim() || null,
+    duration_minutes: Math.max(15, Number(experiencePayload.durationMinutes ?? experiencePayload.duration_minutes ?? 90)),
+    price_per_guest: Math.max(0, Number(experiencePayload.pricePerGuest ?? experiencePayload.price_per_guest ?? 0)),
+    max_guests: Math.max(1, Number(experiencePayload.maxGuests ?? experiencePayload.max_guests ?? 10)),
+    photo_url: String(experiencePayload.photoUrl ?? experiencePayload.photo_url ?? '').trim() || null,
+    status: experiencePayload.status === 'published' ? 'published' : 'draft',
+  };
+
+  if (!fields.name || !fields.category_id) {
+    return {
+      data: null,
+      error: new Error('Experience name and category are required.'),
+    };
+  }
+
+  if (experiencePayload.id) {
+    const { data, error } = await supabase
+      .from('experiences')
+      .update(fields)
+      .eq('id', experiencePayload.id)
+      .eq('farm_id', farmId)
+      .select(`
+        id,
+        farm_id,
+        category_id,
+        name,
+        description,
+        duration_minutes,
+        price_per_guest,
+        max_guests,
+        photo_url,
+        status,
+        categories (id, name),
+        experience_slots (id, experience_id, slot_date, starts_at, ends_at, capacity, booked_count, is_open)
+      `)
+      .single();
+
+    if (error) return { data: null, error };
+    return { data: normalizeOwnerExperience(data), error: null };
+  }
+
+  const { data, error } = await supabase
+    .from('experiences')
+    .insert({
+      farm_id: farmId,
+      ...fields,
+    })
+    .select(`
+      id,
+      farm_id,
+      category_id,
+      name,
+      description,
+      duration_minutes,
+      price_per_guest,
+      max_guests,
+      photo_url,
+      status,
+      categories (id, name),
+      experience_slots (id, experience_id, slot_date, starts_at, ends_at, capacity, booked_count, is_open)
+    `)
+    .single();
+
+  if (error) return { data: null, error };
+  return { data: normalizeOwnerExperience(data), error: null };
+}
+
+export async function saveExperienceSlot(experienceId, slotPayload) {
+  if (!experienceId) {
+    return { data: null, error: new Error('Select an experience before managing slots.') };
+  }
+
+  const capacity = Math.max(1, Number(slotPayload.capacity ?? 1));
+  const fields = {
+    slot_date: slotPayload.slotDate ?? slotPayload.slot_date,
+    starts_at: slotPayload.startsAt ?? slotPayload.starts_at,
+    ends_at: slotPayload.endsAt ?? slotPayload.ends_at,
+    capacity,
+    is_open: slotPayload.isOpen ?? slotPayload.is_open ?? true,
+  };
+
+  if (!fields.slot_date || !fields.starts_at || !fields.ends_at) {
+    return {
+      data: null,
+      error: new Error('Slot date, start time, and end time are required.'),
+    };
+  }
+
+  if (slotPayload.id) {
+    const { data, error } = await supabase
+      .from('experience_slots')
+      .update(fields)
+      .eq('id', slotPayload.id)
+      .eq('experience_id', experienceId)
+      .select('id, experience_id, slot_date, starts_at, ends_at, capacity, booked_count, is_open')
+      .single();
+
+    if (error) {
+      if (error.code === '23514') {
+        return {
+          data: null,
+          error: new Error('Capacity cannot be less than the number of already booked guests.'),
+        };
+      }
+      return { data: null, error };
+    }
+
+    return { data: normalizeOwnerSlot(data), error: null };
+  }
+
+  const { data, error } = await supabase
+    .from('experience_slots')
+    .insert({
+      experience_id: experienceId,
+      ...fields,
+      booked_count: 0,
+    })
+    .select('id, experience_id, slot_date, starts_at, ends_at, capacity, booked_count, is_open')
+    .single();
+
+  if (error) return { data: null, error };
+  return { data: normalizeOwnerSlot(data), error: null };
+}
+
+export async function toggleSlotOpen(slotId, isOpen) {
+  const { data, error } = await supabase
+    .from('experience_slots')
+    .update({ is_open: Boolean(isOpen) })
+    .eq('id', slotId)
+    .select('id, experience_id, slot_date, starts_at, ends_at, capacity, booked_count, is_open')
+    .single();
+
+  if (error) return { data: null, error };
+  return { data: normalizeOwnerSlot(data), error: null };
+}
+
+export async function confirmOwnerBooking(bookingId, { markCashPaid = true } = {}) {
+  const { data: existing, error: fetchError } = await supabase
+    .from('bookings')
+    .select(`
+      id,
+      ref,
+      status,
+      payment_method,
+      payments (
+        id,
+        provider,
+        status,
+        paid_at
+      ),
+      tickets (
+        id,
+        booking_id,
+        code,
+        issued_at,
+        used_at
+      )
+    `)
+    .eq('id', bookingId)
+    .maybeSingle();
+
+  if (fetchError) {
+    return { data: null, error: fetchError };
+  }
+  if (!existing) {
+    return { data: null, error: new Error('Booking not found.') };
+  }
+
+  const { data: updatedBooking, error: updateError } = await supabase
+    .from('bookings')
+    .update({ status: 'confirmed' })
+    .eq('id', bookingId)
+    .select('id, ref, status')
+    .single();
+
+  if (updateError) {
+    return { data: null, error: updateError };
+  }
+
+  const payments = Array.isArray(existing.payments)
+    ? existing.payments
+    : existing.payments
+      ? [existing.payments]
+      : [];
+  const pendingCashPayment = payments.find(
+    (payment) => payment.provider === 'cash' && payment.status === 'pending'
+  );
+
+  let updatedPayment = payments[0] || null;
+  if (markCashPaid && pendingCashPayment) {
+    const { data: paidRow, error: paymentError } = await supabase
+      .from('payments')
+      .update({
+        status: 'paid',
+        paid_at: new Date().toISOString(),
+      })
+      .eq('id', pendingCashPayment.id)
+      .select('id, provider, provider_ref, amount, status, paid_at')
+      .single();
+
+    if (paymentError) {
+      return { data: { booking: updatedBooking, payment: null, ticket: null }, error: paymentError };
+    }
+    updatedPayment = paidRow;
+  }
+
+  const existingTicket = Array.isArray(existing.tickets)
+    ? existing.tickets[0] || null
+    : existing.tickets || null;
+
+  let issuedTicket = existingTicket;
+  if (!issuedTicket) {
+    let ticketError = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const code = generateTicketCode();
+      const { data: ticketRow, error } = await supabase
+        .from('tickets')
+        .insert({
+          booking_id: bookingId,
+          code,
+        })
+        .select('id, booking_id, code, issued_at, used_at')
+        .single();
+
+      if (!error) {
+        issuedTicket = ticketRow;
+        ticketError = null;
+        break;
+      }
+      ticketError = error;
+      if (error.code !== '23505') break;
+    }
+
+    if (ticketError) {
+      return {
+        data: { booking: updatedBooking, payment: updatedPayment, ticket: null },
+        error: ticketError,
+      };
+    }
+  }
+
+  return {
+    data: {
+      booking: updatedBooking,
+      payment: updatedPayment,
+      ticket: issuedTicket,
+    },
+    error: null,
+  };
+}
+
+export async function declineOwnerBooking(bookingId, reason = 'Declined by farm owner') {
+  const { data: existing, error: fetchError } = await supabase
+    .from('bookings')
+    .select('id, status, payment_method, payments (id, provider, status)')
+    .eq('id', bookingId)
+    .maybeSingle();
+
+  if (fetchError) {
+    return { data: null, error: fetchError };
+  }
+  if (!existing) {
+    return { data: null, error: new Error('Booking not found.') };
+  }
+
+  const { data: updatedBooking, error: updateError } = await supabase
+    .from('bookings')
+    .update({
+      status: 'declined',
+      cancellation_reason: reason,
+    })
+    .eq('id', bookingId)
+    .select('id, status, cancellation_reason')
+    .single();
+
+  if (updateError) {
+    return { data: null, error: updateError };
+  }
+
+  const payments = Array.isArray(existing.payments)
+    ? existing.payments
+    : existing.payments
+      ? [existing.payments]
+      : [];
+  const payment = payments[0];
+
+  if (payment) {
+    const nextPaymentStatus =
+      payment.status === 'paid' ? 'refunded' : payment.status === 'pending' ? 'failed' : null;
+    if (nextPaymentStatus) {
+      await supabase
+        .from('payments')
+        .update({ status: nextPaymentStatus })
+        .eq('id', payment.id);
+    }
+  }
+
+  return { data: updatedBooking, error: null };
+}
+
+export async function checkInTicket(ticketId) {
+  const nowIso = new Date().toISOString();
+
+  const { data: ticketRow, error: ticketError } = await supabase
+    .from('tickets')
+    .update({ used_at: nowIso })
+    .eq('id', ticketId)
+    .select('id, booking_id, code, issued_at, used_at')
+    .single();
+
+  if (ticketError) {
+    return { data: null, error: ticketError };
+  }
+
+  const { data: bookingRow, error: bookingError } = await supabase
+    .from('bookings')
+    .update({
+      status: 'completed',
+      checked_in_at: nowIso,
+    })
+    .eq('id', ticketRow.booking_id)
+    .select('id, ref, status, checked_in_at')
+    .single();
+
+  if (bookingError) {
+    return { data: { ticket: ticketRow, booking: null }, error: bookingError };
+  }
+
+  await supabase
+    .from('payments')
+    .update({ status: 'paid', paid_at: nowIso })
+    .eq('booking_id', ticketRow.booking_id)
+    .eq('provider', 'cash')
+    .eq('status', 'pending');
+
+  return {
+    data: { ticket: ticketRow, booking: bookingRow },
+    error: null,
+  };
+}
+
+export async function completeBooking(bookingId) {
+  const nowIso = new Date().toISOString();
+
+  const { data: bookingRow, error: bookingError } = await supabase
+    .from('bookings')
+    .update({
+      status: 'completed',
+      checked_in_at: nowIso,
+    })
+    .eq('id', bookingId)
+    .select('id, ref, status, checked_in_at')
+    .single();
+
+  if (bookingError) {
+    return { data: null, error: bookingError };
+  }
+
+  const { data: ticketRow } = await supabase
+    .from('tickets')
+    .update({ used_at: nowIso })
+    .eq('booking_id', bookingId)
+    .is('used_at', null)
+    .select('id, booking_id, code, issued_at, used_at')
+    .maybeSingle();
+
+  await supabase
+    .from('payments')
+    .update({ status: 'paid', paid_at: nowIso })
+    .eq('booking_id', bookingId)
+    .eq('provider', 'cash')
+    .eq('status', 'pending');
+
+  return {
+    data: { booking: bookingRow, ticket: ticketRow || null },
+    error: null,
+  };
+}

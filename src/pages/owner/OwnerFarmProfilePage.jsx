@@ -1,94 +1,478 @@
+import { useCallback, useEffect, useState } from 'react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
-import { farm, openingDays } from '../../services/agriData.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import {
+  PROVINCES,
+  buildDefaultOpeningDays,
+  fetchOwnerWorkspace,
+  saveOwnerFarm,
+} from '../../lib/owner.js';
+
+const EMPTY_FORM = {
+  name: '',
+  intro: '',
+  city: '',
+  province: 'Batangas',
+  address: '',
+  pin: '',
+  mainPhotoUrl: '/images/story/farm-landscape.jpg',
+};
+
+const FARM_STATUS_LABELS = {
+  approved: 'Approved',
+  pending: 'Pending administrator review',
+  documents_missing: 'Documents missing',
+  visit_due: 'Site visit due',
+  suspended: 'Suspended',
+};
+
+function formatDate(isoValue) {
+  if (!isoValue) return '';
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('en-PH', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
 
 export default function OwnerFarmProfilePage() {
+  const { account } = useAuth();
+  const [farm, setFarm] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [openingDays, setOpeningDays] = useState(() => buildDefaultOpeningDays([]));
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saveNotice, setSaveNotice] = useState('');
+
+  const hydrate = useCallback((workspaceData) => {
+    const loadedFarm = workspaceData?.farm || null;
+    setFarm(loadedFarm);
+    if (loadedFarm) {
+      setForm({
+        name: loadedFarm.name || '',
+        intro: loadedFarm.intro || '',
+        city: loadedFarm.city || '',
+        province: loadedFarm.province || 'Batangas',
+        address: loadedFarm.address || '',
+        pin: loadedFarm.pin || '',
+        mainPhotoUrl: loadedFarm.mainPhotoUrl || '/images/story/farm-landscape.jpg',
+      });
+    } else {
+      setForm(EMPTY_FORM);
+    }
+    setOpeningDays(workspaceData?.openingDays || buildDefaultOpeningDays([]));
+  }, []);
+
+  const loadFarmProfile = useCallback(async () => {
+    if (!account?.id) return;
+    setLoading(true);
+    setLoadError('');
+    const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (error) {
+      setLoadError(error.message || 'We could not load your farm profile right now.');
+      setLoading(false);
+      return;
+    }
+    hydrate(data);
+    setLoading(false);
+  }, [account?.id, hydrate]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      if (!account?.id) return;
+      setLoading(true);
+      setLoadError('');
+      const { data, error } = await fetchOwnerWorkspace(account.id);
+      if (!active) return;
+      if (error) {
+        setLoadError(error.message || 'We could not load your farm profile right now.');
+        setLoading(false);
+        return;
+      }
+      hydrate(data);
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, [account?.id, hydrate]);
+
+  function updateField(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setSaveNotice('');
+    setSaveError('');
+  }
+
+  function updateOpeningDay(weekday, patch) {
+    setOpeningDays((days) =>
+      days.map((day) => {
+        if (day.weekday !== weekday) return day;
+        const next = { ...day, ...patch };
+        if (next.isClosed) {
+          next.opensAt = '';
+          next.closesAt = '';
+        } else {
+          if (!next.opensAt) next.opensAt = '08:00';
+          if (!next.closesAt) next.closesAt = '17:00';
+        }
+        return next;
+      })
+    );
+    setSaveNotice('');
+    setSaveError('');
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (!account?.id || saving) return;
+
+    setSaveError('');
+    setSaveNotice('');
+
+    if (!form.name.trim() || !form.intro.trim() || !form.city.trim() || !form.address.trim()) {
+      setSaveError('Please fill in your farm name, introduction, city/municipality, and full address.');
+      return;
+    }
+
+    setSaving(true);
+    const isNew = !farm?.id;
+    const { data, error } = await saveOwnerFarm(
+      account.id,
+      {
+        id: farm?.id,
+        ...form,
+      },
+      openingDays
+    );
+
+    if (error) {
+      setSaveError(error.message || 'Could not save your farm profile. Please try again.');
+      setSaving(false);
+      return;
+    }
+
+    const updatedFarm = data.farm;
+    setFarm({
+      id: updatedFarm.id,
+      ownerId: updatedFarm.owner_id,
+      name: updatedFarm.name,
+      intro: updatedFarm.intro || '',
+      city: updatedFarm.city || '',
+      province: updatedFarm.province || 'Batangas',
+      address: updatedFarm.address || '',
+      pin: updatedFarm.pin || '',
+      mainPhotoUrl: updatedFarm.main_photo_url || '/images/story/farm-landscape.jpg',
+      status: updatedFarm.status,
+      rejectionNote: updatedFarm.rejection_note || '',
+      approvedAt: updatedFarm.approved_at,
+      approvedBy: updatedFarm.approved_by,
+      createdAt: updatedFarm.created_at,
+    });
+    if (data.openingDays?.length) {
+      setOpeningDays(data.openingDays);
+    }
+
+    setSaveNotice(
+      isNew
+        ? 'Farm profile submitted for administrator review. You can now draft experiences while awaiting approval.'
+        : 'Farm profile and opening hours saved.'
+    );
+    setSaving(false);
+  }
+
   return (
     <OwnerLayout title="Farm profile">
       <div className="console-heading">
         <div>
           <h1 className="console-heading__title">Farm profile</h1>
         </div>
-        <button className="button button--primary" type="submit" form="farm-profile-form">
-          Save changes
+        <button
+          className="button button--primary"
+          type="submit"
+          form="farm-profile-form"
+          disabled={loading || saving}
+        >
+          {saving ? 'Saving…' : farm ? 'Save changes' : 'Submit farm profile'}
         </button>
       </div>
 
-      <form className="console-form owner-profile-workspace" id="farm-profile-form" onSubmit={(e) => e.preventDefault()}>
-        <div className="owner-profile-main">
-        <div className="console-card">
-          <h2 className="console-card__title">About the farm</h2>
-          <div className="form-field">
-            <label className="form-field__label" htmlFor="fp-name">Farm name</label>
-            <div className="input">
-              <input className="input__control" id="fp-name" type="text" defaultValue={farm.name} />
-            </div>
+      {loadError && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{loadError}</span>
+          <div className="auth-alert__actions">
+            <button className="auth-alert__action" type="button" onClick={loadFarmProfile}>
+              Try again
+            </button>
           </div>
-          <div className="form-field">
-            <label className="form-field__label" htmlFor="fp-intro">Farm introduction</label>
-            <div className="input">
-              <input className="input__control" id="fp-intro" type="text" defaultValue={farm.intro} />
-            </div>
-          </div>
-          <div className="form-row">
-            <div className="form-field">
-              <label className="form-field__label" htmlFor="fp-city">City / municipality</label>
-              <div className="input">
-                <input className="input__control" id="fp-city" type="text" defaultValue={farm.city} />
+        </div>
+      )}
+
+      {saveError && (
+        <div className="auth-alert auth-alert--error" role="alert">
+          <span>{saveError}</span>
+        </div>
+      )}
+
+      {saveNotice && (
+        <div className="auth-alert auth-alert--success" role="status">
+          <span>{saveNotice}</span>
+        </div>
+      )}
+
+      {loading ? (
+        <p className="catalog-state" role="status">
+          Loading farm profile…
+        </p>
+      ) : (
+        <form
+          className="console-form owner-profile-workspace"
+          id="farm-profile-form"
+          onSubmit={handleSubmit}
+          noValidate
+        >
+          <div className="owner-profile-main">
+            {!farm && (
+              <div className="auth-alert auth-alert--warning" role="status">
+                <strong>New farm listing</strong>
+                <span>
+                  Complete the details below to submit your farm for administrator verification.
+                </span>
+              </div>
+            )}
+
+            <div className="console-card">
+              <h2 className="console-card__title">About the farm</h2>
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="fp-name">
+                  Farm name
+                </label>
+                <div className="input">
+                  <input
+                    className="input__control"
+                    id="fp-name"
+                    type="text"
+                    placeholder="e.g., Hiraya Family Farm"
+                    value={form.name}
+                    onChange={(event) => updateField('name', event.target.value)}
+                    disabled={saving}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="fp-intro">
+                  Farm introduction
+                </label>
+                <div className="input">
+                  <input
+                    className="input__control"
+                    id="fp-intro"
+                    type="text"
+                    placeholder="Briefly describe your crops, terrain, and visitor experience"
+                    value={form.intro}
+                    onChange={(event) => updateField('intro', event.target.value)}
+                    disabled={saving}
+                    required
+                  />
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="fp-city">
+                    City / municipality
+                  </label>
+                  <div className="input">
+                    <input
+                      className="input__control"
+                      id="fp-city"
+                      type="text"
+                      placeholder="e.g., Lipa, Batangas"
+                      value={form.city}
+                      onChange={(event) => updateField('city', event.target.value)}
+                      disabled={saving}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="fp-province">
+                    Province
+                  </label>
+                  <div className="input input--select">
+                    <select
+                      className="input__control"
+                      id="fp-province"
+                      value={form.province}
+                      onChange={(event) => updateField('province', event.target.value)}
+                      disabled={saving}
+                    >
+                      {PROVINCES.map((province) => (
+                        <option key={province} value={province}>
+                          {province}
+                        </option>
+                      ))}
+                    </select>
+                    <Icon name="chevron" className="input__icon" />
+                  </div>
+                </div>
+              </div>
+              <div className="form-row">
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="fp-address">
+                    Street / barangay address
+                  </label>
+                  <div className="input">
+                    <input
+                      className="input__control"
+                      id="fp-address"
+                      type="text"
+                      placeholder="Sitio, Barangay, City"
+                      value={form.address}
+                      onChange={(event) => updateField('address', event.target.value)}
+                      disabled={saving}
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="fp-pin">
+                    Map pin coordinates
+                  </label>
+                  <div className="input">
+                    <input
+                      className="input__control"
+                      id="fp-pin"
+                      type="text"
+                      placeholder="13.9411° N, 121.1639° E"
+                      value={form.pin}
+                      onChange={(event) => updateField('pin', event.target.value)}
+                      disabled={saving}
+                    />
+                    <Icon name="pin" className="input__icon" />
+                  </div>
+                </div>
               </div>
             </div>
-            <div className="form-field">
-              <label className="form-field__label" htmlFor="fp-pin">Map pin</label>
-              <div className="input">
-                <input className="input__control" id="fp-pin" type="text" defaultValue={farm.pin} />
-                <Icon name="pin" className="input__icon" />
-              </div>
+
+            <div className="console-card">
+              <h2 className="console-card__title">Opening days</h2>
+              <ul className="day-list">
+                {openingDays.map((day) => (
+                  <li key={day.weekday}>
+                    <span>{day.dayName}</span>
+                    {day.isClosed ? (
+                      <span className="day-list__hours">Closed</span>
+                    ) : (
+                      <span className="day-list__hours">
+                        <input
+                          type="time"
+                          aria-label={`${day.dayName} opening time`}
+                          value={day.opensAt}
+                          onChange={(event) =>
+                            updateOpeningDay(day.weekday, { opensAt: event.target.value })
+                          }
+                          disabled={saving}
+                        />{' '}
+                        –{' '}
+                        <input
+                          type="time"
+                          aria-label={`${day.dayName} closing time`}
+                          value={day.closesAt}
+                          onChange={(event) =>
+                            updateOpeningDay(day.weekday, { closesAt: event.target.value })
+                          }
+                          disabled={saving}
+                        />
+                      </span>
+                    )}
+                    <button
+                      className="link-button"
+                      type="button"
+                      disabled={saving}
+                      onClick={() => updateOpeningDay(day.weekday, { isClosed: !day.isClosed })}
+                    >
+                      {day.isClosed ? 'Set open' : 'Mark closed'}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="console-card">
+              <h2 className="console-card__title">Verification</h2>
+              {farm ? (
+                <>
+                  <p className="console-card__text">
+                    Current status:{' '}
+                    <strong>{FARM_STATUS_LABELS[farm.status] || farm.status}</strong>
+                    {farm.approvedAt ? ` · Approved on ${formatDate(farm.approvedAt)}.` : '.'}
+                  </p>
+                  {farm.rejectionNote && (
+                    <p className="console-card__text">Reviewer note: {farm.rejectionNote}</p>
+                  )}
+                </>
+              ) : (
+                <p className="console-card__text">
+                  Once submitted, your farm listing enters administrator review before appearing in
+                  the public catalog.
+                </p>
+              )}
             </div>
           </div>
-        </div>
 
-        <div className="console-card">
-          <h2 className="console-card__title">Opening days</h2>
-          <ul className="day-list">
-            {openingDays.map((d) => (
-              <li key={d.day}>
-                <span>{d.day}</span>
-                <span className="day-list__hours">{d.hours}</span>
-                <button className="link-button" type="button">Edit</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="console-card">
-          <h2 className="console-card__title">Verification</h2>
-          <p className="console-card__text">
-            Approved by the administrator on 2 October 2026. Documents are visible only to
-            authorized reviewers.
-          </p>
-          <div className="doc-row">
-            <span className="doc-chip">Business permit &middot; on file</span>
-            <span className="doc-chip">Owner identification &middot; on file</span>
-          </div>
-        </div>
-        </div>
+          <aside className="owner-profile-side">
+            <section className="console-card">
+              <h2 className="console-card__title">Farm photos</h2>
+              <div className="farm-photo-gallery">
+                <div className="farm-photo-preview">
+                  <img
+                    src={form.mainPhotoUrl || '/images/story/farm-landscape.jpg'}
+                    alt={form.name ? `${form.name} main photo` : 'Farm main photo preview'}
+                  />
+                  <span>Main photo</span>
+                </div>
+              </div>
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="fp-photo">
+                  Main photo URL
+                </label>
+                <div className="input">
+                  <input
+                    className="input__control"
+                    id="fp-photo"
+                    type="text"
+                    placeholder="/images/story/farm-landscape.jpg"
+                    value={form.mainPhotoUrl}
+                    onChange={(event) => updateField('mainPhotoUrl', event.target.value)}
+                    disabled={saving}
+                  />
+                </div>
+              </div>
+              <p className="form-hint">
+                This photo appears as your search thumbnail and farm detail banner.
+              </p>
+            </section>
 
-        <aside className="owner-profile-side">
-          <section className="console-card">
-            <h2 className="console-card__title">Farm photos</h2>
-            <div className="farm-photo-gallery"><div className="farm-photo-preview"><img src="/images/story/farm-growers.jpg" alt="Farm main photo" /><span>Main photo</span></div><div className="farm-photo-preview"><img src="/images/story/farm-landscape.jpg" alt="Farm landscape" /></div></div>
-            <button className="button button--ghost" type="button"><Icon name="photo" className="button__icon" /> Replace main photo</button>
-            <p className="form-hint">JPG or PNG, at least 1600 x 900. The first photo becomes your search thumbnail.</p>
-          </section>
-          <section className="console-card">
-            <h2 className="console-card__title">Facilities &amp; features</h2>
-            <div className="feature-checklist"><label><input type="checkbox" defaultChecked /> Restroom available</label><label><input type="checkbox" defaultChecked /> Parking on site</label><label><input type="checkbox" /> Wheelchair accessible</label><label><input type="checkbox" defaultChecked /> Family friendly</label></div>
-          </section>
-          <section className="console-card">
-            <h2 className="console-card__title">Location map pin</h2>
-            <div className="farm-map-preview"><Icon name="pin" /><span>{farm.city}</span><small>{farm.pin}</small></div>
-          </section>
-        </aside>
-      </form>
+            <section className="console-card">
+              <h2 className="console-card__title">Location map pin</h2>
+              <div className="farm-map-preview">
+                <Icon name="pin" />
+                <span>{form.city || form.province}</span>
+                <small>{form.pin || 'Add coordinates to refine map placement'}</small>
+              </div>
+            </section>
+          </aside>
+        </form>
+      )}
     </OwnerLayout>
   );
 }
