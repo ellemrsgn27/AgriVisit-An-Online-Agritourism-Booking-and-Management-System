@@ -402,15 +402,19 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 5px 10px;
-  border: 1px solid rgba(217, 107, 39, 0.3);
-  border-left: 3px solid var(--color-accent);
+  padding: 5px 12px;
+  border: 1px solid rgba(217, 107, 39, 0.36);
   border-radius: var(--radius-pill);
-  background: var(--color-accent-soft);
+  background: rgba(217, 107, 39, 0.11);
   color: var(--color-accent-ink);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
+}
+
+[data-theme="dark"] .our-story__label {
+  border-color: rgba(244, 162, 97, 0.38);
+  background: rgba(224, 122, 56, 0.16);
 }
 
 .our-story__headline,

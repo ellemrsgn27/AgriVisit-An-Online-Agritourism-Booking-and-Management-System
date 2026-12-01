@@ -214,8 +214,16 @@
 }
 
 .admin-signin__badge {
-  background-color: var(--color-stone-band);
+  border: 1px solid rgba(23, 56, 40, 0.16);
+  background-color: rgba(247, 246, 240, 0.92);
+  backdrop-filter: blur(6px);
   font-weight: 700;
+  color: #173828;
+}
+
+[data-theme="dark"] .admin-signin__badge {
+  border-color: rgba(244, 162, 97, 0.28);
+  background-color: rgba(22, 38, 30, 0.86);
   color: var(--color-brand-text);
 }
 
@@ -239,14 +247,18 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 5px 10px;
-  border: 1px solid rgba(217, 107, 39, 0.32);
-  border-left: 3px solid var(--color-accent);
+  padding: 5px 12px;
+  border: 1px solid rgba(217, 107, 39, 0.36);
   border-radius: var(--radius-pill);
-  background-color: var(--color-accent-soft);
+  background-color: rgba(217, 107, 39, 0.11);
   font-weight: 800;
   letter-spacing: 0.1em;
   color: var(--color-accent-ink);
+}
+
+[data-theme="dark"] .admin-signin__form .admin-eyebrow {
+  border-color: rgba(244, 162, 97, 0.38);
+  background-color: rgba(224, 122, 56, 0.16);
 }
 
 .admin-signin__form .admin-note {
