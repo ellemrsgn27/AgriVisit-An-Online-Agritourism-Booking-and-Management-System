@@ -36,16 +36,44 @@ export function getPaymentMethodLabel(method) {
 export function normalizePhilippineMobile(rawValue = '') {
   const cleaned = String(rawValue).trim().replace(/[\s()-]+/g, '');
   if (/^\+639\d{9}$/.test(cleaned)) {
-    return `+63 ${cleaned.slice(3, 6)} ${cleaned.slice(6, 9)} ${cleaned.slice(9)}`;
+    return `0${cleaned.slice(3)}`;
+  }
+  if (/^639\d{9}$/.test(cleaned)) {
+    return `0${cleaned.slice(2)}`;
   }
   if (/^09\d{9}$/.test(cleaned)) {
-    return `${cleaned.slice(0, 4)} ${cleaned.slice(4, 7)} ${cleaned.slice(7)}`;
+    return cleaned;
+  }
+  if (/^9\d{9}$/.test(cleaned)) {
+    return `0${cleaned}`;
   }
   return null;
 }
 
 export function validatePhilippineMobile(rawValue = '') {
   return normalizePhilippineMobile(rawValue) !== null;
+}
+
+export function isValidGuestName(rawValue = '') {
+  const trimmed = String(rawValue || '').trim();
+  return trimmed.length >= 2 && trimmed.length <= 60 && /\p{L}/u.test(trimmed);
+}
+
+export function isValidEmail(rawValue = '') {
+  const trimmed = String(rawValue || '').trim().toLowerCase();
+  if (!trimmed || trimmed.length > 120 || trimmed.includes('..')) {
+    return false;
+  }
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed);
+}
+
+export function isSlotInPast(slotDate, startsAt) {
+  if (!slotDate) return true;
+  const timePart = String(startsAt || '00:00:00').slice(0, 8);
+  const normalizedTime = timePart.length === 5 ? `${timePart}:00` : timePart;
+  const slotStart = new Date(`${slotDate}T${normalizedTime}+08:00`);
+  if (Number.isNaN(slotStart.getTime())) return true;
+  return slotStart.getTime() <= Date.now();
 }
 
 export function generateBookingRef(slotDate) {
@@ -230,20 +258,85 @@ export async function createTouristBooking({
   farmId,
   experienceId,
   slotId,
-  slotDate,
-  startsAt,
   guestFirstName,
   guestLastName,
   guestEmail,
   guestPhone,
   guests,
-  pricePerGuest,
   bookingFee,
   paymentMethod,
 }) {
+  if (!userId || !farmId || !experienceId || !slotId) {
+    return {
+      data: null,
+      error: new Error('Missing booking details. Please select a session and try again.'),
+    };
+  }
+
+  const parsedGuests = Number(guests);
+  if (!Number.isInteger(parsedGuests) || parsedGuests < 1) {
+    return {
+      data: null,
+      error: new Error('Please choose at least 1 guest for your booking.'),
+    };
+  }
+
+  const validPaymentMethods = new Set(PAYMENT_OPTIONS.map((option) => option.value));
+  if (!validPaymentMethods.has(paymentMethod)) {
+    return {
+      data: null,
+      error: new Error('Please select a valid payment method.'),
+    };
+  }
+
+  const trimmedFirstName = String(guestFirstName || '').trim();
+  const trimmedLastName = String(guestLastName || '').trim();
+  const normalizedEmail = String(guestEmail || '').trim().toLowerCase();
+  const normalizedPhone = normalizePhilippineMobile(guestPhone);
+
+  if (!isValidGuestName(trimmedFirstName) || !isValidGuestName(trimmedLastName)) {
+    return {
+      data: null,
+      error: new Error('Please enter valid guest first and last names (at least 2 letters).'),
+    };
+  }
+
+  if (!isValidEmail(normalizedEmail)) {
+    return {
+      data: null,
+      error: new Error('Please enter a valid email address.'),
+    };
+  }
+
+  if (!normalizedPhone) {
+    return {
+      data: null,
+      error: new Error('Please enter a valid Philippine mobile number.'),
+    };
+  }
+
   const { data: liveSlot, error: slotError } = await supabase
     .from('experience_slots')
-    .select('id, capacity, booked_count, is_open')
+    .select(`
+      id,
+      experience_id,
+      slot_date,
+      starts_at,
+      capacity,
+      booked_count,
+      is_open,
+      experiences (
+        id,
+        farm_id,
+        price_per_guest,
+        max_guests,
+        status,
+        farms (
+          id,
+          status
+        )
+      )
+    `)
     .eq('id', slotId)
     .maybeSingle();
 
@@ -258,8 +351,46 @@ export async function createTouristBooking({
     };
   }
 
+  const liveExperience = Array.isArray(liveSlot.experiences)
+    ? liveSlot.experiences[0]
+    : liveSlot.experiences;
+  const liveFarm = Array.isArray(liveExperience?.farms)
+    ? liveExperience.farms[0]
+    : liveExperience?.farms;
+
+  if (!liveExperience || liveExperience.id !== experienceId || liveExperience.status !== 'published') {
+    return {
+      data: null,
+      error: new Error('This experience is currently unavailable for booking.'),
+    };
+  }
+
+  if (!liveFarm || liveFarm.id !== farmId || liveFarm.status !== 'approved') {
+    return {
+      data: null,
+      error: new Error('This farm is currently unavailable for booking.'),
+    };
+  }
+
+  if (isSlotInPast(liveSlot.slot_date, liveSlot.starts_at)) {
+    return {
+      data: null,
+      error: new Error('This session has already started or passed. Please choose an upcoming session.'),
+    };
+  }
+
+  const liveMaxGuests = Number(liveExperience.max_guests ?? 0);
+  if (liveMaxGuests > 0 && parsedGuests > liveMaxGuests) {
+    return {
+      data: null,
+      error: new Error(
+        `This experience allows up to ${liveMaxGuests} ${liveMaxGuests === 1 ? 'guest' : 'guests'} per booking.`
+      ),
+    };
+  }
+
   const remaining = Math.max(0, Number(liveSlot.capacity) - Number(liveSlot.booked_count));
-  if (guests > remaining) {
+  if (parsedGuests > remaining) {
     return {
       data: null,
       error: new Error(
@@ -270,14 +401,23 @@ export async function createTouristBooking({
     };
   }
 
-  const total = Number((guests * pricePerGuest + bookingFee).toFixed(2));
-  const cancelFreeUntil = computeCancelFreeUntil(slotDate, startsAt);
+  const livePricePerGuest = Number(liveExperience.price_per_guest ?? 0);
+  if (!Number.isFinite(livePricePerGuest) || livePricePerGuest < 0) {
+    return {
+      data: null,
+      error: new Error('This experience pricing could not be verified. Please try again.'),
+    };
+  }
+
+  const resolvedBookingFee = Number(bookingFee) === 0 ? 0 : BOOKING_FEE;
+  const total = Number((parsedGuests * livePricePerGuest + resolvedBookingFee).toFixed(2));
+  const cancelFreeUntil = computeCancelFreeUntil(liveSlot.slot_date, liveSlot.starts_at);
 
   let insertedBooking = null;
   let bookingError = null;
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    const ref = generateBookingRef(slotDate);
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const ref = generateBookingRef(liveSlot.slot_date);
     const { data, error } = await supabase
       .from('bookings')
       .insert({
@@ -286,13 +426,13 @@ export async function createTouristBooking({
         farm_id: farmId,
         experience_id: experienceId,
         slot_id: slotId,
-        guest_first_name: guestFirstName.trim(),
-        guest_last_name: guestLastName.trim(),
-        guest_email: guestEmail.trim(),
-        guest_phone: guestPhone.trim(),
-        guests,
-        price_per_guest: pricePerGuest,
-        booking_fee: bookingFee,
+        guest_first_name: trimmedFirstName,
+        guest_last_name: trimmedLastName,
+        guest_email: normalizedEmail,
+        guest_phone: normalizedPhone,
+        guests: parsedGuests,
+        price_per_guest: livePricePerGuest,
+        booking_fee: resolvedBookingFee,
         total,
         payment_method: paymentMethod,
         status: 'pending',
@@ -336,9 +476,19 @@ export async function createTouristBooking({
     .single();
 
   if (paymentError) {
+    await supabase
+      .from('bookings')
+      .update({
+        status: 'cancelled',
+        cancellation_reason: 'Automatic rollback: payment record failed',
+      })
+      .eq('id', insertedBooking.id)
+      .eq('tourist_id', userId)
+      .eq('status', 'pending');
+
     return {
-      data: { booking: insertedBooking, payment: null },
-      error: paymentError,
+      data: null,
+      error: new Error('We could not complete payment setup, so your temporary slot hold was released. Please try again.'),
     };
   }
 

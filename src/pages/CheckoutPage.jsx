@@ -13,8 +13,17 @@ import {
   computeCancelFreeUntil,
   createTouristBooking,
   formatCancelDeadline,
+  isSlotInPast,
+  isValidEmail,
+  isValidGuestName,
   normalizePhilippineMobile,
 } from '../lib/bookings.js';
+
+function getUpcomingSlots(experience) {
+  return (experience?.slots || []).filter(
+    (slot) => !isSlotInPast(slot.slotDate, slot.startsAt)
+  );
+}
 
 function pickDefaultExperience(farm, preferredExperienceId, preferredSlotId) {
   const experiences = farm?.experiences || [];
@@ -27,17 +36,26 @@ function pickDefaultExperience(farm, preferredExperienceId, preferredSlotId) {
     const bySlot = experiences.find((exp) => exp.slots.some((slot) => slot.id === preferredSlotId));
     if (bySlot) return bySlot;
   }
-  return experiences.find((exp) => exp.availableSlots.length > 0) || experiences[0];
+  return (
+    experiences.find((exp) => getUpcomingSlots(exp).some((slot) => slot.slotsLeft > 0)) ||
+    experiences[0]
+  );
 }
 
-function pickDefaultSlot(experience, preferredSlotId) {
-  const slots = experience?.slots || [];
+function pickDefaultSlot(experience, preferredSlotId, preferredDate = '') {
+  const slots = getUpcomingSlots(experience);
   if (slots.length === 0) return null;
   if (preferredSlotId) {
     const matched = slots.find((slot) => slot.id === preferredSlotId);
     if (matched) return matched;
   }
-  return experience.availableSlots[0] || slots[0];
+  if (preferredDate) {
+    const onDate = slots.filter((slot) => slot.slotDate === preferredDate);
+    if (onDate.length > 0) {
+      return onDate.find((slot) => slot.slotsLeft > 0) || onDate[0];
+    }
+  }
+  return slots.find((slot) => slot.slotsLeft > 0) || slots[0];
 }
 
 export default function CheckoutPage() {
@@ -46,6 +64,7 @@ export default function CheckoutPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
+  const draft = location.state?.checkoutDraft || null;
   const initialFarmId =
     searchParams.get('farmId') || location.state?.farmId || location.state?.farm?.id || null;
   const initialExperienceId =
@@ -53,16 +72,18 @@ export default function CheckoutPage() {
     location.state?.experienceId ||
     location.state?.experience?.id ||
     null;
+  const initialDate =
+    searchParams.get('date') || location.state?.selectedDate || draft?.selectedDate || '';
   const initialSlotId =
     searchParams.get('slotId') || location.state?.slotId || location.state?.slot?.id || null;
-  const draft = location.state?.checkoutDraft || null;
 
   const [farm, setFarm] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [slotNotice, setSlotNotice] = useState('');
 
   const [selectedExperienceId, setSelectedExperienceId] = useState(initialExperienceId || '');
-  const [selectedDate, setSelectedDate] = useState('');
+  const [selectedDate, setSelectedDate] = useState(initialDate || '');
   const [selectedSlotId, setSelectedSlotId] = useState(initialSlotId || '');
   const [guests, setGuests] = useState(draft?.guests ?? 2);
   const [payment, setPayment] = useState(draft?.payment || 'gcash');
@@ -76,10 +97,17 @@ export default function CheckoutPage() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const prefilledUserRef = useRef(null);
 
   const loadFarmData = useCallback(
-    async ({ preserveSelection = false } = {}) => {
+    async ({
+      preserveSelection = false,
+      previousExperienceId = '',
+      previousDate = '',
+      previousSlotId = '',
+      previousGuests = 0,
+    } = {}) => {
       setLoading(true);
       setLoadError('');
 
@@ -96,7 +124,9 @@ export default function CheckoutPage() {
         if (!res.error && res.data.length > 0) {
           resolvedFarm =
             res.data.find((candidate) =>
-              candidate.experiences.some((exp) => exp.availableSlots.length > 0)
+              candidate.experiences.some((exp) =>
+                getUpcomingSlots(exp).some((slot) => slot.slotsLeft > 0)
+              )
             ) || res.data[0];
         }
       }
@@ -110,83 +140,119 @@ export default function CheckoutPage() {
 
       setFarm(resolvedFarm);
 
-      if (resolvedFarm) {
-        const preferredExpId = preserveSelection ? selectedExperienceId : initialExperienceId;
-        const preferredSlotId = preserveSelection ? selectedSlotId : initialSlotId;
-        const chosenExp = pickDefaultExperience(resolvedFarm, preferredExpId, preferredSlotId);
-        const chosenSlot = pickDefaultSlot(chosenExp, preferredSlotId);
+      if (!resolvedFarm) {
+        setLoading(false);
+        return;
+      }
 
-        setSelectedExperienceId(chosenExp?.id || '');
-        setSelectedDate(chosenSlot?.slotDate || '');
-        setSelectedSlotId(chosenSlot?.id || '');
+      if (!preserveSelection) {
+        const chosenExp = pickDefaultExperience(resolvedFarm, initialExperienceId, initialSlotId);
+        const upcoming = getUpcomingSlots(chosenExp);
+
+        if (initialSlotId) {
+          const matchedSlot = upcoming.find((slot) => slot.id === initialSlotId) || null;
+          setSelectedExperienceId(chosenExp?.id || '');
+          if (matchedSlot) {
+            setSelectedDate(matchedSlot.slotDate);
+            setSelectedSlotId(matchedSlot.id);
+            setSlotNotice('');
+          } else {
+            setSelectedDate(
+              upcoming.some((slot) => slot.slotDate === initialDate)
+                ? initialDate
+                : upcoming[0]?.slotDate || ''
+            );
+            setSelectedSlotId('');
+            setSlotNotice(
+              'Your previously selected session is no longer available. Please choose another open session below.'
+            );
+          }
+        } else {
+          const chosenSlot = pickDefaultSlot(chosenExp, null, initialDate);
+          setSelectedExperienceId(chosenExp?.id || '');
+          setSelectedDate(chosenSlot?.slotDate || '');
+          setSelectedSlotId(chosenSlot?.id || '');
+          setSlotNotice('');
+        }
+      } else {
+        const matchedExp = resolvedFarm.experiences.find(
+          (exp) => exp.id === previousExperienceId
+        );
+        if (!matchedExp) {
+          setSelectedExperienceId('');
+          setSelectedDate('');
+          setSelectedSlotId('');
+          setSlotNotice(
+            'Your previously selected experience is no longer available. Please select another.'
+          );
+          setLoading(false);
+          return;
+        }
+
+        setSelectedExperienceId(matchedExp.id);
+        const upcoming = getUpcomingSlots(matchedExp);
+        const matchedSlot = upcoming.find((slot) => slot.id === previousSlotId) || null;
+
+        if (!matchedSlot) {
+          setSelectedDate(
+            upcoming.some((slot) => slot.slotDate === previousDate)
+              ? previousDate
+              : upcoming[0]?.slotDate || ''
+          );
+          setSelectedSlotId('');
+          setSlotNotice(
+            'Your previously selected session closed or is no longer available. Please choose another open session below.'
+          );
+        } else if (matchedSlot.slotsLeft <= 0) {
+          setSelectedDate(matchedSlot.slotDate);
+          setSelectedSlotId(matchedSlot.id);
+          setSlotNotice(
+            'Your previously selected session is now full. Please select another open session.'
+          );
+        } else if (previousGuests > 0 && matchedSlot.slotsLeft < previousGuests) {
+          setSelectedDate(matchedSlot.slotDate);
+          setSelectedSlotId(matchedSlot.id);
+          setSlotNotice(
+            `Live availability updated: only ${matchedSlot.slotsLeft} ${
+              matchedSlot.slotsLeft === 1 ? 'slot' : 'slots'
+            } remain for this session.`
+          );
+        } else {
+          setSelectedDate(matchedSlot.slotDate);
+          setSelectedSlotId(matchedSlot.id);
+        }
       }
 
       setLoading(false);
     },
-    [initialFarmId, initialExperienceId, initialSlotId, selectedExperienceId, selectedSlotId]
+    [initialFarmId, initialExperienceId, initialDate, initialSlotId]
   );
 
   useEffect(() => {
-    let active = true;
-
-    async function run() {
-      setLoading(true);
-      setLoadError('');
-
-      let resolvedFarm = null;
-      let fetchError = null;
-
-      if (initialFarmId) {
-        const res = await fetchFarmDetail(initialFarmId);
-        resolvedFarm = res.data;
-        fetchError = res.error;
-      } else {
-        const res = await fetchApprovedFarms();
-        fetchError = res.error;
-        if (!res.error && res.data.length > 0) {
-          resolvedFarm =
-            res.data.find((candidate) =>
-              candidate.experiences.some((exp) => exp.availableSlots.length > 0)
-            ) || res.data[0];
-        }
-      }
-
-      if (!active) return;
-
-      if (fetchError) {
-        setLoadError('We could not load live session availability right now. Please try again.');
-        setFarm(null);
-        setLoading(false);
-        return;
-      }
-
-      setFarm(resolvedFarm);
-
-      if (resolvedFarm) {
-        const chosenExp = pickDefaultExperience(resolvedFarm, initialExperienceId, initialSlotId);
-        const chosenSlot = pickDefaultSlot(chosenExp, initialSlotId);
-        setSelectedExperienceId(chosenExp?.id || '');
-        setSelectedDate(chosenSlot?.slotDate || '');
-        setSelectedSlotId(chosenSlot?.id || '');
-      }
-
-      setLoading(false);
-    }
-
-    run();
-    return () => {
-      active = false;
-    };
-  }, [initialFarmId, initialExperienceId, initialSlotId]);
+    loadFarmData();
+  }, [loadFarmData]);
 
   useEffect(() => {
-    if (!account || prefilledUserRef.current === account.id) return;
+    if (!account) {
+      if (prefilledUserRef.current !== null) {
+        prefilledUserRef.current = null;
+        setFirstName('');
+        setLastName('');
+        setEmail('');
+        setPhone('');
+        setFieldErrors({});
+        setSubmitError('');
+      }
+      return;
+    }
+
+    if (prefilledUserRef.current === account.id) return;
     prefilledUserRef.current = account.id;
     setFirstName((current) => current || account.first_name || '');
     setLastName((current) => current || account.last_name || '');
     setEmail((current) => current || account.email || '');
     setPhone((current) => {
-      if (current) return current;
+      if (current) return normalizePhilippineMobile(current) || current;
       if (!account.phone) return '';
       return normalizePhilippineMobile(account.phone) || account.phone;
     });
@@ -199,10 +265,15 @@ export default function CheckoutPage() {
     [experiences, selectedExperienceId]
   );
 
+  const upcomingSlots = useMemo(
+    () => getUpcomingSlots(selectedExperience),
+    [selectedExperience]
+  );
+
   const dateOptions = useMemo(() => {
-    if (!selectedExperience) return [];
+    if (upcomingSlots.length === 0) return [];
     const seen = new Map();
-    selectedExperience.slots.forEach((slot) => {
+    upcomingSlots.forEach((slot) => {
       if (!seen.has(slot.slotDate)) {
         seen.set(slot.slotDate, {
           slotDate: slot.slotDate,
@@ -213,7 +284,7 @@ export default function CheckoutPage() {
       seen.get(slot.slotDate).totalLeft += slot.slotsLeft;
     });
     return Array.from(seen.values());
-  }, [selectedExperience]);
+  }, [upcomingSlots]);
 
   const effectiveDate = useMemo(() => {
     if (dateOptions.some((opt) => opt.slotDate === selectedDate)) {
@@ -223,32 +294,37 @@ export default function CheckoutPage() {
   }, [dateOptions, selectedDate]);
 
   const slotsForSelectedDate = useMemo(() => {
-    if (!selectedExperience || !effectiveDate) return [];
-    return selectedExperience.slots.filter((slot) => slot.slotDate === effectiveDate);
-  }, [selectedExperience, effectiveDate]);
+    if (!effectiveDate) return [];
+    return upcomingSlots.filter((slot) => slot.slotDate === effectiveDate);
+  }, [upcomingSlots, effectiveDate]);
 
   const selectedSlot = useMemo(() => {
-    if (slotsForSelectedDate.length === 0) return null;
-    return (
-      slotsForSelectedDate.find((slot) => slot.id === selectedSlotId) ||
-      slotsForSelectedDate.find((slot) => slot.slotsLeft > 0) ||
-      slotsForSelectedDate[0]
-    );
+    if (!selectedSlotId || slotsForSelectedDate.length === 0) return null;
+    return slotsForSelectedDate.find((slot) => slot.id === selectedSlotId) || null;
   }, [slotsForSelectedDate, selectedSlotId]);
 
   const maxBookableGuests = useMemo(() => {
-    if (!selectedSlot) return 0;
+    if (!selectedSlot || isSlotInPast(selectedSlot.slotDate, selectedSlot.startsAt)) return 0;
     const expMax = selectedExperience?.maxGuests || selectedSlot.slotsLeft;
     return Math.max(0, Math.min(selectedSlot.slotsLeft, expMax));
   }, [selectedSlot, selectedExperience]);
 
   useEffect(() => {
+    if (loading) return;
     if (maxBookableGuests <= 0) {
       setGuests(0);
     } else {
       setGuests((current) => Math.min(maxBookableGuests, Math.max(1, current || 1)));
     }
-  }, [maxBookableGuests, selectedSlot?.id]);
+  }, [loading, maxBookableGuests, selectedSlot?.id]);
+
+  function clearSelectionErrors() {
+    setSubmitError('');
+    setFieldErrors((prev) => {
+      if (!prev.slot && !prev.guests) return prev;
+      return { ...prev, slot: '', guests: '' };
+    });
+  }
 
   function handleExperienceChange(nextExperienceId) {
     setSelectedExperienceId(nextExperienceId);
@@ -256,20 +332,21 @@ export default function CheckoutPage() {
     const nextSlot = pickDefaultSlot(nextExp, null);
     setSelectedDate(nextSlot?.slotDate || '');
     setSelectedSlotId(nextSlot?.id || '');
-    setSubmitError('');
+    setSlotNotice('');
+    clearSelectionErrors();
   }
 
   function handleDateChange(nextDate) {
     setSelectedDate(nextDate);
-    const matchingSlots = (selectedExperience?.slots || []).filter(
-      (slot) => slot.slotDate === nextDate
-    );
+    const matchingSlots = upcomingSlots.filter((slot) => slot.slotDate === nextDate);
     const nextSlot = matchingSlots.find((slot) => slot.slotsLeft > 0) || matchingSlots[0] || null;
     setSelectedSlotId(nextSlot?.id || '');
-    setSubmitError('');
+    setSlotNotice('');
+    clearSelectionErrors();
   }
 
   function stepGuests(delta) {
+    clearSelectionErrors();
     if (maxBookableGuests <= 0) return;
     setGuests((count) => Math.min(maxBookableGuests, Math.max(1, count + delta)));
   }
@@ -283,21 +360,26 @@ export default function CheckoutPage() {
 
   function validateForm() {
     const nextErrors = {};
-    if (!firstName.trim()) {
-      nextErrors.firstName = 'Please enter your first name.';
+    if (!isValidGuestName(firstName)) {
+      nextErrors.firstName = 'Please enter a valid first name (at least 2 letters).';
     }
-    if (!lastName.trim()) {
-      nextErrors.lastName = 'Please enter your last name.';
+    if (!isValidGuestName(lastName)) {
+      nextErrors.lastName = 'Please enter a valid last name (at least 2 letters).';
     }
-    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (!isValidEmail(email)) {
       nextErrors.email = 'Please enter a valid email address.';
     }
     if (!normalizePhilippineMobile(phone)) {
-      nextErrors.phone = 'Enter a valid Philippine mobile number (+63 9XX XXX XXXX or 09XX XXX XXXX).';
+      nextErrors.phone =
+        'Enter a valid Philippine mobile number (09XX XXX XXXX or +63 9XX XXX XXXX).';
     }
-    if (!selectedSlot || maxBookableGuests <= 0) {
-      nextErrors.slot = 'Please choose an open session with available slots.';
-    } else if (guests < 1 || guests > maxBookableGuests) {
+    if (
+      !selectedSlot ||
+      isSlotInPast(selectedSlot.slotDate, selectedSlot.startsAt) ||
+      maxBookableGuests <= 0
+    ) {
+      nextErrors.slot = 'Please choose an upcoming open session with available slots.';
+    } else if (!Number.isInteger(guests) || guests < 1 || guests > maxBookableGuests) {
       nextErrors.guests = `Choose between 1 and ${maxBookableGuests} guests for this session.`;
     }
     return nextErrors;
@@ -305,7 +387,13 @@ export default function CheckoutPage() {
 
   async function handleConfirm(event) {
     event.preventDefault();
+    if (submittingRef.current) return;
     setSubmitError('');
+
+    if (authLoading && !user) {
+      setSubmitError('Please wait a moment while we verify your session.');
+      return;
+    }
 
     if (!user) {
       navigate('/login', {
@@ -316,8 +404,10 @@ export default function CheckoutPage() {
             state: {
               farmId: farm?.id,
               experienceId: selectedExperience?.id,
+              selectedDate: effectiveDate,
               slotId: selectedSlot?.id,
               checkoutDraft: {
+                selectedDate: effectiveDate,
                 guests,
                 payment,
                 perkApplied,
@@ -335,56 +425,86 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (account && account.role !== 'tourist') {
-      setSubmitError('Bookings can only be submitted from a tourist account.');
-      return;
-    }
-
     const errors = validateForm();
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) {
       return;
     }
 
-    const normalizedPhone = normalizePhilippineMobile(phone);
-    setSubmitting(true);
-
-    const { data, error } = await createTouristBooking({
-      userId: user.id,
-      farmId: farm.id,
-      experienceId: selectedExperience.id,
-      slotId: selectedSlot.id,
-      slotDate: selectedSlot.slotDate,
-      startsAt: selectedSlot.startsAt,
-      guestFirstName: firstName,
-      guestLastName: lastName,
-      guestEmail: email,
-      guestPhone: normalizedPhone,
-      guests,
-      pricePerGuest,
-      bookingFee,
-      paymentMethod: payment,
-    });
-
-    if (error) {
-      setSubmitting(false);
-      setSubmitError(error.message || 'We could not complete your booking. Please try again.');
-      if (
-        error.message?.toLowerCase().includes('slot') ||
-        error.message?.toLowerCase().includes('filled')
-      ) {
-        loadFarmData({ preserveSelection: true });
-      }
+    if (!account) {
+      setSubmitError(
+        'Your account profile is still loading. Please wait a moment and try again.'
+      );
       return;
     }
 
-    navigate('/bookings', {
-      replace: true,
-      state: {
-        newBookingId: data.booking.id,
-        newBookingRef: data.booking.ref,
-      },
-    });
+    if (account.role !== 'tourist') {
+      setSubmitError('Bookings can only be submitted from a tourist account.');
+      return;
+    }
+
+    if (account.status !== 'active') {
+      setSubmitError(
+        account.status === 'suspended'
+          ? 'Your account is suspended and cannot submit new bookings.'
+          : 'Your account must be active before submitting a booking.'
+      );
+      return;
+    }
+
+    const normalizedPhone = normalizePhilippineMobile(phone);
+    const normalizedEmail = email.trim().toLowerCase();
+
+    submittingRef.current = true;
+    setSubmitting(true);
+
+    try {
+      const { data, error } = await createTouristBooking({
+        userId: user.id,
+        farmId: farm.id,
+        experienceId: selectedExperience.id,
+        slotId: selectedSlot.id,
+        guestFirstName: firstName.trim(),
+        guestLastName: lastName.trim(),
+        guestEmail: normalizedEmail,
+        guestPhone: normalizedPhone,
+        guests,
+        bookingFee,
+        paymentMethod: payment,
+      });
+
+      if (error) {
+        const message = error.message || 'We could not complete your booking. Please try again.';
+        setSubmitError(message);
+        const lower = message.toLowerCase();
+        if (
+          lower.includes('slot') ||
+          lower.includes('filled') ||
+          lower.includes('session') ||
+          lower.includes('unavailable')
+        ) {
+          await loadFarmData({
+            preserveSelection: true,
+            previousExperienceId: selectedExperience.id,
+            previousDate: effectiveDate,
+            previousSlotId: selectedSlot.id,
+            previousGuests: guests,
+          });
+        }
+        return;
+      }
+
+      navigate('/bookings', {
+        replace: true,
+        state: {
+          newBookingId: data.booking.id,
+          newBookingRef: data.booking.ref,
+        },
+      });
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -456,6 +576,12 @@ export default function CheckoutPage() {
                 </div>
               )}
 
+              {slotNotice && (
+                <div className="auth-alert auth-alert--warning" role="status">
+                  <span>{slotNotice}</span>
+                </div>
+              )}
+
               <section className="checkout-section">
                 <h2 className="checkout-section__title">01 · Your visit</h2>
 
@@ -512,28 +638,32 @@ export default function CheckoutPage() {
                         value={selectedSlot?.id || ''}
                         onChange={(event) => {
                           setSelectedSlotId(event.target.value);
-                          setSubmitError('');
+                          setSlotNotice('');
+                          clearSelectionErrors();
                         }}
                         disabled={submitting || slotsForSelectedDate.length === 0}
                       >
-                        {slotsForSelectedDate.map((slot) => (
-                          <option
-                            key={slot.id}
-                            value={slot.id}
-                            disabled={slot.slotsLeft <= 0}
-                          >
-                            {slot.timeRangeLabel} ·{' '}
-                            {slot.slotsLeft > 0
-                              ? `${slot.slotsLeft} ${slot.slotsLeft === 1 ? 'slot' : 'slots'} left`
-                              : 'Fully booked'}
-                          </option>
-                        ))}
+                        {!selectedSlot && slotsForSelectedDate.length > 0 && (
+                          <option value="">Select an available session</option>
+                        )}
+                        {slotsForSelectedDate.map((slot) => {
+                          const slotUnavailable =
+                            slot.slotsLeft <= 0 || isSlotInPast(slot.slotDate, slot.startsAt);
+                          return (
+                            <option key={slot.id} value={slot.id} disabled={slotUnavailable}>
+                              {slot.timeRangeLabel} ·{' '}
+                              {slot.slotsLeft > 0
+                                ? `${slot.slotsLeft} ${slot.slotsLeft === 1 ? 'slot' : 'slots'} left`
+                                : 'Fully booked'}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                   </div>
                 ) : (
                   <p className="catalog-state">
-                    No open dates are scheduled for this experience yet.
+                    No upcoming open dates are scheduled for this experience yet.
                   </p>
                 )}
 
@@ -598,6 +728,7 @@ export default function CheckoutPage() {
                       type="text"
                       autoComplete="given-name"
                       placeholder="Juan"
+                      maxLength={60}
                       value={firstName}
                       onChange={(event) => {
                         setFirstName(event.target.value);
@@ -624,6 +755,7 @@ export default function CheckoutPage() {
                       type="text"
                       autoComplete="family-name"
                       placeholder="Dela Cruz"
+                      maxLength={60}
                       value={lastName}
                       onChange={(event) => {
                         setLastName(event.target.value);
@@ -651,6 +783,7 @@ export default function CheckoutPage() {
                     type="email"
                     autoComplete="email"
                     placeholder="you@example.com"
+                    maxLength={120}
                     value={email}
                     onChange={(event) => {
                       setEmail(event.target.value);
@@ -677,6 +810,7 @@ export default function CheckoutPage() {
                     type="tel"
                     autoComplete="tel"
                     placeholder="+63 917 000 0000 or 0917 000 0000"
+                    maxLength={20}
                     value={phone}
                     onChange={(event) => {
                       setPhone(event.target.value);
@@ -707,7 +841,10 @@ export default function CheckoutPage() {
                       name="payment"
                       value={option.value}
                       checked={payment === option.value}
-                      onChange={() => setPayment(option.value)}
+                      onChange={() => {
+                        setPayment(option.value);
+                        clearSelectionErrors();
+                      }}
                       disabled={submitting}
                     />
                     <span className="payment-option__body">
@@ -762,7 +899,10 @@ export default function CheckoutPage() {
                   <input
                     type="checkbox"
                     checked={perkApplied}
-                    onChange={(event) => setPerkApplied(event.target.checked)}
+                    onChange={(event) => {
+                      setPerkApplied(event.target.checked);
+                      clearSelectionErrors();
+                    }}
                     disabled={submitting}
                   />
                   <span>Apply Harvester Level 2 Perk</span>
@@ -774,13 +914,15 @@ export default function CheckoutPage() {
                 <button
                   className="button button--primary booking-summary__cta"
                   type="submit"
-                  disabled={submitting || !selectedSlot || maxBookableGuests <= 0}
+                  disabled={(authLoading && !user) || submitting || !selectedSlot || maxBookableGuests <= 0}
                 >
-                  {submitting
-                    ? 'Submitting booking…'
-                    : user
-                      ? 'Confirm booking'
-                      : 'Log in to confirm booking'}
+                  {authLoading && !user
+                    ? 'Checking session…'
+                    : submitting
+                      ? 'Submitting booking…'
+                      : user
+                        ? 'Confirm booking'
+                        : 'Log in to confirm booking'}
                 </button>
                 {cancelDeadlineLabel && (
                   <p className="booking-summary__note">

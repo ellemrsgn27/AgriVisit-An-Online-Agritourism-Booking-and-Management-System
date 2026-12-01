@@ -61,19 +61,23 @@ export function formatAuthError(error) {
 async function fetchAccountWithRetry(userId, { retries = 4, delayMs = 250 } = {}) {
   if (!userId) return null;
 
-  for (let attempt = 0; attempt <= retries; attempt += 1) {
-    const { data, error } = await supabase
-      .from('accounts')
-      .select(ACCOUNT_COLUMNS)
-      .eq('id', userId)
-      .maybeSingle();
+  try {
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
+      const { data, error } = await supabase
+        .from('accounts')
+        .select(ACCOUNT_COLUMNS)
+        .eq('id', userId)
+        .maybeSingle();
 
-    if (data) return data;
-    if (attempt < retries) {
-      await delay(delayMs * (attempt + 1));
-    } else if (error) {
-      console.error('[Auth] Failed to load account profile:', error.message);
+      if (data) return data;
+      if (attempt < retries) {
+        await delay(delayMs * (attempt + 1));
+      } else if (error) {
+        console.error('[Auth] Failed to load account profile:', error.message);
+      }
     }
+  } catch (err) {
+    console.error('[Auth] Failed to fetch account profile:', err);
   }
 
   return null;
@@ -85,26 +89,51 @@ export function AuthProvider({ children }) {
   const [sessionReady, setSessionReady] = useState(false);
   const [accountLoading, setAccountLoading] = useState(false);
   const fetchIdRef = useRef(0);
+  const activeUserIdRef = useRef(null);
+  const accountRef = useRef(null);
+  const initialHydrationDoneRef = useRef(false);
 
-  const loadAccount = useCallback(async (userId, options) => {
-    const requestId = ++fetchIdRef.current;
+  const loadAccount = useCallback(
+    async (userId, { retries = 4, delayMs = 250, silent = false } = {}) => {
+      const requestId = ++fetchIdRef.current;
 
-    if (!userId) {
-      setAccount(null);
-      setAccountLoading(false);
-      return null;
-    }
+      if (!userId) {
+        accountRef.current = null;
+        setAccount(null);
+        setAccountLoading(false);
+        return null;
+      }
 
-    setAccountLoading(true);
-    const profile = await fetchAccountWithRetry(userId, options);
+      const shouldShowLoading = !silent && !initialHydrationDoneRef.current;
+      if (shouldShowLoading) {
+        setAccountLoading(true);
+      }
 
-    if (fetchIdRef.current === requestId) {
-      setAccount(profile);
-      setAccountLoading(false);
-    }
+      try {
+        const profile = await fetchAccountWithRetry(userId, { retries, delayMs });
 
-    return profile;
-  }, []);
+        if (fetchIdRef.current === requestId) {
+          if (profile || accountRef.current?.id !== userId) {
+            accountRef.current = profile;
+            setAccount(profile);
+          }
+        }
+
+        return profile;
+      } catch (err) {
+        console.error('[Auth] Unexpected error loading account profile:', err);
+        return null;
+      } finally {
+        if (!silent) {
+          initialHydrationDoneRef.current = true;
+        }
+        if (fetchIdRef.current === requestId) {
+          setAccountLoading(false);
+        }
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     let active = true;
@@ -117,27 +146,50 @@ export function AuthProvider({ children }) {
           console.error('[Auth] Session bootstrap failed:', error.message);
         }
         const initialSession = data?.session ?? null;
+        const initialUserId = initialSession?.user?.id ?? null;
+        activeUserIdRef.current = initialUserId;
         setSession(initialSession);
-        if (initialSession?.user?.id) {
+        if (initialUserId && !initialHydrationDoneRef.current) {
           setAccountLoading(true);
+        } else {
+          initialHydrationDoneRef.current = true;
+          setAccountLoading(false);
         }
         setSessionReady(true);
       })
       .catch((err) => {
         if (!active) return;
         console.error('[Auth] Session bootstrap error:', err);
+        initialHydrationDoneRef.current = true;
+        setAccountLoading(false);
         setSessionReady(true);
       });
 
-    const { data: subscription } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      const nextUserId = nextSession?.user?.id ?? null;
+      const previousUserId = activeUserIdRef.current;
+      activeUserIdRef.current = nextUserId;
       setSession(nextSession ?? null);
-      if (nextSession?.user?.id) {
-        setAccountLoading(true);
-      } else {
+
+      if (!nextUserId) {
         fetchIdRef.current += 1;
+        accountRef.current = null;
         setAccount(null);
         setAccountLoading(false);
+        initialHydrationDoneRef.current = true;
+        setSessionReady(true);
+        return;
+      }
+
+      if (event === 'TOKEN_REFRESHED' || nextUserId === previousUserId) {
+        setSessionReady(true);
+        loadAccount(nextUserId, { retries: 2, delayMs: 200, silent: true });
+        return;
+      }
+
+      if (!initialHydrationDoneRef.current) {
+        setAccountLoading(true);
       }
       setSessionReady(true);
     });
@@ -146,19 +198,24 @@ export function AuthProvider({ children }) {
       active = false;
       subscription?.subscription?.unsubscribe();
     };
-  }, []);
+  }, [loadAccount]);
 
   const userId = session?.user?.id ?? null;
 
   useEffect(() => {
     if (!sessionReady) return;
     if (!userId) {
+      accountRef.current = null;
       setAccount(null);
       setAccountLoading(false);
       return;
     }
 
-    loadAccount(userId, { retries: 4, delayMs: 250 });
+    loadAccount(userId, {
+      retries: 4,
+      delayMs: 250,
+      silent: initialHydrationDoneRef.current,
+    });
   }, [sessionReady, userId, loadAccount]);
 
   const signIn = useCallback(
@@ -174,10 +231,11 @@ export function AuthProvider({ children }) {
 
       const nextSession = data?.session ?? null;
       const nextUserId = data?.user?.id ?? nextSession?.user?.id ?? null;
+      activeUserIdRef.current = nextUserId;
       setSession(nextSession);
 
       const profile = nextUserId
-        ? await loadAccount(nextUserId, { retries: 4, delayMs: 250 })
+        ? await loadAccount(nextUserId, { retries: 4, delayMs: 250, silent: true })
         : null;
 
       return { data, account: profile, error: null };
@@ -212,8 +270,9 @@ export function AuthProvider({ children }) {
         return { data, account: null, needsEmailConfirmation: true, error: null };
       }
 
+      activeUserIdRef.current = nextUserId;
       setSession(nextSession);
-      const profile = await loadAccount(nextUserId, { retries: 6, delayMs: 300 });
+      const profile = await loadAccount(nextUserId, { retries: 6, delayMs: 300, silent: true });
 
       return { data, account: profile, needsEmailConfirmation: false, error: null };
     },
@@ -223,6 +282,8 @@ export function AuthProvider({ children }) {
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     fetchIdRef.current += 1;
+    activeUserIdRef.current = null;
+    accountRef.current = null;
     setSession(null);
     setAccount(null);
     setAccountLoading(false);
@@ -231,13 +292,13 @@ export function AuthProvider({ children }) {
 
   const refreshAccount = useCallback(async () => {
     if (!userId) return null;
-    return loadAccount(userId, { retries: 2, delayMs: 200 });
+    return loadAccount(userId, { retries: 2, delayMs: 200, silent: true });
   }, [userId, loadAccount]);
 
   const user = session?.user ?? null;
   const role = account?.role ?? null;
   const status = account?.status ?? null;
-  const loading = !sessionReady || accountLoading;
+  const loading = !sessionReady || (!initialHydrationDoneRef.current && accountLoading);
 
   return (
     <AuthContext.Provider
