@@ -642,14 +642,18 @@
   display: inline-flex;
   align-items: center;
   width: fit-content;
-  padding: 5px 10px;
-  border: 1px solid rgba(217, 107, 39, 0.32);
-  border-left: 3px solid var(--color-accent);
+  padding: 5px 12px;
+  border: 1px solid rgba(217, 107, 39, 0.36);
   border-radius: var(--radius-pill);
-  background-color: var(--color-accent-soft);
+  background-color: rgba(217, 107, 39, 0.11);
   font-weight: 800;
   letter-spacing: 0.1em;
   color: var(--color-accent-ink);
+}
+
+[data-theme="dark"] .admin .admin-eyebrow {
+  border-color: rgba(244, 162, 97, 0.38);
+  background-color: rgba(224, 122, 56, 0.16);
 }
 
 .admin-button--primary {

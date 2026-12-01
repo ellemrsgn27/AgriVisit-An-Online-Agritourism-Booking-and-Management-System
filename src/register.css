@@ -51,11 +51,19 @@
   z-index: 1;
   align-self: flex-start;
   padding: 8px 16px;
+  border: 1px solid rgba(23, 56, 40, 0.16);
   border-radius: var(--radius-pill);
-  background-color: rgba(250, 248, 243, 0.94);
-  color: var(--color-brand);
+  background-color: rgba(250, 248, 243, 0.92);
+  backdrop-filter: blur(6px);
+  color: #173828;
   font-size: 14px;
   font-weight: 700;
+}
+
+[data-theme="dark"] .reg-badge {
+  border-color: rgba(244, 162, 97, 0.28);
+  background-color: rgba(22, 38, 30, 0.86);
+  color: var(--color-brand-text);
 }
 
 .reg-story__body {

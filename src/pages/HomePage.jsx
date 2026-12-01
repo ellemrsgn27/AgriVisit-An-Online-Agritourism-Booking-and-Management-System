@@ -125,7 +125,6 @@ export default function HomePage() {
             </p>
             <div className="home-hero__actions">
               <Link className="button button--primary" to="/discovery">
-                <Icon className="button__icon" name="arrow" />
                 Find your farm day
               </Link>
               <Link className="home-hero__text-link" to="/story">
@@ -386,7 +385,6 @@ export default function HomePage() {
             </p>
             <div className="home-invite__actions">
               <Link className="button button--primary" to="/register/owner">
-                <Icon className="button__icon" name="arrow" />
                 Register your farm
               </Link>
               <Link className="home-hero__text-link" to="/story">
