@@ -1,0 +1,210 @@
+/* AI Trip Planner — uses AgriVisit theme variables so light/dark work automatically */
+
+.aitp-launcher {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-brand);
+  color: #fff;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--shadow-cta);
+}
+.aitp-launcher:hover { filter: brightness(1.08); }
+.aitp-launcher:focus-visible,
+.aitp-close:focus-visible,
+.aitp-chip:focus-visible,
+.aitp-send:focus-visible,
+.aitp-book:focus-visible,
+.aitp-input:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.aitp-drawer {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 24px));
+  height: min(640px, calc(100vh - 40px));
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-body);
+  overflow: hidden;
+}
+
+.aitp-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  background: var(--color-surface-subtle);
+  border-bottom: 1px solid var(--color-border);
+}
+.aitp-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  color: var(--color-ink);
+}
+.aitp-sub {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: var(--color-ink-muted);
+}
+.aitp-close {
+  border: none;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.aitp-close:hover { color: var(--color-ink); }
+
+.aitp-messages {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px;
+  background: var(--color-canvas);
+}
+
+.aitp-msg { display: flex; flex-direction: column; gap: 8px; }
+.aitp-msg--user { align-items: flex-end; }
+.aitp-msg--assistant { align-items: flex-start; }
+
+.aitp-bubble {
+  margin: 0;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: var(--radius-lg);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.aitp-msg--assistant .aitp-bubble {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink);
+}
+.aitp-msg--user .aitp-bubble {
+  background: var(--color-brand);
+  color: #fff;
+}
+.aitp-typing { color: var(--color-ink-muted); font-style: italic; }
+
+.aitp-note,
+.aitp-offline {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-ink-muted);
+}
+
+.aitp-card {
+  width: 100%;
+  padding: 14px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.aitp-card-title {
+  margin: 0 0 2px;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--color-ink);
+}
+.aitp-card-farm { margin: 0 0 6px; font-size: 0.82rem; color: var(--color-ink-muted); }
+.aitp-card-meta { margin: 0 0 2px; font-size: 0.84rem; color: var(--color-ink); }
+.aitp-card-reason { margin: 8px 0 10px; font-size: 0.84rem; color: var(--color-ink-muted); line-height: 1.4; }
+
+.aitp-book {
+  display: inline-block;
+  padding: 9px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-accent);
+  color: #fff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.aitp-book:hover { filter: brightness(1.08); }
+
+.aitp-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.aitp-chip {
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+.aitp-chip:hover { border-color: var(--color-brand); color: var(--color-brand); }
+
+.aitp-inputrow {
+  display: flex;
+  gap: 8px;
+  padding: 12px 14px;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+}
+.aitp-input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+}
+.aitp-send {
+  padding: 10px 16px;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-brand);
+  color: #fff;
+  font-family: var(--font-body);
+  font-weight: 600;
+  cursor: pointer;
+}
+.aitp-send:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 480px) {
+  .aitp-launcher { right: 12px; bottom: 12px; }
+  .aitp-drawer {
+    right: 12px;
+    bottom: 12px;
+    height: calc(100vh - 24px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aitp-drawer { animation: aitp-in 0.18s ease-out; }
+  @keyframes aitp-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+}
