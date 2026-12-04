@@ -216,64 +216,6 @@ export default function FarmPage() {
                         {experience.description && (
                           <p className="session-card__text">{experience.description}</p>
                         )}
-
-                        {experience.slots.length > 0 ? (
-                          <div className="session-slot-list">
-                            {experience.slots.map((slot) => {
-                              const isFewLeft = slot.slotsLeft > 0 && slot.slotsLeft <= 3;
-                              const isFull = slot.slotsLeft <= 0;
-                              return (
-                                <div className="session-slot-item" key={slot.id}>
-                                  <div className="session-slot-item__info">
-                                    <strong>{slot.dateLabel}</strong>
-                                    <span>
-                                      {slot.timeRangeLabel} · {slot.slotsLeft} of {slot.capacity} slots left
-                                    </span>
-                                  </div>
-                                  <div className="session-slot-item__meta">
-                                    <span
-                                      className={`session-slot-item__pill${
-                                        isFull
-                                          ? ' session-slot-item__pill--full'
-                                          : isFewLeft
-                                            ? ' session-slot-item__pill--limited'
-                                            : ''
-                                      }`}
-                                    >
-                                      {isFull
-                                        ? 'Session full'
-                                        : isFewLeft
-                                          ? 'Few slots left · Instant QR pass'
-                                          : 'Open session · Instant QR pass'}
-                                    </span>
-                                  </div>
-                                  {slot.slotsLeft > 0 ? (
-                                    <Link
-                                      className="button button--primary session-slot-item__cta"
-                                      to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(experience.id)}&slotId=${encodeURIComponent(slot.id)}`}
-                                      state={{
-                                        farm: {
-                                          id: farm.id,
-                                          name: farm.name,
-                                          city: farm.city,
-                                          photo: farm.photo,
-                                        },
-                                        experience,
-                                        slot,
-                                      }}
-                                    >
-                                      Book this slot →
-                                    </Link>
-                                  ) : (
-                                    <span className="session-card__slots">Fully booked</span>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <p className="session-card__slots">No open time slots scheduled yet.</p>
-                        )}
                       </div>
 
                       <div className="session-card__aside">
@@ -286,6 +228,66 @@ export default function FarmPage() {
                             : 'Check back soon'}
                         </p>
                       </div>
+
+                      {experience.slots.length > 0 ? (
+                        <div className="session-slot-list">
+                          {experience.slots.map((slot) => {
+                            const isFewLeft = slot.slotsLeft > 0 && slot.slotsLeft <= 3;
+                            const isFull = slot.slotsLeft <= 0;
+                            return (
+                              <div className="session-slot-item" key={slot.id}>
+                                <div className="session-slot-item__info">
+                                  <strong>{slot.dateLabel}</strong>
+                                  <span>
+                                    {slot.timeRangeLabel} · {slot.slotsLeft} of {slot.capacity} slots left
+                                  </span>
+                                </div>
+                                <div className="session-slot-item__meta">
+                                  <span
+                                    className={`session-slot-item__pill${
+                                      isFull
+                                        ? ' session-slot-item__pill--full'
+                                        : isFewLeft
+                                          ? ' session-slot-item__pill--limited'
+                                          : ''
+                                    }`}
+                                  >
+                                    {isFull
+                                      ? 'Session full'
+                                      : isFewLeft
+                                        ? 'Few slots left · Instant QR pass'
+                                        : 'Open session · Instant QR pass'}
+                                  </span>
+                                </div>
+                                {slot.slotsLeft > 0 ? (
+                                  <Link
+                                    className="button button--primary session-slot-item__cta"
+                                    to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(experience.id)}&slotId=${encodeURIComponent(slot.id)}`}
+                                    state={{
+                                      farm: {
+                                        id: farm.id,
+                                        name: farm.name,
+                                        city: farm.city,
+                                        photo: farm.photo,
+                                      },
+                                      experience,
+                                      slot,
+                                    }}
+                                  >
+                                    Book this slot
+                                  </Link>
+                                ) : (
+                                  <span className="session-card__slots">Fully booked</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="session-card__slots session-card__slots--empty">
+                          No open time slots scheduled yet.
+                        </p>
+                      )}
                     </article>
                   ))
                 )}

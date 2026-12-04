@@ -574,7 +574,7 @@ export default function OwnerQrCheckinPage() {
 
               <p className="console-card__text">
                 Scan a guest&rsquo;s QR pass with your camera, upload a saved QR pass screenshot, or
-                enter the ticket code (<code>TKT-AGV-*</code>) on the right.
+                enter the ticket code (<code>TKT-AGV-*</code>) in the lookup panel.
               </p>
             </section>
 
@@ -725,7 +725,7 @@ export default function OwnerQrCheckinPage() {
                 No confirmed passes yet. Confirm pending bookings to issue digital QR passes.
               </p>
             ) : (
-              <div className="recent-arrivals-table-wrap">
+              <div className="recent-arrivals-table-wrap table-scroll">
                 <table className="recent-arrivals-table">
                   <thead>
                     <tr>

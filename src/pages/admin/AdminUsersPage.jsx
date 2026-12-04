@@ -286,46 +286,48 @@ export default function AdminUsersPage() {
               {filtered.length === 0 ? (
                 <p className="admin-note">No accounts match your current filters.</p>
               ) : (
-                <div className="admin-table">
-                  <div className="admin-table__head" style={COLUMNS}>
-                    <span>User</span>
-                    <span>Role</span>
-                    <span>Status</span>
-                    <span>Action</span>
-                  </div>
-                  {filtered.map((item) => (
-                    <div
-                      key={item.id}
-                      className="admin-table__row"
-                      style={{
-                        ...COLUMNS,
-                        background:
-                          item.id === selected?.id ? 'var(--color-surface-subtle)' : undefined,
-                      }}
-                    >
-                      <div>
-                        <strong>{item.fullName}</strong>
-                        <p className="admin-note">{item.email}</p>
-                      </div>
-                      <span>{ROLE_LABELS[item.role] || item.role}</span>
-                      <span
-                        className={`admin-pill admin-pill--${STATUS_TONES[item.status] || 'muted'}`}
-                      >
-                        {STATUS_LABELS[item.status] || item.status}
-                      </span>
-                      <button
-                        className="admin-table__action"
-                        type="button"
-                        onClick={() => {
-                          setSelectedId(item.id);
-                          setError('');
-                          setNotice('');
+                <div className="table-scroll">
+                  <div className="admin-table">
+                    <div className="admin-table__head" style={COLUMNS}>
+                      <span>User</span>
+                      <span>Role</span>
+                      <span>Status</span>
+                      <span>Action</span>
+                    </div>
+                    {filtered.map((item) => (
+                      <div
+                        key={item.id}
+                        className="admin-table__row"
+                        style={{
+                          ...COLUMNS,
+                          background:
+                            item.id === selected?.id ? 'var(--color-surface-subtle)' : undefined,
                         }}
                       >
-                        Manage
-                      </button>
-                    </div>
-                  ))}
+                        <div>
+                          <strong>{item.fullName}</strong>
+                          <p className="admin-note">{item.email}</p>
+                        </div>
+                        <span>{ROLE_LABELS[item.role] || item.role}</span>
+                        <span
+                          className={`admin-pill admin-pill--${STATUS_TONES[item.status] || 'muted'}`}
+                        >
+                          {STATUS_LABELS[item.status] || item.status}
+                        </span>
+                        <button
+                          className="admin-table__action"
+                          type="button"
+                          onClick={() => {
+                            setSelectedId(item.id);
+                            setError('');
+                            setNotice('');
+                          }}
+                        >
+                          Manage
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

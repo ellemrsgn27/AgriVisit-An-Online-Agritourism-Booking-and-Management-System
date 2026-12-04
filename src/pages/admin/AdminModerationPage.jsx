@@ -369,33 +369,35 @@ export default function AdminModerationPage() {
               {filteredBookings.length === 0 ? (
                 <p className="admin-note">No bookings match this filter.</p>
               ) : (
-                <div className="admin-table">
-                  <div className="admin-table__head" style={BOOKING_COLUMNS}>
-                    <span>Reference</span>
-                    <span>Guest &amp; farm</span>
-                    <span>Status</span>
-                    <span>Total</span>
-                  </div>
-                  {filteredBookings.slice(0, 12).map((booking) => (
-                    <div key={booking.id} className="admin-table__row" style={BOOKING_COLUMNS}>
-                      <div>
-                        <strong>{booking.ref}</strong>
-                        <p className="admin-note">{booking.slotDateLabel}</p>
-                      </div>
-                      <div>
-                        <strong>{booking.guestName}</strong>
-                        <p className="admin-note">{booking.farmName}</p>
-                      </div>
-                      <span
-                        className={`admin-pill admin-pill--${
-                          BOOKING_STATUS_TONE[booking.status] || 'muted'
-                        }`}
-                      >
-                        {booking.status}
-                      </span>
-                      <span>{formatPeso(booking.total)}</span>
+                <div className="table-scroll">
+                  <div className="admin-table">
+                    <div className="admin-table__head" style={BOOKING_COLUMNS}>
+                      <span>Reference</span>
+                      <span>Guest &amp; farm</span>
+                      <span>Status</span>
+                      <span>Total</span>
                     </div>
-                  ))}
+                    {filteredBookings.slice(0, 12).map((booking) => (
+                      <div key={booking.id} className="admin-table__row" style={BOOKING_COLUMNS}>
+                        <div>
+                          <strong>{booking.ref}</strong>
+                          <p className="admin-note">{booking.slotDateLabel}</p>
+                        </div>
+                        <div>
+                          <strong>{booking.guestName}</strong>
+                          <p className="admin-note">{booking.farmName}</p>
+                        </div>
+                        <span
+                          className={`admin-pill admin-pill--${
+                            BOOKING_STATUS_TONE[booking.status] || 'muted'
+                          }`}
+                        >
+                          {booking.status}
+                        </span>
+                        <span>{formatPeso(booking.total)}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -347,7 +347,7 @@ export default function OwnerRevenuePage() {
                 No payment transactions have been recorded for this range yet.
               </p>
             ) : (
-              <div className="recent-arrivals-table-wrap">
+              <div className="recent-arrivals-table-wrap table-scroll">
                 <table className="recent-arrivals-table">
                   <thead>
                     <tr>

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import { fetchAdminNotificationSummary } from '../lib/admin.js';
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import NotificationBell from './NotificationBell.jsx';
-import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings } from 'lucide-react';
+import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings, Menu, X } from 'lucide-react';
 import './AdminLayout.css';
 
 const menu = [
@@ -21,6 +21,8 @@ const menu = [
 export default function AdminLayout({ title, crumb, children }) {
   const { user, account, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifData, setNotifData] = useState({
     pendingFarms: [],
     pendingOwners: [],
@@ -32,6 +34,19 @@ export default function AdminLayout({ title, crumb, children }) {
     ? `${account.first_name} ${account.last_name}`.trim()
     : 'Administrator';
   const adminInitials = getAccountInitials(account, user);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawerOpen]);
 
   useEffect(() => {
     let active = true;
@@ -113,16 +128,36 @@ export default function AdminLayout({ title, crumb, children }) {
     notifData.recentBookings.filter((b) => b.status === 'pending').length;
 
   async function handleSignOut() {
+    setDrawerOpen(false);
     await signOut();
     navigate('/admin/sign-in', { replace: true });
   }
 
   return (
     <div className="admin">
-      <aside className="admin-sidebar">
-        <NavLink className="admin-brand" to="/" aria-label="AgriVisit home">
-          <BrandLogo size="md" tone="light" showTagline />
-        </NavLink>
+      <div
+        className={`admin-drawer-backdrop${drawerOpen ? ' is-open' : ''}`}
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        id="admin-sidebar-drawer"
+        className={`admin-sidebar${drawerOpen ? ' is-drawer-open' : ''}`}
+      >
+        <div className="admin-sidebar__head">
+          <NavLink className="admin-brand" to="/" aria-label="AgriVisit home">
+            <BrandLogo size="md" tone="light" showTagline />
+          </NavLink>
+          <button
+            type="button"
+            className="admin-sidebar__close"
+            aria-label="Close admin menu"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <X size={18} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
 
         <div className="admin-identity">
           <p className="admin-identity__eyebrow">Admin console</p>
@@ -135,6 +170,7 @@ export default function AdminLayout({ title, crumb, children }) {
             <NavLink
               key={item.to}
               to={item.to}
+              onClick={() => setDrawerOpen(false)}
               className={({ isActive }) =>
                 `admin-nav__link${isActive ? ' is-active' : ''}`
               }
@@ -147,12 +183,30 @@ export default function AdminLayout({ title, crumb, children }) {
 
         <div className="admin-help">
           <p>Platform status: all systems healthy</p>
-          <NavLink to="/admin/reports">View activity log ↗</NavLink>
+          <NavLink to="/admin/reports" onClick={() => setDrawerOpen(false)}>
+            View activity log ↗
+          </NavLink>
+          <NavLink className="admin-help__site" to="/" onClick={() => setDrawerOpen(false)}>
+            View public website ↗
+          </NavLink>
         </div>
       </aside>
 
       <div className="admin-main">
         <header className="admin-topbar">
+          <div className="admin-topbar__lead">
+            <button
+              type="button"
+              className="admin-topbar__menu"
+              aria-label="Open admin menu"
+              aria-expanded={drawerOpen}
+              aria-controls="admin-sidebar-drawer"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu size={20} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <span className="admin-topbar__crumb">{crumb || title}</span>
+          </div>
           <div className="admin-topbar__account">
             <NavLink className="admin-topbar__site" to="/">View website ↗</NavLink>
             <ThemeToggle />

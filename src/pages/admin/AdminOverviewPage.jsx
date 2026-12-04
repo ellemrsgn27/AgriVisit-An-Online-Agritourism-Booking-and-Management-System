@@ -337,34 +337,36 @@ export default function AdminOverviewPage() {
                     <Link to="/admin/approvals">View all farms</Link>.
                   </p>
                 ) : (
-                  <div className="admin-table">
-                    <div
-                      className="admin-table__head"
-                      style={{ gridTemplateColumns: '1.2fr 1fr 0.8fr 1fr' }}
-                    >
-                      <span>Farm</span>
-                      <span>Owner</span>
-                      <span>City</span>
-                      <span>Status</span>
-                    </div>
-                    {pendingFarms.slice(0, 6).map((farm) => (
+                  <div className="table-scroll">
+                    <div className="admin-table">
                       <div
-                        key={farm.id}
-                        className="admin-table__row"
+                        className="admin-table__head"
                         style={{ gridTemplateColumns: '1.2fr 1fr 0.8fr 1fr' }}
                       >
-                        <strong>{farm.name}</strong>
-                        <span>{farm.ownerName}</span>
-                        <span>{farm.city}</span>
-                        <span
-                          className={`admin-pill admin-pill--${
-                            FARM_STATUS_TONE[farm.status] || 'pending'
-                          }`}
-                        >
-                          {FARM_STATUS_LABEL[farm.status] || farm.status}
-                        </span>
+                        <span>Farm</span>
+                        <span>Owner</span>
+                        <span>City</span>
+                        <span>Status</span>
                       </div>
-                    ))}
+                      {pendingFarms.slice(0, 6).map((farm) => (
+                        <div
+                          key={farm.id}
+                          className="admin-table__row"
+                          style={{ gridTemplateColumns: '1.2fr 1fr 0.8fr 1fr' }}
+                        >
+                          <strong>{farm.name}</strong>
+                          <span>{farm.ownerName}</span>
+                          <span>{farm.city}</span>
+                          <span
+                            className={`admin-pill admin-pill--${
+                              FARM_STATUS_TONE[farm.status] || 'pending'
+                            }`}
+                          >
+                            {FARM_STATUS_LABEL[farm.status] || farm.status}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </section>

@@ -421,6 +421,7 @@ export default function AdminApprovalsPage() {
               {filteredFarms.length === 0 ? (
                 <p className="admin-note">No farm listings match the current filters.</p>
               ) : (
+                <div className="table-scroll">
                 <div className="admin-table">
                   <div className="admin-table__head" style={FARM_COLUMNS}>
                     <span>Farm</span>
@@ -461,6 +462,7 @@ export default function AdminApprovalsPage() {
                       </span>
                     </button>
                   ))}
+                </div>
                 </div>
               )}
             </div>
@@ -674,38 +676,40 @@ export default function AdminApprovalsPage() {
             {pendingOwners.length === 0 ? (
               <p className="admin-note">No farm owner accounts are waiting for approval.</p>
             ) : (
-              <div className="admin-table">
-                <div className="admin-table__head" style={OWNER_COLUMNS}>
-                  <span>Owner</span>
-                  <span>Email</span>
-                  <span>Signed up</span>
-                  <span>Action</span>
-                </div>
-                {pendingOwners.map((owner) => (
-                  <div key={owner.id} className="admin-table__row" style={OWNER_COLUMNS}>
-                    <strong>{owner.fullName}</strong>
-                    <span>{owner.email}</span>
-                    <span>{formatDate(owner.createdAt)}</span>
-                    <div className="admin-actions">
-                      <button
-                        className="admin-button admin-button--primary"
-                        type="button"
-                        disabled={Boolean(busyAction)}
-                        onClick={() => handleOwnerAccountAction(owner, 'active')}
-                      >
-                        Approve
-                      </button>
-                      <button
-                        className="admin-button admin-button--destructive"
-                        type="button"
-                        disabled={Boolean(busyAction)}
-                        onClick={() => handleOwnerAccountAction(owner, 'suspended')}
-                      >
-                        Suspend
-                      </button>
-                    </div>
+              <div className="table-scroll">
+                <div className="admin-table">
+                  <div className="admin-table__head" style={OWNER_COLUMNS}>
+                    <span>Owner</span>
+                    <span>Email</span>
+                    <span>Signed up</span>
+                    <span>Action</span>
                   </div>
-                ))}
+                  {pendingOwners.map((owner) => (
+                    <div key={owner.id} className="admin-table__row" style={OWNER_COLUMNS}>
+                      <strong>{owner.fullName}</strong>
+                      <span>{owner.email}</span>
+                      <span>{formatDate(owner.createdAt)}</span>
+                      <div className="admin-actions">
+                        <button
+                          className="admin-button admin-button--primary"
+                          type="button"
+                          disabled={Boolean(busyAction)}
+                          onClick={() => handleOwnerAccountAction(owner, 'active')}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          className="admin-button admin-button--destructive"
+                          type="button"
+                          disabled={Boolean(busyAction)}
+                          onClick={() => handleOwnerAccountAction(owner, 'suspended')}
+                        >
+                          Suspend
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </section>

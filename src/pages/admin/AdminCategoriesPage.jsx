@@ -223,63 +223,65 @@ export default function AdminCategoriesPage() {
             {categories.length === 0 ? (
               <p className="admin-note">No categories found yet. Add one on the right.</p>
             ) : (
-              <div className="admin-table">
-                <div className="admin-table__head" style={COLUMNS}>
-                  <span>Category</span>
-                  <span>Experiences</span>
-                  <span>Status</span>
-                  <span>Action</span>
-                </div>
-                {categories.map((category) => (
-                  <div
-                    key={category.id}
-                    className="admin-table__row"
-                    style={{
-                      ...COLUMNS,
-                      background:
-                        category.id === editingId ? 'var(--color-surface-subtle)' : undefined,
-                    }}
-                  >
-                    <div className="admin-split-row">
-                      <span className="admin-icon-box">
-                        <Icon name={getCategoryIcon(category.slug)} />
-                      </span>
-                      <strong>{category.name}</strong>
-                    </div>
-                    <span>
-                      {category.experienceCount}{' '}
-                      {category.experienceCount === 1 ? 'experience' : 'experiences'}
-                    </span>
-                    <span
-                      className={`admin-pill admin-pill--${
-                        category.isArchived ? 'muted' : 'valid'
-                      }`}
-                    >
-                      {category.isArchived ? 'Archived' : 'Active'}
-                    </span>
-                    <div className="admin-actions">
-                      <button
-                        className="admin-table__action"
-                        type="button"
-                        onClick={() => startEdit(category)}
-                      >
-                        Rename
-                      </button>
-                      <button
-                        className="admin-table__action"
-                        type="button"
-                        disabled={busyCategoryId === category.id}
-                        onClick={() => handleToggleArchive(category)}
-                      >
-                        {busyCategoryId === category.id
-                          ? 'Saving…'
-                          : category.isArchived
-                            ? 'Restore'
-                            : 'Archive'}
-                      </button>
-                    </div>
+              <div className="table-scroll">
+                <div className="admin-table">
+                  <div className="admin-table__head" style={COLUMNS}>
+                    <span>Category</span>
+                    <span>Experiences</span>
+                    <span>Status</span>
+                    <span>Action</span>
                   </div>
-                ))}
+                  {categories.map((category) => (
+                    <div
+                      key={category.id}
+                      className="admin-table__row"
+                      style={{
+                        ...COLUMNS,
+                        background:
+                          category.id === editingId ? 'var(--color-surface-subtle)' : undefined,
+                      }}
+                    >
+                      <div className="admin-split-row">
+                        <span className="admin-icon-box">
+                          <Icon name={getCategoryIcon(category.slug)} />
+                        </span>
+                        <strong>{category.name}</strong>
+                      </div>
+                      <span>
+                        {category.experienceCount}{' '}
+                        {category.experienceCount === 1 ? 'experience' : 'experiences'}
+                      </span>
+                      <span
+                        className={`admin-pill admin-pill--${
+                          category.isArchived ? 'muted' : 'valid'
+                        }`}
+                      >
+                        {category.isArchived ? 'Archived' : 'Active'}
+                      </span>
+                      <div className="admin-actions">
+                        <button
+                          className="admin-table__action"
+                          type="button"
+                          onClick={() => startEdit(category)}
+                        >
+                          Rename
+                        </button>
+                        <button
+                          className="admin-table__action"
+                          type="button"
+                          disabled={busyCategoryId === category.id}
+                          onClick={() => handleToggleArchive(category)}
+                        >
+                          {busyCategoryId === category.id
+                            ? 'Saving…'
+                            : category.isArchived
+                              ? 'Restore'
+                              : 'Archive'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>

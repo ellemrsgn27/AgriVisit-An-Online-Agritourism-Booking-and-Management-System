@@ -412,26 +412,28 @@ export default function AdminReportsPage() {
           <section className="admin-grid">
             <div className="admin-panel">
               <h2 className="admin-panel__title">Booking status distribution</h2>
-              <div className="admin-table">
-                <div
-                  className="admin-table__head"
-                  style={{ gridTemplateColumns: '1.4fr 0.6fr 0.6fr' }}
-                >
-                  <span>Status</span>
-                  <span>Count</span>
-                  <span>Share</span>
-                </div>
-                {statusDistribution.map((row) => (
+              <div className="table-scroll">
+                <div className="admin-table">
                   <div
-                    key={row.status}
-                    className="admin-table__row"
+                    className="admin-table__head"
                     style={{ gridTemplateColumns: '1.4fr 0.6fr 0.6fr' }}
                   >
-                    <strong style={{ textTransform: 'capitalize' }}>{row.status}</strong>
-                    <span>{row.count}</span>
-                    <span>{row.share}</span>
+                    <span>Status</span>
+                    <span>Count</span>
+                    <span>Share</span>
                   </div>
-                ))}
+                  {statusDistribution.map((row) => (
+                    <div
+                      key={row.status}
+                      className="admin-table__row"
+                      style={{ gridTemplateColumns: '1.4fr 0.6fr 0.6fr' }}
+                    >
+                      <strong style={{ textTransform: 'capitalize' }}>{row.status}</strong>
+                      <span>{row.count}</span>
+                      <span>{row.share}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -466,26 +468,28 @@ export default function AdminReportsPage() {
               )}
 
               {cancellationReasons.length > 0 && (
-                <div className="admin-table">
-                  <div
-                    className="admin-table__head"
-                    style={{ gridTemplateColumns: '1.6fr 0.5fr 0.5fr' }}
-                  >
-                    <span>Cancellation / decline reason</span>
-                    <span>Count</span>
-                    <span>Share</span>
-                  </div>
-                  {cancellationReasons.map((row) => (
+                <div className="table-scroll">
+                  <div className="admin-table">
                     <div
-                      key={row.reason}
-                      className="admin-table__row"
+                      className="admin-table__head"
                       style={{ gridTemplateColumns: '1.6fr 0.5fr 0.5fr' }}
                     >
-                      <span>{row.reason}</span>
-                      <strong>{row.count}</strong>
-                      <span>{row.share}</span>
+                      <span>Cancellation / decline reason</span>
+                      <span>Count</span>
+                      <span>Share</span>
                     </div>
-                  ))}
+                    {cancellationReasons.map((row) => (
+                      <div
+                        key={row.reason}
+                        className="admin-table__row"
+                        style={{ gridTemplateColumns: '1.6fr 0.5fr 0.5fr' }}
+                      >
+                        <span>{row.reason}</span>
+                        <strong>{row.count}</strong>
+                        <span>{row.share}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

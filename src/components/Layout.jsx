@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Menu, X } from 'lucide-react';
 import AiTripPlanner from './AiTripPlanner';
 import {
   getAccountInitials,
   getDefaultRouteForAccount,
   useAuth,
 } from '../context/AuthContext.jsx';
-import Icon from './Icon.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import '../layout.css';
@@ -15,6 +15,20 @@ export default function Layout({ children }) {
   const [open, setOpen] = useState(false);
   const { user, account, role, status, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  useEffect(() => {
+    setOpen(false);
+  }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
 
   const initials = getAccountInitials(account, user);
   const portalTarget = getDefaultRouteForAccount(account);
@@ -126,10 +140,17 @@ export default function Layout({ children }) {
               aria-label={open ? 'Close menu' : 'Open menu'}
               onClick={() => setOpen((value) => !value)}
             >
-              <Icon name="menu" />
+              {open ? <X size={21} strokeWidth={2.1} aria-hidden="true" /> : <Menu size={21} strokeWidth={2.1} aria-hidden="true" />}
             </button>
           </div>
         </div>
+        {open && (
+          <div
+            className="nav-backdrop"
+            onClick={() => setOpen(false)}
+            aria-hidden="true"
+          />
+        )}
       </header>
 
       <main id="main">{children}</main>

@@ -328,3 +328,17 @@
   }
 }
 
+@media (max-width: 768px) {
+  .view--discovery .interactive-farm-map {
+    min-height: 280px;
+    height: clamp(280px, 55vh, 420px);
+  }
+
+  .farm-discovery-map__legend {
+    left: 12px;
+    bottom: 24px;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+}
+

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import { fetchOwnerWorkspace } from '../lib/owner.js';
 import { computeRatingSummary, fetchFarmReviews } from '../lib/reviews.js';
@@ -7,7 +7,7 @@ import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import NotificationBell from './NotificationBell.jsx';
-import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, LogOut } from 'lucide-react';
+import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, LogOut, Menu, X } from 'lucide-react';
 
 const navIcons = {
   Overview: LayoutDashboard,
@@ -45,7 +45,9 @@ function formatFarmBadge(status) {
 export default function OwnerLayout({ title, children }) {
   const { user, account, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [aviOpen, setAviOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [workspace, setWorkspace] = useState(null);
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [reviewData, setReviewData] = useState({ reviews: [], ratingSummary: null });
@@ -54,6 +56,19 @@ export default function OwnerLayout({ title, children }) {
     ? `${account.first_name} ${account.last_name}`.trim()
     : 'Farm owner';
   const ownerInitials = getAccountInitials(account, user);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawerOpen]);
 
   useEffect(() => {
     let active = true;
@@ -158,6 +173,7 @@ export default function OwnerLayout({ title, children }) {
   }, [workspace?.bookings]);
 
   async function handleSignOut() {
+    setDrawerOpen(false);
     await signOut();
     navigate('/login', { replace: true });
   }
@@ -169,10 +185,29 @@ export default function OwnerLayout({ title, children }) {
 
   return (
     <section className="console" aria-label="Farm owner workspace">
-      <aside className="console-sidebar">
-        <NavLink className="brand brand--console" to="/" aria-label="AgriVisit home">
-          <BrandLogo size="md" showTagline />
-        </NavLink>
+      <div
+        className={`drawer-backdrop${drawerOpen ? ' is-open' : ''}`}
+        onClick={() => setDrawerOpen(false)}
+        aria-hidden="true"
+      />
+
+      <aside
+        id="owner-sidebar-drawer"
+        className={`console-sidebar${drawerOpen ? ' is-drawer-open' : ''}`}
+      >
+        <div className="console-sidebar__head">
+          <NavLink className="brand brand--console" to="/" aria-label="AgriVisit home">
+            <BrandLogo size="md" showTagline />
+          </NavLink>
+          <button
+            type="button"
+            className="console-sidebar__close"
+            aria-label="Close workspace menu"
+            onClick={() => setDrawerOpen(false)}
+          >
+            <X size={18} strokeWidth={2.2} aria-hidden="true" />
+          </button>
+        </div>
 
         <nav className="console-navigation" aria-label="Owner workspace">
           {menu.map((group) => (
@@ -182,6 +217,7 @@ export default function OwnerLayout({ title, children }) {
                 <NavLink
                   key={item.to}
                   to={item.to}
+                  onClick={() => setDrawerOpen(false)}
                   className={({ isActive }) =>
                     `console-navigation__link${isActive ? ' is-active' : ''}`
                   }
@@ -213,10 +249,22 @@ export default function OwnerLayout({ title, children }) {
 
       <div className="console-main">
         <header className="console-topbar">
-          <p className="console-topbar__crumb">
-            <span>{title}</span>
-            {liveFarm?.name ? ` · ${liveFarm.name}` : ''}
-          </p>
+          <div className="console-topbar__lead">
+            <button
+              type="button"
+              className="console-topbar__menu"
+              aria-label="Open workspace menu"
+              aria-expanded={drawerOpen}
+              aria-controls="owner-sidebar-drawer"
+              onClick={() => setDrawerOpen(true)}
+            >
+              <Menu size={20} strokeWidth={2} aria-hidden="true" />
+            </button>
+            <p className="console-topbar__crumb">
+              <span>{title}</span>
+              {liveFarm?.name ? ` · ${liveFarm.name}` : ''}
+            </p>
+          </div>
           <div className="console-topbar__actions">
             <span className={farmBadge.className}>{farmBadge.label}</span>
             <button
