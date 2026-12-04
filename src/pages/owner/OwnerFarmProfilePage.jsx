@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
+import MapPinPicker from '../../components/MapPinPicker.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
   PROVINCES,
@@ -307,59 +309,59 @@ export default function OwnerFarmProfilePage() {
                   <label className="form-field__label" htmlFor="fp-province">
                     Province
                   </label>
-                  <div className="input input--select">
-                    <select
-                      className="input__control"
-                      id="fp-province"
-                      value={form.province}
-                      onChange={(event) => updateField('province', event.target.value)}
-                      disabled={saving}
-                    >
-                      {PROVINCES.map((province) => (
-                        <option key={province} value={province}>
-                          {province}
-                        </option>
-                      ))}
-                    </select>
-                    <Icon name="chevron" className="input__icon" />
-                  </div>
+                  <CustomSelect
+                    id="fp-province"
+                    name="province"
+                    value={form.province}
+                    options={PROVINCES.map((province) => ({
+                      value: province,
+                      label: province,
+                    }))}
+                    onChange={(nextProvince) => updateField('province', nextProvince)}
+                    disabled={saving}
+                    ariaLabel="Province"
+                  />
                 </div>
               </div>
-              <div className="form-row">
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="fp-address">
-                    Street / barangay address
-                  </label>
-                  <div className="input">
-                    <input
-                      className="input__control"
-                      id="fp-address"
-                      type="text"
-                      placeholder="Sitio, Barangay, City"
-                      value={form.address}
-                      onChange={(event) => updateField('address', event.target.value)}
-                      disabled={saving}
-                      required
-                    />
-                  </div>
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="fp-address">
+                  Street / barangay address
+                </label>
+                <div className="input">
+                  <input
+                    className="input__control"
+                    id="fp-address"
+                    type="text"
+                    placeholder="Sitio, Barangay, City"
+                    value={form.address}
+                    onChange={(event) => updateField('address', event.target.value)}
+                    disabled={saving}
+                    required
+                  />
                 </div>
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="fp-pin">
-                    Map pin coordinates
-                  </label>
-                  <div className="input">
-                    <input
-                      className="input__control"
-                      id="fp-pin"
-                      type="text"
-                      placeholder="13.9411° N, 121.1639° E"
-                      value={form.pin}
-                      onChange={(event) => updateField('pin', event.target.value)}
-                      disabled={saving}
-                    />
-                    <Icon name="pin" className="input__icon" />
-                  </div>
+              </div>
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="fp-pin">
+                  Map pin coordinates
+                </label>
+                <div className="input">
+                  <input
+                    className="input__control"
+                    id="fp-pin"
+                    type="text"
+                    placeholder="13.9411° N, 121.1639° E"
+                    value={form.pin}
+                    onChange={(event) => updateField('pin', event.target.value)}
+                    disabled={saving}
+                  />
+                  <Icon name="pin" className="input__icon" />
                 </div>
+                <MapPinPicker
+                  value={form.pin}
+                  province={form.province}
+                  onChange={(nextPin) => updateField('pin', nextPin)}
+                  disabled={saving}
+                />
               </div>
             </div>
 

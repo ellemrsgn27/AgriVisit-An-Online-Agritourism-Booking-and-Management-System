@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
+import MapPinPicker from '../components/MapPinPicker.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
 import { PROVINCES, saveOwnerFarm } from '../lib/owner.js';
 import {
@@ -413,19 +415,18 @@ export default function OwnerRegisterPage() {
                 </div>
                 <div className="reg-field">
                   <label htmlFor="farm-province">Province</label>
-                  <select
+                  <CustomSelect
                     id="farm-province"
+                    name="province"
                     value={farmProvince}
-                    onChange={(event) => setFarmProvince(event.target.value)}
+                    options={PROVINCES.map((province) => ({
+                      value: province,
+                      label: province,
+                    }))}
+                    onChange={setFarmProvince}
                     disabled={submitting}
-                    required
-                  >
-                    {PROVINCES.map((province) => (
-                      <option key={province} value={province}>
-                        {province}
-                      </option>
-                    ))}
-                  </select>
+                    ariaLabel="Province"
+                  />
                 </div>
               </div>
               <div className="reg-field">
@@ -436,6 +437,12 @@ export default function OwnerRegisterPage() {
                   placeholder="e.g., 13.9411° N, 121.1639° E"
                   value={farmPin}
                   onChange={(event) => setFarmPin(event.target.value)}
+                  disabled={submitting}
+                />
+                <MapPinPicker
+                  value={farmPin}
+                  province={farmProvince}
+                  onChange={setFarmPin}
                   disabled={submitting}
                 />
               </div>

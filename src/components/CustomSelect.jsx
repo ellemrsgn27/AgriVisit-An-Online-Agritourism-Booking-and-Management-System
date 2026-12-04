@@ -11,6 +11,7 @@ export default function CustomSelect({
   placeholder = 'Select an option',
   variant = 'default',
   align = 'left',
+  disabled = false,
   ariaLabel,
   ariaLabelledBy,
   className = '',
@@ -30,6 +31,12 @@ export default function CustomSelect({
   const [highlightedIndex, setHighlightedIndex] = useState(() =>
     selectedIndex >= 0 ? selectedIndex : 0
   );
+
+  useEffect(() => {
+    if (disabled && open) {
+      setOpen(false);
+    }
+  }, [disabled, open]);
 
   useEffect(() => {
     if (open) {
@@ -65,12 +72,14 @@ export default function CustomSelect({
   const displayLabel = selectedOption ? selectedOption.label : placeholder;
 
   function commitSelection(option) {
+    if (disabled) return;
     onChange?.(option.value);
     setOpen(false);
     triggerRef.current?.focus();
   }
 
   function handleTriggerKeyDown(event) {
+    if (disabled) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (!open) {
@@ -110,7 +119,7 @@ export default function CustomSelect({
       ref={rootRef}
       className={`agri-picker agri-select${open ? ' is-open' : ''}${
         isCompact ? ' agri-select--compact' : ''
-      }${className ? ` ${className}` : ''}`}
+      }${disabled ? ' is-disabled' : ''}${className ? ` ${className}` : ''}`}
     >
       {name && <input type="hidden" name={name} value={value ?? ''} />}
       <button
@@ -118,6 +127,7 @@ export default function CustomSelect({
         id={baseId}
         type="button"
         role="combobox"
+        disabled={disabled}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
@@ -131,7 +141,7 @@ export default function CustomSelect({
             ? 'agri-select__trigger agri-select__trigger--compact'
             : 'input agri-picker__input-trigger'
         }
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => !disabled && setOpen((current) => !current)}
         onKeyDown={handleTriggerKeyDown}
       >
         {(selectedOption?.icon || icon) && (

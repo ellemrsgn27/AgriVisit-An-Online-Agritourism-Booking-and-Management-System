@@ -8834,3 +8834,240 @@ button.button--primary:disabled,
 .button--primary:active::after {
   color: #ffffff;
 }
+
+/* ==========================================================================
+   Disabled CustomSelect & Interactive Map Pin Picker
+   ========================================================================== */
+
+.agri-picker.is-disabled .agri-picker__input-trigger,
+.agri-picker.is-disabled button.agri-select__trigger--compact {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.map-pin-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.map-pin-picker.is-disabled {
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+.map-pin-picker__frame {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+  height: 220px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  overflow: hidden;
+  background-color: var(--color-canvas);
+  box-shadow: var(--surface-highlight);
+}
+
+.map-pin-picker__canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  cursor: crosshair;
+}
+
+[data-theme="dark"] .map-pin-picker .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(92%);
+}
+
+.map-pin-picker .leaflet-control-attribution {
+  padding: 2px 6px;
+  border-top-left-radius: 8px;
+  background-color: var(--glass-bar-bg);
+  color: var(--color-ink-muted);
+  font-size: 11px;
+  line-height: 1.3;
+}
+
+.map-pin-picker .leaflet-control-attribution a {
+  color: var(--color-brand-text);
+}
+
+.map-pin-picker__zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.map-pin-picker__zoom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--popover-bg);
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.map-pin-picker__zoom-btn:hover {
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-brand);
+}
+
+.map-pin-picker__zoom-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.map-pin-picker__marker-wrap {
+  background: transparent;
+  border: 0;
+}
+
+.map-pin-picker__marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 34px;
+  height: 44px;
+  cursor: grab;
+}
+
+.map-pin-picker__marker:active {
+  cursor: grabbing;
+}
+
+.map-pin-picker__marker-head {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-accent);
+  color: #ffffff;
+  transform: rotate(-45deg);
+  box-shadow: 0 8px 18px rgba(17, 29, 23, 0.34);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+.map-pin-picker__marker-head svg {
+  width: 15px;
+  height: 15px;
+  transform: rotate(45deg);
+}
+
+.map-pin-picker__marker:not(.is-pinned) .map-pin-picker__marker-head {
+  opacity: 0.9;
+}
+
+.map-pin-picker__marker.is-pinned .map-pin-picker__marker-head {
+  box-shadow: 0 10px 22px rgba(217, 107, 39, 0.42);
+}
+
+.map-pin-picker__marker-pulse {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 12px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(17, 29, 23, 0.28);
+  transform: translateX(-50%);
+}
+
+[data-theme="dark"] .map-pin-picker__marker-head {
+  border-color: #122019;
+}
+
+.map-pin-picker__bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.map-pin-picker__locate {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-brand-text);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.map-pin-picker__locate:hover:not(:disabled) {
+  background-color: var(--color-brand-soft);
+  border-color: var(--color-brand);
+  transform: translateY(-1px);
+}
+
+.map-pin-picker__locate:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.map-pin-picker__locate svg {
+  width: 14px;
+  height: 14px;
+  color: var(--color-accent);
+  flex: none;
+}
+
+.map-pin-picker__hint {
+  flex: 1 1 180px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-ink-muted);
+}
+
+.map-pin-picker__clear {
+  padding: 4px 10px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease;
+}
+
+.map-pin-picker__clear:hover {
+  color: var(--color-ink);
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface-subtle);
+}
+
+.map-pin-picker__error {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-danger);
+}
+

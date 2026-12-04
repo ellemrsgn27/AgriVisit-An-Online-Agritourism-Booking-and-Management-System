@@ -353,6 +353,14 @@
   outline: none;
 }
 
+.reg-field .agri-picker .agri-picker__input-trigger {
+  height: 48px;
+  min-height: 48px;
+  border-radius: 8px;
+  background-color: var(--color-input-bg);
+  font-size: 15px;
+}
+
 .reg-doc {
   display: flex;
   flex-direction: column;
