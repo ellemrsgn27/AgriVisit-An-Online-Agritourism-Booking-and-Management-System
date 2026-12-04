@@ -84,7 +84,7 @@ export default function LoginPage() {
       return;
     }
 
-    if (profile.role !== role) {
+    if (profile.role !== 'admin' && profile.role !== role) {
       await signOut();
       roleGuardActiveRef.current = false;
       if (role === 'tourist' && profile.role === 'owner') {
@@ -95,8 +95,6 @@ export default function LoginPage() {
         setError(
           "This account is registered as a Tourist. Switch to the Tourist tab above (or click 'Register your farm' to apply as a grower)."
         );
-      } else if (profile.role === 'admin') {
-        setError('This account is registered as an Administrator. Please sign in through the admin portal.');
       } else {
         setError('This account role does not match the selected login tab. Please switch tabs and try again.');
       }
