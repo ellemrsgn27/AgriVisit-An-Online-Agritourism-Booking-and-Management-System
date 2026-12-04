@@ -179,9 +179,10 @@ export default function BookingsPage() {
     (sum, booking) => sum + 4.5 * Math.max(1, Number(booking.guests) || 1),
     0
   );
-  const carbonSavedLabel = `${
-    Number.isInteger(carbonSavedKg) ? carbonSavedKg : carbonSavedKg.toFixed(1)
-  } kg CO₂e`;
+  const carbonNumberLabel = Number.isInteger(carbonSavedKg)
+    ? String(carbonSavedKg)
+    : carbonSavedKg.toFixed(1);
+  const carbonSavedLabel = `${carbonNumberLabel} kg CO₂e`;
   const directFarmerSupport = Math.round(supportedTotal * 0.92);
   const foodMilesAvoidedKm = supportedBookings.length * 42;
   const reusablePacksCount = supportedGuests * 3;
@@ -315,31 +316,43 @@ export default function BookingsPage() {
           <div className="farm-impact__grid">
             <article className="farm-impact__card">
               <h3>Farms supported</h3>
-              <strong>
-                {supportedFarmCount} {supportedFarmCount === 1 ? 'active farm' : 'active farms'}
+              <strong className="farm-impact__hero">
+                {supportedFarmCount}{' '}
+                <span className="farm-impact__unit">
+                  {supportedFarmCount === 1 ? 'farm' : 'farms'}
+                </span>
               </strong>
-              <p>{formatPeso(supportedTotal)} in upcoming &amp; completed bookings</p>
+              <p>{formatPeso(supportedTotal)} across active &amp; past bookings</p>
             </article>
             <article className="farm-impact__card">
               <h3>Visit progress</h3>
-              <strong>
-                {completedCount} completed · {upcomingCount} upcoming
+              <strong className="farm-impact__hero">
+                {activeVisitCount}{' '}
+                <span className="farm-impact__unit">
+                  {activeVisitCount === 1 ? 'visit' : 'visits'}
+                </span>
               </strong>
               <p>
-                Past visits {completedCount} · Upcoming {upcomingCount}
+                {completedCount} completed · {upcomingCount} upcoming
               </p>
             </article>
             <article className="farm-impact__card">
               <h3>Harvest &amp; eco impact</h3>
-              <strong>{completedCount * 8} kg produce harvested</strong>
+              <strong className="farm-impact__hero">
+                {carbonNumberLabel}{' '}
+                <span className="farm-impact__unit farm-impact__unit--eco">kg CO₂e</span>
+              </strong>
               <p>
-                {completedCount} zero-waste {completedCount === 1 ? 'tour' : 'tours'} completed ·{' '}
-                {upcomingCount} scheduled
+                {completedCount * 8} kg produce · {completedCount} zero-waste{' '}
+                {completedCount === 1 ? 'tour' : 'tours'} completed
               </p>
             </article>
             <article className="farm-impact__card farm-impact__card--tier">
               <h3>Steward tier</h3>
-              <strong>Harvester · Level 2</strong>
+              <div className="farm-impact__tier-row">
+                <strong className="farm-impact__hero">Level 2</strong>
+                <span className="farm-impact__tier-badge">Harvester</span>
+              </div>
               <div
                 className="farm-impact__progress"
                 role="progressbar"
@@ -352,8 +365,8 @@ export default function BookingsPage() {
               </div>
               <p>
                 {upcomingCount
-                  ? 'Complete 1 upcoming visit to unlock Farm Steward · Level 3'
-                  : 'Book a visit to unlock Farm Steward · Level 3'}
+                  ? '1 more visit to unlock Farm Steward'
+                  : 'Book a visit to unlock Farm Steward'}
               </p>
             </article>
           </div>
