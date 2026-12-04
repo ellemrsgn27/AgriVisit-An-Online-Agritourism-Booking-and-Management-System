@@ -1873,7 +1873,7 @@ select.input__control {
   flex-wrap: wrap;
   max-width: var(--page-max-width);
   margin: 0 auto;
-  padding: var(--space-6) var(--space-16);
+  padding: var(--space-6) var(--space-16) 84px;
   border-top: 1px solid var(--color-border);
   font-size: var(--text-label);
   color: var(--color-ink-muted);
@@ -2134,7 +2134,7 @@ select.input__control {
   }
 
   .service-footer {
-    padding: var(--space-6) var(--space-5);
+    padding: var(--space-6) var(--space-5) 76px;
     font-size: var(--text-micro);
   }
 
