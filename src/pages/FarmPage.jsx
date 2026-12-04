@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import Icon from '../components/Icon.jsx';
 import { fetchFarmDetail } from '../lib/catalog.js';
+import { fetchFarmReviews } from '../lib/reviews.js';
+
+const EMPTY_REVIEWS = {
+  reviews: [],
+  averageRating: null,
+  reviewCount: 0,
+};
 
 export default function FarmPage() {
   const { farmId: paramFarmId } = useParams();
@@ -9,6 +17,7 @@ export default function FarmPage() {
   const resolvedFarmId = paramFarmId || searchParams.get('id') || null;
 
   const [farm, setFarm] = useState(null);
+  const [reviewSummary, setReviewSummary] = useState(EMPTY_REVIEWS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -21,11 +30,18 @@ export default function FarmPage() {
     if (fetchError) {
       setError('We could not load this farm right now. Please try again.');
       setFarm(null);
+      setReviewSummary(EMPTY_REVIEWS);
       setLoading(false);
       return;
     }
 
     setFarm(data);
+    if (data?.id) {
+      const { data: revData } = await fetchFarmReviews(data.id);
+      setReviewSummary(revData || EMPTY_REVIEWS);
+    } else {
+      setReviewSummary(EMPTY_REVIEWS);
+    }
     setLoading(false);
   }, [resolvedFarmId]);
 
@@ -42,11 +58,19 @@ export default function FarmPage() {
       if (fetchError) {
         setError('We could not load this farm right now. Please try again.');
         setFarm(null);
+        setReviewSummary(EMPTY_REVIEWS);
         setLoading(false);
         return;
       }
 
       setFarm(data);
+      if (data?.id) {
+        const { data: revData } = await fetchFarmReviews(data.id);
+        if (!active) return;
+        setReviewSummary(revData || EMPTY_REVIEWS);
+      } else {
+        setReviewSummary(EMPTY_REVIEWS);
+      }
       setLoading(false);
     }
 
@@ -124,9 +148,26 @@ export default function FarmPage() {
                   {farm.city} · {farm.address}
                 </p>
                 <p className="farm-hero__rating">
-                  {farm.experienceCount} published{' '}
-                  {farm.experienceCount === 1 ? 'experience' : 'experiences'} ·{' '}
-                  {farm.totalSlotsLeft} open {farm.totalSlotsLeft === 1 ? 'slot' : 'slots'}
+                  {reviewSummary.reviewCount > 0 ? (
+                    <>
+                      <Icon className="rating__star" name="star" />
+                      <span>
+                        {reviewSummary.averageRating.toFixed(1)} ({reviewSummary.reviewCount}{' '}
+                        {reviewSummary.reviewCount === 1 ? 'review' : 'reviews'})
+                      </span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>No reviews yet</span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
+                  <span>
+                    {farm.experienceCount} published{' '}
+                    {farm.experienceCount === 1 ? 'experience' : 'experiences'} ·{' '}
+                    {farm.totalSlotsLeft} open {farm.totalSlotsLeft === 1 ? 'slot' : 'slots'}
+                  </span>
                 </p>
                 <p className="farm-hero__description">{farm.intro}</p>
                 <dl className="farm-hero__facts">
@@ -239,12 +280,46 @@ export default function FarmPage() {
                   </>
                 )}
 
-                <h2 className="section-heading__title">What guests say</h2>
-                <article className="review-entry">
-                  <p className="review-entry__text">
-                    Guest reviews will appear here after completed farm visits.
-                  </p>
-                </article>
+                <div className="section-heading">
+                  <h2 className="section-heading__title">What guests say</h2>
+                  {reviewSummary.reviewCount > 0 && (
+                    <span className="rating">
+                      <Icon className="rating__star" name="star" />
+                      <strong>{reviewSummary.averageRating.toFixed(1)}</strong>
+                      <span>
+                        ({reviewSummary.reviewCount}{' '}
+                        {reviewSummary.reviewCount === 1 ? 'verified review' : 'verified reviews'})
+                      </span>
+                    </span>
+                  )}
+                </div>
+
+                {reviewSummary.reviews.length === 0 ? (
+                  <article className="review-entry">
+                    <p className="review-entry__text">
+                      Guest reviews will appear here after completed farm visits.
+                    </p>
+                  </article>
+                ) : (
+                  reviewSummary.reviews.map((review) => (
+                    <article className="review-entry" key={review.id}>
+                      <div className="review-entry__head">
+                        <span className="review-entry__name">{review.reviewerName}</span>
+                        <span className="rating" aria-label={`Rated ${review.rating} out of 5`}>
+                          <Icon className="rating__star" name="star" />
+                          {review.rating}.0
+                        </span>
+                        <span className="booking-status booking-status--valid">Verified visit</span>
+                        {review.dateLabel && (
+                          <span className="review-entry__date">{review.dateLabel}</span>
+                        )}
+                      </div>
+                      <p className="review-entry__text">
+                        {review.comment || `Rated ${review.rating} out of 5 stars.`}
+                      </p>
+                    </article>
+                  ))
+                )}
               </div>
 
               <aside className="farm-layout__aside">

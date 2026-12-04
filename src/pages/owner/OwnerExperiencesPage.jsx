@@ -11,6 +11,11 @@ import {
   saveOwnerExperience,
   toggleSlotOpen,
 } from '../../lib/owner.js';
+import {
+  formatFileSize,
+  uploadExperiencePhoto,
+  validateImageFile,
+} from '../../lib/storage.js';
 import { draftExperienceListing } from '../../services/aviService.js';
 
 const EMPTY_DRAFT = {
@@ -58,6 +63,9 @@ export default function OwnerExperiencesPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [keywords, setKeywords] = useState('');
   const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const [photoFile, setPhotoFile] = useState(null);
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const [drafting, setDrafting] = useState(false);
   const [draftNotice, setDraftNotice] = useState('');
   const [savingExperience, setSavingExperience] = useState(false);
@@ -70,6 +78,12 @@ export default function OwnerExperiencesPage() {
 
   const [actionNotice, setActionNotice] = useState('');
   const [actionError, setActionError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+    };
+  }, [photoPreview]);
 
   const loadWorkspace = useCallback(async () => {
     if (!account?.id) return;
@@ -153,6 +167,9 @@ export default function OwnerExperiencesPage() {
       categoryId: categories[0]?.id || '',
       photoUrl: farm?.mainPhotoUrl || '/images/story/farm-landscape.jpg',
     });
+    setPhotoFile(null);
+    setPhotoPreview('');
+    setPhotoError('');
     setKeywords('');
     setDraftNotice('');
     setActionError('');
@@ -171,10 +188,33 @@ export default function OwnerExperiencesPage() {
       status: experience.status || 'draft',
       description: experience.description || '',
     });
+    setPhotoFile(null);
+    setPhotoPreview('');
+    setPhotoError('');
     setKeywords('');
     setDraftNotice('');
     setActionError('');
     setCreateOpen(true);
+  }
+
+  function handlePhotoFileChange(event) {
+    const file = event.target.files?.[0] || null;
+    setPhotoError('');
+    if (!file) {
+      setPhotoFile(null);
+      setPhotoPreview('');
+      return;
+    }
+
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      setPhotoError(check.error);
+      event.target.value = '';
+      return;
+    }
+
+    setPhotoFile(file);
+    setPhotoPreview(URL.createObjectURL(file));
   }
 
   async function handleDraftWithAvi() {
@@ -211,6 +251,25 @@ export default function OwnerExperiencesPage() {
     setSavingExperience(true);
     setActionError('');
     setActionNotice('');
+    setPhotoError('');
+
+    let resolvedPhotoUrl = draft.photoUrl.trim() || farm.mainPhotoUrl;
+
+    if (photoFile) {
+      const folder = account?.id || farm.ownerId || farm.id;
+      const { data: uploadedPhoto, error: uploadError } = await uploadExperiencePhoto(
+        photoFile,
+        folder,
+        draft.name.trim() || 'experience'
+      );
+      if (uploadError) {
+        setPhotoError(uploadError.message || 'Could not upload experience photo.');
+        setActionError(uploadError.message || 'Could not upload experience photo.');
+        setSavingExperience(false);
+        return;
+      }
+      resolvedPhotoUrl = uploadedPhoto.publicUrl || resolvedPhotoUrl;
+    }
 
     const { data: savedExp, error } = await saveOwnerExperience(farm.id, {
       id: draft.id,
@@ -220,7 +279,7 @@ export default function OwnerExperiencesPage() {
       durationMinutes: Number(draft.durationMinutes) || 90,
       pricePerGuest: Math.max(0, Number(draft.pricePerGuest) || 0),
       maxGuests: Math.max(1, Number(draft.maxGuests) || 10),
-      photoUrl: draft.photoUrl.trim() || farm.mainPhotoUrl,
+      photoUrl: resolvedPhotoUrl,
       status: draft.status,
     });
 
@@ -237,6 +296,8 @@ export default function OwnerExperiencesPage() {
       return [savedExp, ...list];
     });
     setSelectedId(savedExp.id);
+    setPhotoFile(null);
+    setPhotoPreview('');
     setCreateOpen(false);
     setSavingExperience(false);
     setActionNotice(
@@ -867,7 +928,7 @@ export default function OwnerExperiencesPage() {
 
                 <div className="form-field">
                   <label className="form-field__label" htmlFor="exp-photo">
-                    Photo URL
+                    Photo URL (optional)
                   </label>
                   <input
                     id="exp-photo"
@@ -880,6 +941,52 @@ export default function OwnerExperiencesPage() {
                     placeholder="/images/story/farm-landscape.jpg"
                     disabled={savingExperience}
                   />
+                </div>
+              </div>
+
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="exp-photo-file">
+                  Experience photo upload
+                </label>
+                <div className="upload-preview-row">
+                  <img
+                    className="upload-preview-row__thumb"
+                    src={photoPreview || draft.photoUrl || '/images/story/farm-landscape.jpg'}
+                    alt={draft.name ? `${draft.name} preview` : 'Experience photo preview'}
+                  />
+                  <div className="upload-preview-row__meta">
+                    <input
+                      id="exp-photo-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                      onChange={handlePhotoFileChange}
+                      disabled={savingExperience}
+                    />
+                    <span className="form-hint">
+                      {photoFile
+                        ? `Selected: ${photoFile.name} (${formatFileSize(photoFile.size)})`
+                        : 'JPG, PNG, or WebP · max 5 MB. Uploaded to experience-photos on save.'}
+                    </span>
+                    {photoFile && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => {
+                          setPhotoFile(null);
+                          setPhotoPreview('');
+                          setPhotoError('');
+                        }}
+                        disabled={savingExperience}
+                      >
+                        Remove selected photo
+                      </button>
+                    )}
+                    {photoError && (
+                      <span className="form-message is-error" role="alert">
+                        {photoError}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
 

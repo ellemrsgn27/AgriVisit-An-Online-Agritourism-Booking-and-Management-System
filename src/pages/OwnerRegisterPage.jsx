@@ -1,7 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
+import { PROVINCES, saveOwnerFarm } from '../lib/owner.js';
+import {
+  formatFileSize,
+  uploadFarmDocument,
+  uploadFarmPhoto,
+  validateDocumentFile,
+  validateImageFile,
+} from '../lib/storage.js';
 import '../register.css';
 
 export default function OwnerRegisterPage() {
@@ -16,22 +24,129 @@ export default function OwnerRegisterPage() {
   const [farmName, setFarmName] = useState('');
   const [farmAddress, setFarmAddress] = useState('');
   const [farmCity, setFarmCity] = useState('');
-  const [farmProvince, setFarmProvince] = useState('');
+  const [farmProvince, setFarmProvince] = useState('Batangas');
+  const [farmPin, setFarmPin] = useState('');
   const [farmIntro, setFarmIntro] = useState('');
+
+  const [farmPhotoFile, setFarmPhotoFile] = useState(null);
+  const [farmPhotoPreview, setFarmPhotoPreview] = useState('');
+  const [businessPermitFile, setBusinessPermitFile] = useState(null);
+  const [businessPermitPreview, setBusinessPermitPreview] = useState('');
+  const [ownerIdFile, setOwnerIdFile] = useState(null);
+  const [ownerIdPreview, setOwnerIdPreview] = useState('');
+
   const [submitting, setSubmitting] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    return () => {
+      if (farmPhotoPreview) URL.revokeObjectURL(farmPhotoPreview);
+    };
+  }, [farmPhotoPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (businessPermitPreview) URL.revokeObjectURL(businessPermitPreview);
+    };
+  }, [businessPermitPreview]);
+
+  useEffect(() => {
+    return () => {
+      if (ownerIdPreview) URL.revokeObjectURL(ownerIdPreview);
+    };
+  }, [ownerIdPreview]);
+
+  function handleFarmPhotoChange(event) {
+    const file = event.target.files?.[0] || null;
+    setError('');
+    if (!file) {
+      setFarmPhotoFile(null);
+      setFarmPhotoPreview('');
+      return;
+    }
+
+    const check = validateImageFile(file);
+    if (!check.valid) {
+      setError(check.error);
+      event.target.value = '';
+      return;
+    }
+
+    setFarmPhotoFile(file);
+    setFarmPhotoPreview(URL.createObjectURL(file));
+  }
+
+  function handleDocumentChange(kind, event) {
+    const file = event.target.files?.[0] || null;
+    setError('');
+    if (!file) {
+      if (kind === 'permit') {
+        setBusinessPermitFile(null);
+        setBusinessPermitPreview('');
+      } else {
+        setOwnerIdFile(null);
+        setOwnerIdPreview('');
+      }
+      return;
+    }
+
+    const check = validateDocumentFile(file);
+    if (!check.valid) {
+      setError(check.error);
+      event.target.value = '';
+      return;
+    }
+
+    const isImage = file.type.startsWith('image/');
+    const previewUrl = isImage ? URL.createObjectURL(file) : '';
+    if (kind === 'permit') {
+      setBusinessPermitFile(file);
+      setBusinessPermitPreview(previewUrl);
+    } else {
+      setOwnerIdFile(file);
+      setOwnerIdPreview(previewUrl);
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
+    setUploadStatus('');
 
     if (password !== confirmPassword) {
       setError('Passwords do not match. Please re-enter your password.');
       return;
     }
 
+    if (farmPhotoFile) {
+      const photoCheck = validateImageFile(farmPhotoFile);
+      if (!photoCheck.valid) {
+        setError(photoCheck.error);
+        return;
+      }
+    }
+
+    if (!businessPermitFile || !ownerIdFile) {
+      setError('Please upload both your business permit and owner identification document.');
+      return;
+    }
+
+    const permitCheck = validateDocumentFile(businessPermitFile);
+    if (!permitCheck.valid) {
+      setError(permitCheck.error);
+      return;
+    }
+
+    const idCheck = validateDocumentFile(ownerIdFile);
+    if (!idCheck.valid) {
+      setError(idCheck.error);
+      return;
+    }
+
     setSubmitting(true);
-    const { needsEmailConfirmation, error: signUpError } = await signUp({
+    setUploadStatus('Creating your owner account…');
+    const { data, needsEmailConfirmation, error: signUpError } = await signUp({
       firstName,
       lastName,
       email,
@@ -42,10 +157,67 @@ export default function OwnerRegisterPage() {
 
     if (signUpError) {
       setError(formatAuthError(signUpError));
+      setUploadStatus('');
       setSubmitting(false);
       return;
     }
 
+    const userId = data?.user?.id || null;
+    const hasSession = Boolean(data?.session && userId);
+    let uploadWarning = '';
+
+    if (hasSession) {
+      let mainPhotoUrl = '/images/story/farm-landscape.jpg';
+
+      if (farmPhotoFile) {
+        setUploadStatus('Uploading farm cover photo…');
+        const { data: photoData, error: photoError } = await uploadFarmPhoto(
+          farmPhotoFile,
+          userId,
+          'farm-cover'
+        );
+        if (photoError) {
+          setError(`Account created, but farm photo upload failed: ${photoError.message}`);
+          setUploadStatus('');
+          setSubmitting(false);
+          return;
+        }
+        mainPhotoUrl = photoData.publicUrl || mainPhotoUrl;
+      }
+
+      setUploadStatus('Uploading verification documents…');
+      const [permitRes, idRes] = await Promise.all([
+        uploadFarmDocument(businessPermitFile, userId, 'business-permit'),
+        uploadFarmDocument(ownerIdFile, userId, 'owner-id'),
+      ]);
+
+      if (permitRes.error || idRes.error) {
+        const docError = permitRes.error || idRes.error;
+        setError(`Account created, but document upload failed: ${docError.message}`);
+        setUploadStatus('');
+        setSubmitting(false);
+        return;
+      }
+
+      setUploadStatus('Submitting farm listing for review…');
+      const { error: farmError } = await saveOwnerFarm(userId, {
+        name: farmName.trim(),
+        intro:
+          farmIntro.trim() ||
+          `${farmName.trim()} in ${farmCity.trim()}, ${farmProvince}`,
+        city: farmCity.trim(),
+        province: farmProvince,
+        address: farmAddress.trim(),
+        pin: farmPin.trim(),
+        mainPhotoUrl,
+      });
+
+      if (farmError) {
+        uploadWarning = farmError.message || 'Your farm details can be completed from your owner profile after approval.';
+      }
+    }
+
+    setUploadStatus('');
     navigate('/pending', {
       replace: true,
       state: {
@@ -55,7 +227,11 @@ export default function OwnerRegisterPage() {
           email: email.trim(),
           farmName: farmName.trim(),
           farmCity: farmCity.trim(),
-          farmProvince: farmProvince.trim(),
+          farmProvince,
+          uploadedDocuments: hasSession
+            ? [businessPermitFile.name, ownerIdFile.name]
+            : [],
+          uploadWarning,
         },
         needsEmailConfirmation,
       },
@@ -235,20 +411,31 @@ export default function OwnerRegisterPage() {
                 </div>
                 <div className="reg-field">
                   <label htmlFor="farm-province">Province</label>
-                  <input
+                  <select
                     id="farm-province"
-                    type="text"
-                    placeholder="Province"
                     value={farmProvince}
                     onChange={(event) => setFarmProvince(event.target.value)}
                     disabled={submitting}
                     required
-                  />
+                  >
+                    {PROVINCES.map((province) => (
+                      <option key={province} value={province}>
+                        {province}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
               <div className="reg-field">
-                <label htmlFor="farm-pin">Farm map pin</label>
-                <input id="farm-pin" type="text" placeholder="Set your farm entrance location →" readOnly />
+                <label htmlFor="farm-pin">Farm map pin (optional)</label>
+                <input
+                  id="farm-pin"
+                  type="text"
+                  placeholder="e.g., 13.9411° N, 121.1639° E"
+                  value={farmPin}
+                  onChange={(event) => setFarmPin(event.target.value)}
+                  disabled={submitting}
+                />
               </div>
               <div className="reg-field">
                 <label htmlFor="farm-intro">Farm introduction</label>
@@ -262,23 +449,83 @@ export default function OwnerRegisterPage() {
                 />
               </div>
 
+              <div className="reg-doc">
+                <strong>Farm cover photo (optional)</strong>
+                {farmPhotoPreview && (
+                  <img
+                    className="reg-upload-preview"
+                    src={farmPhotoPreview}
+                    alt="Selected farm cover preview"
+                  />
+                )}
+                <label className="reg-doc__pick" htmlFor="farm-cover-photo">
+                  {farmPhotoFile ? 'Change cover photo →' : 'Upload farm photo →'}
+                  <input
+                    id="farm-cover-photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                    onChange={handleFarmPhotoChange}
+                    disabled={submitting}
+                  />
+                </label>
+                <span>
+                  {farmPhotoFile
+                    ? `${farmPhotoFile.name} · ${formatFileSize(farmPhotoFile.size)}`
+                    : 'JPG, PNG or WebP · max 5 MB'}
+                </span>
+              </div>
+
               <h2 className="reg-section-title">03 · Verification documents</h2>
               <div className="reg-row">
                 <div className="reg-doc">
                   <strong>Business permit</strong>
-                  <label className="reg-doc__pick">
-                    Choose a document →
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={submitting} required />
+                  {businessPermitPreview && (
+                    <img
+                      className="reg-upload-preview"
+                      src={businessPermitPreview}
+                      alt="Business permit preview"
+                    />
+                  )}
+                  <label className="reg-doc__pick" htmlFor="doc-business-permit">
+                    {businessPermitFile ? 'Change document →' : 'Choose a document →'}
+                    <input
+                      id="doc-business-permit"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      onChange={(event) => handleDocumentChange('permit', event)}
+                      disabled={submitting}
+                    />
                   </label>
-                  <span>PDF, JPG or PNG</span>
+                  <span>
+                    {businessPermitFile
+                      ? `${businessPermitFile.name} · ${formatFileSize(businessPermitFile.size)}`
+                      : 'PDF, JPG, PNG or WebP · max 10 MB'}
+                  </span>
                 </div>
                 <div className="reg-doc">
                   <strong>Owner identification</strong>
-                  <label className="reg-doc__pick">
-                    Choose a document →
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={submitting} required />
+                  {ownerIdPreview && (
+                    <img
+                      className="reg-upload-preview"
+                      src={ownerIdPreview}
+                      alt="Owner identification preview"
+                    />
+                  )}
+                  <label className="reg-doc__pick" htmlFor="doc-owner-id">
+                    {ownerIdFile ? 'Change document →' : 'Choose a document →'}
+                    <input
+                      id="doc-owner-id"
+                      type="file"
+                      accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                      onChange={(event) => handleDocumentChange('id', event)}
+                      disabled={submitting}
+                    />
                   </label>
-                  <span>PDF, JPG or PNG</span>
+                  <span>
+                    {ownerIdFile
+                      ? `${ownerIdFile.name} · ${formatFileSize(ownerIdFile.size)}`
+                      : 'PDF, JPG, PNG or WebP · max 10 MB'}
+                  </span>
                 </div>
               </div>
               <p className="reg-hint">
@@ -305,7 +552,7 @@ export default function OwnerRegisterPage() {
               </div>
 
               <button className="reg-button reg-button--primary" type="submit" disabled={submitting}>
-                {submitting ? 'Creating owner account…' : 'Create owner account & submit farm →'}
+                {submitting ? uploadStatus || 'Creating owner account…' : 'Create owner account & submit farm →'}
               </button>
               <Link className="reg-button reg-button--ghost" to="/login">
                 Already registered? Log in
