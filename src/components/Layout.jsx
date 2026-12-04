@@ -1,6 +1,18 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  CalendarCheck,
+  ChevronRight,
+  Compass,
+  Home,
+  LogIn,
+  LogOut,
+  Menu,
+  Sprout,
+  X,
+} from 'lucide-react';
 import AiTripPlanner from './AiTripPlanner';
 import {
   getAccountInitials,
@@ -10,6 +22,14 @@ import {
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import '../layout.css';
+
+const MOBILE_NAV_LINKS = [
+  { to: '/', label: 'Home', end: true, icon: Home },
+  { to: '/discovery', label: 'Explore farms', icon: Compass },
+  { to: '/experiences', label: 'Experiences', icon: Sprout },
+  { to: '/story', label: 'Our story', icon: BookOpen },
+  { to: '/bookings', label: 'My bookings', icon: CalendarCheck },
+];
 
 export default function Layout({ children }) {
   const [open, setOpen] = useState(false);
@@ -41,6 +61,12 @@ export default function Layout({ children }) {
         : 'Approval pending'
       : null;
 
+  const drawerPrimaryCta = isAdmin
+    ? { to: '/admin', label: 'Admin console' }
+    : ownerPortalLabel
+      ? { to: portalTarget, label: ownerPortalLabel }
+      : { to: '/register/owner', label: 'Register your farm' };
+
   async function handleSignOut() {
     setOpen(false);
     await signOut();
@@ -55,32 +81,20 @@ export default function Layout({ children }) {
             <BrandLogo size="md" />
           </Link>
 
-          <nav
-            className={`primary-navigation${open ? ' is-open' : ''}`}
-            aria-label="Primary"
-            id="primary-navigation"
-          >
-            <NavLink className="primary-navigation__link" to="/" end onClick={() => setOpen(false)}>
+          <nav className="primary-navigation" aria-label="Primary" id="primary-navigation">
+            <NavLink className="primary-navigation__link" to="/" end>
               Home
             </NavLink>
-            <NavLink
-              className="primary-navigation__link"
-              to="/discovery"
-              onClick={() => setOpen(false)}
-            >
+            <NavLink className="primary-navigation__link" to="/discovery">
               Explore farms
             </NavLink>
-            <NavLink
-              className="primary-navigation__link"
-              to="/experiences"
-              onClick={() => setOpen(false)}
-            >
+            <NavLink className="primary-navigation__link" to="/experiences">
               Experiences
             </NavLink>
-            <NavLink className="primary-navigation__link" to="/story" onClick={() => setOpen(false)}>
+            <NavLink className="primary-navigation__link" to="/story">
               Our story
             </NavLink>
-            <NavLink className="primary-navigation__link" to="/bookings" onClick={() => setOpen(false)}>
+            <NavLink className="primary-navigation__link" to="/bookings">
               My bookings
             </NavLink>
 
@@ -88,15 +102,15 @@ export default function Layout({ children }) {
               {user ? (
                 <>
                   {isAdmin ? (
-                    <Link className="account-actions__admin-pill" to="/admin" onClick={() => setOpen(false)}>
+                    <Link className="account-actions__admin-pill" to="/admin">
                       Admin console
                     </Link>
                   ) : ownerPortalLabel ? (
-                    <Link className="account-actions__host" to={portalTarget} onClick={() => setOpen(false)}>
+                    <Link className="account-actions__host" to={portalTarget}>
                       {ownerPortalLabel}
                     </Link>
                   ) : (
-                    <Link className="account-actions__host" to="/register/owner" onClick={() => setOpen(false)}>
+                    <Link className="account-actions__host" to="/register/owner">
                       Register your farm
                     </Link>
                   )}
@@ -109,7 +123,6 @@ export default function Layout({ children }) {
                       className="visitor-avatar"
                       to={avatarTarget}
                       aria-label={`${account.first_name} ${account.last_name}`.trim() || 'Account'}
-                      onClick={() => setOpen(false)}
                     >
                       {initials}
                     </Link>
@@ -117,11 +130,11 @@ export default function Layout({ children }) {
                 </>
               ) : (
                 <>
-                  <Link className="account-actions__host" to="/register/owner" onClick={() => setOpen(false)}>
+                  <Link className="account-actions__host" to="/register/owner">
                     Register your farm
                   </Link>
                   <span className="account-actions__divider" aria-hidden="true"></span>
-                  <Link className="account-actions__link" to="/login" onClick={() => setOpen(false)}>
+                  <Link className="account-actions__link" to="/login">
                     Log in
                   </Link>
                 </>
@@ -136,7 +149,7 @@ export default function Layout({ children }) {
               className="nav-toggle"
               type="button"
               aria-expanded={open}
-              aria-controls="primary-navigation"
+              aria-controls="mobile-nav-drawer"
               aria-label={open ? 'Close menu' : 'Open menu'}
               onClick={() => setOpen((value) => !value)}
             >
@@ -144,14 +157,119 @@ export default function Layout({ children }) {
             </button>
           </div>
         </div>
-        {open && (
-          <div
-            className="nav-backdrop"
-            onClick={() => setOpen(false)}
-            aria-hidden="true"
-          />
-        )}
       </header>
+
+      {open && (
+        <div
+          className="mobile-nav-backdrop"
+          onClick={() => setOpen(false)}
+          role="presentation"
+        >
+          <div
+            id="mobile-nav-drawer"
+            className="mobile-nav-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Mobile navigation"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="mobile-nav-card__head">
+              <Link
+                className="brand"
+                to="/"
+                aria-label="AgriVisit home"
+                onClick={() => setOpen(false)}
+              >
+                <BrandLogo size="md" />
+              </Link>
+              <div className="mobile-nav-card__controls">
+                <ThemeToggle />
+                <button
+                  type="button"
+                  className="mobile-nav-card__close"
+                  aria-label="Close menu"
+                  onClick={() => setOpen(false)}
+                >
+                  <X size={20} strokeWidth={2.2} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <nav className="mobile-nav-card__nav" aria-label="Mobile navigation links">
+              {MOBILE_NAV_LINKS.map((item) => {
+                const RowIcon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    onClick={() => setOpen(false)}
+                    className={({ isActive }) =>
+                      `mobile-nav-card__link${isActive ? ' is-active' : ''}`
+                    }
+                  >
+                    <span className="mobile-nav-card__link-lead">
+                      <RowIcon size={19} strokeWidth={1.85} aria-hidden="true" />
+                      <span>{item.label}</span>
+                    </span>
+                    <ChevronRight
+                      size={18}
+                      strokeWidth={1.9}
+                      className="mobile-nav-card__chevron"
+                      aria-hidden="true"
+                    />
+                  </NavLink>
+                );
+              })}
+            </nav>
+
+            <div className="mobile-nav-card__footer">
+              <Link
+                className="mobile-nav-card__cta"
+                to={drawerPrimaryCta.to}
+                onClick={() => setOpen(false)}
+              >
+                <span>{drawerPrimaryCta.label}</span>
+                <ArrowUpRight size={16} strokeWidth={2.2} aria-hidden="true" />
+              </Link>
+
+              <div className="mobile-nav-card__auth">
+                {user ? (
+                  <>
+                    {account && (
+                      <Link
+                        className="mobile-nav-card__avatar"
+                        to={avatarTarget}
+                        aria-label={`${account.first_name} ${account.last_name}`.trim() || 'Account'}
+                        onClick={() => setOpen(false)}
+                      >
+                        {initials}
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      className="mobile-nav-card__auth-btn"
+                      onClick={handleSignOut}
+                    >
+                      <LogOut size={16} strokeWidth={2} aria-hidden="true" />
+                      <span>Log out</span>
+                    </button>
+                  </>
+                ) : (
+                  <Link
+                    className="mobile-nav-card__auth-btn"
+                    to="/login"
+                    onClick={() => setOpen(false)}
+                  >
+                    <LogIn size={16} strokeWidth={2} aria-hidden="true" />
+                    <span>Log in</span>
+                  </Link>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main id="main">{children}</main>
 

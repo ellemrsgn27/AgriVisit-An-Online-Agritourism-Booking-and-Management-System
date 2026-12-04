@@ -183,24 +183,24 @@ export default function HomePage() {
               width="715"
               height="475"
             />
-            <div className="home-hero__label">
-              <p className="home-hero__label-kicker">FEATURED FARM</p>
-              <p className="home-hero__label-name">
-                {loading && !featuredFarm ? 'Loading featured farm…' : featuredFarm?.name || 'Verified local farms'}
-              </p>
-              <p className="home-hero__label-place">
-                <Icon name="pin" />{' '}
-                {featuredFarm
-                  ? formatFarmLocation(featuredFarm.city, featuredFarm.province)
-                  : 'Batangas, Cavite & Laguna'}
-              </p>
-              <Link
-                className="home-hero__label-link"
-                to={featuredFarm ? `/farm/${featuredFarm.id}` : '/discovery'}
-              >
-                View farm →
-              </Link>
-            </div>
+          </div>
+          <div className="home-hero__label">
+            <p className="home-hero__label-kicker">FEATURED FARM</p>
+            <p className="home-hero__label-name">
+              {loading && !featuredFarm ? 'Loading featured farm…' : featuredFarm?.name || 'Verified local farms'}
+            </p>
+            <p className="home-hero__label-place">
+              <Icon name="pin" />{' '}
+              {featuredFarm
+                ? formatFarmLocation(featuredFarm.city, featuredFarm.province)
+                : 'Batangas, Cavite & Laguna'}
+            </p>
+            <Link
+              className="home-hero__label-link"
+              to={featuredFarm ? `/farm/${featuredFarm.id}` : '/discovery'}
+            >
+              View farm →
+            </Link>
           </div>
         </section>
 
