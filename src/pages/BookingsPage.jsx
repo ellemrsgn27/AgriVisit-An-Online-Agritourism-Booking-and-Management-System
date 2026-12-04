@@ -20,6 +20,207 @@ const TABS = [
   { id: 'cancelled', label: 'Cancelled' },
 ];
 
+const STEWARD_TIERS = [
+  {
+    id: 'seedling',
+    level: 1,
+    name: 'Seedling',
+    minVisits: 0,
+    thresholdLabel: '0–1 visits',
+    perk: '5% repeat visit credit on your next farm booking',
+  },
+  {
+    id: 'harvester',
+    level: 2,
+    name: 'Harvester',
+    minVisits: 2,
+    thresholdLabel: '2–3 visits',
+    perk: 'Priority weekend slot access + 5% repeat visit credit',
+  },
+  {
+    id: 'steward',
+    level: 3,
+    name: 'Farm Steward',
+    minVisits: 4,
+    thresholdLabel: '4–6 visits',
+    perk: 'Complimentary seasonal harvest basket + priority weekend slots',
+  },
+  {
+    id: 'patron',
+    level: 4,
+    name: 'Agri Patron',
+    minVisits: 7,
+    thresholdLabel: '7+ visits',
+    perk: 'VIP farm-to-table tasting invite + seasonal harvest basket',
+  },
+];
+
+function getStewardTierState(visitCount) {
+  let currentIndex = 0;
+  for (let i = 0; i < STEWARD_TIERS.length; i += 1) {
+    if (visitCount >= STEWARD_TIERS[i].minVisits) {
+      currentIndex = i;
+    }
+  }
+  const currentTier = STEWARD_TIERS[currentIndex];
+  const nextTier = STEWARD_TIERS[currentIndex + 1] || null;
+  const visitsRemaining = nextTier ? Math.max(0, nextTier.minVisits - visitCount) : 0;
+  const span = nextTier ? Math.max(1, nextTier.minVisits - currentTier.minVisits) : 1;
+  const progressFraction = nextTier
+    ? Math.min(1, Math.max(0.12, (visitCount - currentTier.minVisits) / span))
+    : 1;
+
+  return { currentTier, nextTier, visitsRemaining, progressFraction };
+}
+
+function StewardEmblem({ variant = 'seedling', size = 34 }) {
+  const configs = {
+    seedling: {
+      outer: '#2d7a4f',
+      inner: '#eaf7ef',
+      stroke: '#1c5e3a',
+      accent: '#2d7a4f',
+    },
+    harvester: {
+      outer: '#d96b27',
+      inner: '#fff2e6',
+      stroke: '#9f440e',
+      accent: '#c85817',
+    },
+    steward: {
+      outer: '#173828',
+      inner: '#e5f2ea',
+      stroke: '#c9942a',
+      accent: '#173828',
+    },
+    patron: {
+      outer: '#b88318',
+      inner: '#fef8e4',
+      stroke: '#8a5e08',
+      accent: '#9c6c0c',
+    },
+    'first-harvest': {
+      outer: '#2d7a4f',
+      inner: '#edf8f1',
+      stroke: '#1e5b39',
+      accent: '#236b43',
+    },
+    'orchard-supporter': {
+      outer: '#c96222',
+      inner: '#fef1e7',
+      stroke: '#913f0d',
+      accent: '#b84f14',
+    },
+  };
+
+  const palette = configs[variant] || configs.seedling;
+
+  return (
+    <svg
+      className={`steward-emblem steward-emblem--${variant}`}
+      width={size}
+      height={size}
+      viewBox="0 0 40 40"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M20 3L33.5 7.8V19.2C33.5 27.3 27.9 33.9 20 37C12.1 33.9 6.5 27.3 6.5 19.2V7.8L20 3Z"
+        fill={palette.inner}
+        stroke={palette.outer}
+        strokeWidth="2.4"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M20 6.5L30.2 10.2V19C30.2 25.4 25.9 30.6 20 33.2C14.1 30.6 9.8 25.4 9.8 19V10.2L20 6.5Z"
+        stroke={palette.stroke}
+        strokeOpacity="0.32"
+        strokeWidth="1.2"
+      />
+      {variant === 'seedling' && (
+        <>
+          <path d="M20 27.5V17.5" stroke={palette.accent} strokeWidth="2.1" strokeLinecap="round" />
+          <path
+            d="M20 19.2C20 15.6 17.2 13.4 13.8 13.4C13.8 16.9 16.3 19.2 20 19.2Z"
+            fill={palette.accent}
+          />
+          <path
+            d="M20 21C20 17.8 22.6 15.8 26 15.8C26 19 23.6 21 20 21Z"
+            fill={palette.accent}
+            fillOpacity="0.72"
+          />
+        </>
+      )}
+      {variant === 'harvester' && (
+        <>
+          <circle cx="20" cy="16.5" r="4.2" fill={palette.accent} />
+          <path
+            d="M20 9.8V11.2M26.2 16.5H27.6M12.4 16.5H13.8M24.4 12.1L25.4 11.1M14.6 11.1L15.6 12.1"
+            stroke={palette.accent}
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+          <path
+            d="M13 24.8C15.8 22.8 24.2 22.8 27 24.8M15.2 27.6C17.4 26.2 22.6 26.2 24.8 27.6"
+            stroke={palette.stroke}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {variant === 'steward' && (
+        <>
+          <path
+            d="M14.2 24.2C12.8 21.4 13.2 17.6 15.6 15.2M25.8 24.2C27.2 21.4 26.8 17.6 24.4 15.2"
+            stroke={palette.stroke}
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M20 13L22 17.2L26.5 17.8L23.2 21L24 25.5L20 23.3L16 25.5L16.8 21L13.5 17.8L18 17.2L20 13Z"
+            fill={palette.accent}
+          />
+        </>
+      )}
+      {variant === 'patron' && (
+        <>
+          <path
+            d="M13 23.5L14.8 15.8L20 19.6L25.2 15.8L27 23.5H13Z"
+            fill={palette.outer}
+            stroke={palette.stroke}
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <circle cx="14.5" cy="14" r="1.4" fill={palette.stroke} />
+          <circle cx="20" cy="12.5" r="1.6" fill={palette.stroke} />
+          <circle cx="25.5" cy="14" r="1.4" fill={palette.stroke} />
+          <path d="M14 26.4H26" stroke={palette.stroke} strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
+      {variant === 'first-harvest' && (
+        <>
+          <path d="M13.5 19.5H26.5L25.3 26.5H14.7L13.5 19.5Z" fill={palette.accent} />
+          <path
+            d="M16.5 19.5L18.4 14.2M23.5 19.5L21.6 14.2M12.5 19.5H27.5"
+            stroke={palette.stroke}
+            strokeWidth="1.9"
+            strokeLinecap="round"
+          />
+        </>
+      )}
+      {variant === 'orchard-supporter' && (
+        <>
+          <path
+            d="M20 27.2C20 27.2 13.5 23.1 13.5 18.2C13.5 15.8 15.4 14 17.7 14C19 14 19.7 14.6 20 15.3C20.3 14.6 21 14 22.3 14C24.6 14 26.5 15.8 26.5 18.2C26.5 23.1 20 27.2 20 27.2Z"
+            fill={palette.accent}
+          />
+          <path d="M18 19.6L19.5 21.1L22.6 17.8" stroke="#ffffff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 function ticketPayload(booking) {
   return JSON.stringify({
     code: booking.ticket?.code || booking.ref,
@@ -45,6 +246,7 @@ export default function BookingsPage() {
   const [cancellingId, setCancellingId] = useState(null);
   const [tab, setTab] = useState('all');
   const [impactOpen, setImpactOpen] = useState(false);
+  const [tiersGuideOpen, setTiersGuideOpen] = useState(true);
   const [selectedId, setSelectedId] = useState(newBookingId);
   const [confirmationRef, setConfirmationRef] = useState(newBookingRef);
 
@@ -186,6 +388,9 @@ export default function BookingsPage() {
   const directFarmerSupport = Math.round(supportedTotal * 0.92);
   const foodMilesAvoidedKm = supportedBookings.length * 42;
   const reusablePacksCount = supportedGuests * 3;
+  const tierVisitCount = Math.max(activeVisitCount, completedCount);
+  const { currentTier, nextTier, visitsRemaining, progressFraction } =
+    getStewardTierState(tierVisitCount);
 
   async function handleCancelBooking(bookingId) {
     if (!user?.id || cancellingId) return;
@@ -304,13 +509,18 @@ export default function BookingsPage() {
 
         <section className="farm-impact" aria-labelledby="farm-impact-title">
           <div className="farm-impact__heading">
-            <h2 id="farm-impact-title">Your farm impact</h2>
+            <div>
+              <h2 id="farm-impact-title">Your farm impact</h2>
+              <p className="farm-impact__subtitle">
+                Every confirmed farm visit funds local growers directly and counts toward Steward perks.
+              </p>
+            </div>
             <button
               className="farm-impact__view"
               type="button"
               onClick={() => setImpactOpen(true)}
             >
-              View impact breakdown
+              View impact &amp; tier guide
             </button>
           </div>
           <div className="farm-impact__grid">
@@ -323,6 +533,9 @@ export default function BookingsPage() {
                 </span>
               </strong>
               <p>{formatPeso(supportedTotal)} across active &amp; past bookings</p>
+              <span className="farm-impact__micro">
+                92% ({formatPeso(directFarmerSupport)}) goes directly to partner farms
+              </span>
             </article>
             <article className="farm-impact__card">
               <h3>Visit progress</h3>
@@ -335,6 +548,9 @@ export default function BookingsPage() {
               <p>
                 {completedCount} completed · {upcomingCount} upcoming
               </p>
+              <span className="farm-impact__micro">
+                Each confirmed booking counts toward your next Steward tier
+              </span>
             </article>
             <article className="farm-impact__card">
               <h3>Harvest &amp; eco impact</h3>
@@ -346,28 +562,55 @@ export default function BookingsPage() {
                 {completedCount * 8} kg produce · {completedCount} zero-waste{' '}
                 {completedCount === 1 ? 'tour' : 'tours'} completed
               </p>
+              <span className="farm-impact__micro">
+                Compared to conventional retail supply chains (4.5 kg/guest)
+              </span>
             </article>
             <article className="farm-impact__card farm-impact__card--tier">
-              <h3>Steward tier</h3>
+              <div className="farm-impact__tier-head">
+                <h3>Steward tier</h3>
+                <button
+                  type="button"
+                  className="farm-impact__tier-link"
+                  onClick={() => {
+                    setTiersGuideOpen(true);
+                    setImpactOpen(true);
+                  }}
+                >
+                  Tiers &amp; perks →
+                </button>
+              </div>
               <div className="farm-impact__tier-row">
-                <strong className="farm-impact__hero">Level 2</strong>
-                <span className="farm-impact__tier-badge">Harvester</span>
+                <StewardEmblem variant={currentTier.id} size={36} />
+                <div className="farm-impact__tier-copy">
+                  <strong className="farm-impact__hero">Level {currentTier.level}</strong>
+                  <span className={`farm-impact__tier-badge farm-impact__tier-badge--${currentTier.id}`}>
+                    {currentTier.name}
+                  </span>
+                </div>
               </div>
               <div
                 className="farm-impact__progress"
                 role="progressbar"
-                aria-label="Progress to Farm Steward perk"
+                aria-label={
+                  nextTier
+                    ? `Progress to Level ${nextTier.level} ${nextTier.name}`
+                    : 'Highest Steward tier unlocked'
+                }
                 aria-valuemin="0"
-                aria-valuemax="3"
-                aria-valuenow={Math.min(3, completedCount + 1)}
+                aria-valuemax="100"
+                aria-valuenow={Math.round(progressFraction * 100)}
               >
-                <span style={{ '--progress-scale': Math.min(1, (completedCount + 1) / 3) }} />
+                <span style={{ '--progress-scale': progressFraction }} />
               </div>
               <p>
-                {upcomingCount
-                  ? '1 more visit to unlock Farm Steward'
-                  : 'Book a visit to unlock Farm Steward'}
+                {nextTier
+                  ? `${visitsRemaining} more ${visitsRemaining === 1 ? 'visit' : 'visits'} to unlock ${nextTier.name}`
+                  : 'Top Agri Patron tier unlocked'}
               </p>
+              <span className="farm-impact__micro">
+                Active perk: {currentTier.perk}
+              </span>
             </article>
           </div>
         </section>
@@ -446,7 +689,8 @@ export default function BookingsPage() {
                     </div>
                     <strong className="impact-metric-card__value">{carbonSavedLabel}</strong>
                     <p className="impact-metric-card__note">
-                      Across {activeVisitCount} {activeVisitCount === 1 ? 'visit' : 'visits'} ({completedCount} completed · {upcomingCount} upcoming) via direct farm-gate sourcing instead of retail supply chains.
+                      Calculated at 4.5 kg CO₂e per guest across {activeVisitCount}{' '}
+                      {activeVisitCount === 1 ? 'visit' : 'visits'} compared to conventional retail supply chains.
                     </p>
                   </article>
 
@@ -462,7 +706,8 @@ export default function BookingsPage() {
                     </div>
                     <strong className="impact-metric-card__value">{formatPeso(directFarmerSupport)}</strong>
                     <p className="impact-metric-card__note">
-                      92% direct to {supportedFarmCount || 0} partner {supportedFarmCount === 1 ? 'farm' : 'farms'} for organic soil care, heirloom seedlings, and local livelihoods.
+                      92% of {formatPeso(supportedTotal)} goes directly to {supportedFarmCount || 0} partner{' '}
+                      {supportedFarmCount === 1 ? 'farm' : 'farms'} for organic soil care and livelihoods.
                     </p>
                   </article>
 
@@ -479,7 +724,7 @@ export default function BookingsPage() {
                     </div>
                     <strong className="impact-metric-card__value">{foodMilesAvoidedKm} km saved</strong>
                     <p className="impact-metric-card__note">
-                      Zero-waste harvest baskets replace ~{reusablePacksCount} single-use packs and skip cold-chain freight.
+                      Farm-gate harvest baskets replace ~{reusablePacksCount} single-use packs and skip cold-chain freight.
                     </p>
                   </article>
                 </div>
@@ -499,14 +744,88 @@ export default function BookingsPage() {
                 ) : (
                   <p className="impact-dialog__empty">Your upcoming and completed farm bookings will appear here.</p>
                 )}
-                <h3>Earned &amp; next-tier badges</h3>
-                <div className="impact-dialog__badges">
-                  <span>First Harvest</span>
-                  <span>Orchard Supporter</span>
-                  <span className="impact-dialog__badge--locked">
-                    🔒 Farm Steward · Complimentary seasonal harvest basket + priority weekend slots
-                  </span>
+
+                <h3>Earned emblems &amp; milestones</h3>
+                <div className="impact-badge-grid">
+                  <div className={`impact-badge-card${tierVisitCount >= 1 ? ' is-earned' : ' is-locked'}`}>
+                    <StewardEmblem variant="first-harvest" size={38} />
+                    <div>
+                      <strong>First Harvest</strong>
+                      <span>{tierVisitCount >= 1 ? 'Earned on your first booking' : 'Book your first farm visit'}</span>
+                    </div>
+                  </div>
+                  <div className={`impact-badge-card${supportedFarmCount >= 1 ? ' is-earned' : ' is-locked'}`}>
+                    <StewardEmblem variant="orchard-supporter" size={38} />
+                    <div>
+                      <strong>Orchard Supporter</strong>
+                      <span>
+                        {supportedFarmCount >= 1
+                          ? `${formatPeso(directFarmerSupport)} direct to growers`
+                          : 'Support your first partner farm'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="impact-badge-card is-current">
+                    <StewardEmblem variant={currentTier.id} size={38} />
+                    <div>
+                      <strong>
+                        Level {currentTier.level} · {currentTier.name}
+                      </strong>
+                      <span>Current Steward rank ({tierVisitCount} {tierVisitCount === 1 ? 'visit' : 'visits'})</span>
+                    </div>
+                  </div>
                 </div>
+
+                <div className="steward-roadmap">
+                  <button
+                    type="button"
+                    className="steward-roadmap__toggle"
+                    aria-expanded={tiersGuideOpen}
+                    onClick={() => setTiersGuideOpen((open) => !open)}
+                  >
+                    <div>
+                      <strong>Steward Tiers &amp; Perks Guide</strong>
+                      <span>How visits unlock all 4 AgriVisit reward levels</span>
+                    </div>
+                    <span className={`steward-roadmap__chevron${tiersGuideOpen ? ' is-open' : ''}`} aria-hidden="true">
+                      <Icon name="chevron" />
+                    </span>
+                  </button>
+
+                  {tiersGuideOpen && (
+                    <ol className="steward-roadmap__list">
+                      {STEWARD_TIERS.map((tier) => {
+                        const isCurrent = tier.id === currentTier.id;
+                        const isUnlocked = tierVisitCount >= tier.minVisits;
+                        const stateLabel = isCurrent
+                          ? 'Current tier'
+                          : isUnlocked
+                            ? 'Unlocked'
+                            : `Unlock at ${tier.minVisits} visits`;
+
+                        return (
+                          <li
+                            key={tier.id}
+                            className={`steward-tier-row${isCurrent ? ' is-current' : isUnlocked ? ' is-unlocked' : ' is-locked'}`}
+                          >
+                            <StewardEmblem variant={tier.id} size={42} />
+                            <div className="steward-tier-row__body">
+                              <div className="steward-tier-row__top">
+                                <strong>
+                                  Level {tier.level}: {tier.name}
+                                </strong>
+                                <span className="steward-tier-row__threshold">{tier.thresholdLabel}</span>
+                              </div>
+                              <p className="steward-tier-row__perk">{tier.perk}</p>
+                            </div>
+                            <span className="steward-tier-row__status">{stateLabel}</span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )}
+                </div>
+
                 <Link
                   className="button button--primary impact-dialog__cta"
                   to="/discovery"

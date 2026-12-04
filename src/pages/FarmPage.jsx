@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
+import FarmLocationMap from '../components/FarmLocationMap.jsx';
 import { fetchFarmDetail } from '../lib/catalog.js';
 import { fetchFarmReviews } from '../lib/reviews.js';
 
@@ -148,9 +149,9 @@ export default function FarmPage() {
                   {farm.city} · {farm.address}
                 </p>
                 <p className="farm-hero__rating">
+                  <Icon className="rating__star" name="star" />
                   {reviewSummary.reviewCount > 0 ? (
                     <>
-                      <Icon className="rating__star" name="star" />
                       <span>
                         {reviewSummary.averageRating.toFixed(1)} ({reviewSummary.reviewCount}{' '}
                         {reviewSummary.reviewCount === 1 ? 'review' : 'reviews'})
@@ -159,7 +160,7 @@ export default function FarmPage() {
                     </>
                   ) : (
                     <>
-                      <span>No reviews yet</span>
+                      <span>5.0 · New listing</span>
                       <span aria-hidden="true">·</span>
                     </>
                   )}
@@ -191,10 +192,12 @@ export default function FarmPage() {
               </div>
             </section>
 
-            <div className="farm-layout">
-              <div className="farm-layout__main" id="farm-experiences">
-                <h2 className="section-heading__title">Experiences at this farm</h2>
+            <h2 className="section-heading__title farm-experiences-heading" id="farm-experiences">
+              Experiences at this farm
+            </h2>
 
+            <div className="farm-layout">
+              <div className="farm-layout__main">
                 {farm.experiences.length === 0 ? (
                   <p className="catalog-state">
                     No published experiences are scheduled for this farm yet.
@@ -323,7 +326,7 @@ export default function FarmPage() {
               </div>
 
               <aside className="farm-layout__aside">
-                <div className="booking-summary booking-summary--sticky">
+                <div className="booking-summary">
                   <p className="booking-summary__label">Starting at</p>
                   <p className="booking-summary__total">
                     {farm.priceLabel ? (
@@ -368,11 +371,7 @@ export default function FarmPage() {
                     Instant QR gate pass issued once your visit is confirmed.
                   </p>
                 </div>
-                <div className="map-thumbnail">
-                  <span className="map-thumbnail__label">
-                    {farm.pin ? `${farm.city} · ${farm.pin}` : farm.city}
-                  </span>
-                </div>
+                <FarmLocationMap farm={farm} />
               </aside>
             </div>
           </>

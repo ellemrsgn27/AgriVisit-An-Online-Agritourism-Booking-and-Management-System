@@ -544,17 +544,20 @@ export default function DiscoveryPage() {
                       <div className="farm-result-information">
                         <div className="farm-result-information__topline">
                           <p className="farm-result-information__category">{farm.displayCategory}</p>
-                          <p className="rating">
+                          <p className={`rating rating--card${farm.reviewCount === 0 ? ' rating--new' : ''}`}>
+                            <Icon className="rating__star" name="star" />
                             {farm.reviewCount > 0 ? (
                               <>
-                                <Icon className="rating__star" name="star" />
-                                {farm.averageRating.toFixed(1)} ({farm.reviewCount})
+                                <span className="rating__score">{farm.averageRating.toFixed(1)}</span>
+                                <span className="rating__count">
+                                  ({farm.reviewCount}{' '}
+                                  {farm.reviewCount === 1 ? 'review' : 'reviews'})
+                                </span>
                               </>
                             ) : (
                               <>
-                                <Icon className="rating__star" name="leaf-check" />
-                                New &middot; {farm.experienceCount}{' '}
-                                {farm.experienceCount === 1 ? 'experience' : 'experiences'}
+                                <span className="rating__score">5.0</span>
+                                <span className="rating__count">&middot; New listing</span>
                               </>
                             )}
                           </p>

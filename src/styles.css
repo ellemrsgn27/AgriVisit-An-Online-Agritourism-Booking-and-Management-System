@@ -9185,3 +9185,575 @@ button.button--primary:disabled,
   color: var(--color-danger);
 }
 
+/* Discovery Gold Star Rating Badges */
+.rating__star {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: #e59e1b;
+}
+
+[data-theme="dark"] .rating__star {
+  color: #f6bd41;
+}
+
+.rating--card {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid rgba(229, 158, 27, 0.28);
+  border-radius: 999px;
+  background: rgba(229, 158, 27, 0.1);
+  font-size: 12.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .rating--card {
+  border-color: rgba(246, 189, 65, 0.28);
+  background: rgba(246, 189, 65, 0.12);
+}
+
+.rating--card .rating__score {
+  font-weight: 800;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.rating--card .rating__count {
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+/* Farm Detail Page — Flush Alignment & Sticky Sidebar */
+.farm-experiences-heading {
+  margin: 8px 0 0;
+  scroll-margin-top: calc(var(--header-height, 88px) + 20px);
+}
+
+.farm-layout {
+  align-items: start;
+}
+
+.farm-layout__aside {
+  position: sticky;
+  top: calc(var(--header-height, 88px) + 16px);
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+@media (max-width: 960px) {
+  .farm-layout__aside {
+    position: static;
+  }
+}
+
+/* Interactive Leaflet Farm Location Map Card */
+.farm-location-map {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.farm-location-map__frame {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  overflow: hidden;
+  background: var(--color-map);
+}
+
+.farm-location-map__canvas {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+[data-theme="dark"] .farm-location-map .leaflet-tile-pane {
+  filter: brightness(0.76) contrast(1.06) saturate(0.84) hue-rotate(-8deg);
+}
+
+.farm-location-map .leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--color-ink-muted);
+  font-size: 10px;
+  padding: 1px 6px;
+}
+
+[data-theme="dark"] .farm-location-map .leaflet-control-attribution {
+  background: rgba(15, 27, 21, 0.8);
+  color: var(--color-ink-muted);
+}
+
+.farm-location-map .leaflet-control-attribution a {
+  color: inherit;
+}
+
+.farm-location-map__controls {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 420;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.farm-location-map__ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--popover-bg);
+  color: var(--color-ink);
+  box-shadow: 0 4px 12px rgba(17, 29, 23, 0.14);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.farm-location-map__ctrl-btn:hover {
+  border-color: var(--color-brand);
+  background: var(--color-surface);
+  transform: translateY(-1px);
+}
+
+.farm-location-map__ctrl-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.farm-location-map__marker-wrap {
+  background: transparent;
+  border: 0;
+}
+
+.farm-location-map__marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 36px;
+  height: 46px;
+}
+
+.farm-location-map__marker-head {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--color-accent);
+  color: #ffffff;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 8px 18px rgba(17, 29, 23, 0.32);
+}
+
+.farm-location-map__marker-head svg {
+  width: 16px;
+  height: 16px;
+  transform: rotate(45deg);
+}
+
+.farm-location-map__marker-pulse {
+  position: absolute;
+  bottom: 2px;
+  width: 14px;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(17, 29, 23, 0.28);
+  filter: blur(1px);
+}
+
+.farm-location-map__popup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-body);
+}
+
+.farm-location-map__popup strong {
+  font-size: 13px;
+  color: #111d17;
+}
+
+.farm-location-map__popup span {
+  font-size: 11.5px;
+  color: #4a554d;
+}
+
+.farm-location-map__caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--color-border-soft);
+  background: var(--color-surface);
+}
+
+.farm-location-map__caption-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.farm-location-map__place {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.farm-location-map__coords {
+  font-size: 11.5px;
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.farm-location-map__directions {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  color: var(--color-brand-text);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.farm-location-map__directions:hover {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+}
+
+/* Bookings Page — Upgraded Impact Micro-Explanations, SVG Emblems & Steward Roadmap */
+.farm-impact__subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-ink-muted);
+}
+
+.farm-impact__micro {
+  display: block;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--color-border-soft);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--color-ink-muted);
+}
+
+.farm-impact__tier-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.farm-impact__tier-head h3 {
+  margin: 0;
+}
+
+.farm-impact__tier-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.farm-impact__tier-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.farm-impact__tier-copy {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.steward-emblem {
+  flex: none;
+  display: block;
+  filter: drop-shadow(0 2px 5px rgba(17, 29, 23, 0.14));
+}
+
+.farm-impact__tier-badge--seedling {
+  border-color: rgba(45, 122, 79, 0.3);
+  background: rgba(45, 122, 79, 0.12);
+  color: #1c5e3a;
+}
+
+.farm-impact__tier-badge--harvester {
+  border-color: rgba(217, 107, 39, 0.32);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.farm-impact__tier-badge--steward {
+  border-color: rgba(23, 56, 40, 0.34);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+}
+
+.farm-impact__tier-badge--patron {
+  border-color: rgba(184, 131, 24, 0.42);
+  background: rgba(235, 185, 62, 0.18);
+  color: #7d5607;
+}
+
+[data-theme="dark"] .farm-impact__tier-badge--seedling {
+  background: rgba(110, 231, 168, 0.14);
+  color: #8ad3ab;
+}
+
+[data-theme="dark"] .farm-impact__tier-badge--patron {
+  background: rgba(246, 189, 65, 0.18);
+  color: #f6c967;
+}
+
+.impact-badge-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.impact-badge-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface-subtle);
+  min-width: 0;
+}
+
+.impact-badge-card.is-current {
+  border-color: rgba(217, 107, 39, 0.42);
+  background: linear-gradient(160deg, rgba(217, 107, 39, 0.08) 0%, var(--color-surface-subtle) 100%);
+}
+
+.impact-badge-card.is-locked {
+  opacity: 0.65;
+  border-style: dashed;
+}
+
+.impact-badge-card > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.impact-badge-card strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+  line-height: 1.25;
+}
+
+.impact-badge-card span {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--color-ink-muted);
+}
+
+.steward-roadmap {
+  margin-top: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface-subtle);
+  overflow: hidden;
+}
+
+.steward-roadmap__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 14px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.steward-roadmap__toggle > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.steward-roadmap__toggle strong {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--color-brand-text);
+}
+
+.steward-roadmap__toggle span {
+  font-size: 12.5px;
+  color: var(--color-ink-muted);
+}
+
+.steward-roadmap__chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  color: var(--color-ink-muted);
+  transition: transform 200ms ease;
+}
+
+.steward-roadmap__chevron svg {
+  width: 15px;
+  height: 15px;
+}
+
+.steward-roadmap__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.steward-roadmap__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0 14px 14px;
+  list-style: none;
+}
+
+.steward-tier-row {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.steward-tier-row.is-current {
+  border-color: rgba(217, 107, 39, 0.5);
+  box-shadow: 0 4px 14px rgba(217, 107, 39, 0.12);
+}
+
+.steward-tier-row.is-locked {
+  background: var(--color-surface-soft);
+}
+
+.steward-tier-row.is-locked .steward-emblem {
+  opacity: 0.72;
+}
+
+.steward-tier-row__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.steward-tier-row__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.steward-tier-row__top strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--color-ink);
+}
+
+.steward-tier-row__threshold {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border-soft);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-ink-muted);
+}
+
+.steward-tier-row__perk {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-ink-soft);
+}
+
+.steward-tier-row__status {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.steward-tier-row.is-current .steward-tier-row__status {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.steward-tier-row.is-unlocked .steward-tier-row__status {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.steward-tier-row.is-locked .steward-tier-row__status {
+  background: var(--color-surface-muted);
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 680px) {
+  .impact-badge-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .steward-tier-row {
+    grid-template-columns: 38px minmax(0, 1fr);
+  }
+
+  .steward-tier-row__status {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+

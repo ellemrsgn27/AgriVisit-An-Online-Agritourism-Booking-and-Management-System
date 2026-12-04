@@ -5,16 +5,16 @@ import './StoryPage.css';
 
 const IMPACT_METRICS = [
   {
-    value: '82 + NCR',
-    label: 'Provinces & Metro Manila mapped nationwide',
+    value: '82 Provinces + NCR',
+    label: 'Mapped nationwide across Luzon, Visayas, and Mindanao',
   },
   {
-    value: '92% Direct',
-    label: 'Of every booking goes straight to partner growers',
+    value: '92% Direct to Growers',
+    label: 'Of every booking goes straight to partner farms and families',
   },
   {
-    value: 'QR Verified',
-    label: 'Instant slot reservations & gate check-ins',
+    value: 'QR Verified Passes',
+    label: 'Instant slot reservations and smooth gate check-ins',
   },
 ];
 

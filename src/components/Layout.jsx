@@ -91,14 +91,16 @@ export default function Layout({ children }) {
                   <button className="account-actions__link" type="button" onClick={handleSignOut}>
                     Log out
                   </button>
-                  <Link
-                    className="visitor-avatar"
-                    to={avatarTarget}
-                    aria-label={account ? `${account.first_name} ${account.last_name}` : 'Account'}
-                    onClick={() => setOpen(false)}
-                  >
-                    {initials}
-                  </Link>
+                  {account && (
+                    <Link
+                      className="visitor-avatar"
+                      to={avatarTarget}
+                      aria-label={`${account.first_name} ${account.last_name}`.trim() || 'Account'}
+                      onClick={() => setOpen(false)}
+                    >
+                      {initials}
+                    </Link>
+                  )}
                 </>
               ) : (
                 <>
@@ -108,9 +110,6 @@ export default function Layout({ children }) {
                   <span className="account-actions__divider" aria-hidden="true"></span>
                   <Link className="account-actions__link" to="/login" onClick={() => setOpen(false)}>
                     Log in
-                  </Link>
-                  <Link className="visitor-avatar" to="/register/tourist" aria-label="Create an account" onClick={() => setOpen(false)}>
-                    AM
                   </Link>
                 </>
               )}
