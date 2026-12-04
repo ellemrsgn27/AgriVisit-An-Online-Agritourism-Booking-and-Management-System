@@ -279,18 +279,30 @@
 .reg-button--primary {
   border: none;
   background-color: var(--color-accent);
-  color: var(--color-on-accent);
+  color: #ffffff;
   font-weight: 600;
   box-shadow: var(--shadow-cta);
 }
 
 .reg-button--primary:hover {
   background-color: var(--color-accent-hover);
+  color: #ffffff;
   transform: translateY(-1px);
+}
+
+.reg-button--primary:focus-visible,
+.reg-button--primary:active,
+.reg-button--primary:disabled {
+  color: #ffffff;
 }
 
 .reg-button--primary:active {
   transform: translateY(1px);
+}
+
+.reg-button--primary svg {
+  color: #ffffff;
+  stroke: currentColor;
 }
 
 .reg-button--ghost {

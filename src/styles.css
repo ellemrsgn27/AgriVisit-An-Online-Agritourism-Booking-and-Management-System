@@ -5148,7 +5148,7 @@ body.is-console .service-footer {
   padding: 0 26px;
   border-radius: 12px;
   background-color: var(--color-accent);
-  color: var(--color-on-accent);
+  color: #ffffff;
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.01em;
@@ -5162,17 +5162,24 @@ body.is-console .service-footer {
 
 .button--primary:hover {
   background-color: var(--color-accent-hover);
+  color: #ffffff;
   box-shadow: 0 6px 20px rgba(217, 107, 39, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.32);
   transform: translateY(-1px);
 }
 
+.button--primary:focus-visible {
+  color: #ffffff;
+}
+
 .button--primary:active {
+  color: #ffffff;
   transform: scale(0.98);
   box-shadow: 0 1px 0 rgba(120, 52, 12, 0.3);
 }
 
 .button--primary::after {
   content: "\2192";
+  color: #ffffff;
   font-weight: 700;
   font-size: 15px;
   line-height: 1;
@@ -5181,6 +5188,7 @@ body.is-console .service-footer {
 }
 
 .button--primary:hover::after {
+  color: #ffffff;
   transform: translateX(3px);
 }
 
@@ -8454,5 +8462,126 @@ button.agri-guests__pill.is-active {
   }
 }
 
+/* ==========================================================================
+   Terracotta Primary CTA Contrast Enforcement (Light & Dark Modes)
+   ========================================================================== */
 
+:where(
+  .button--primary,
+  a.button--primary,
+  button.button--primary,
+  .btn-primary,
+  .search-submit,
+  .cta-primary,
+  .discovery-filters__submit,
+  .price-rating-panel__apply,
+  .home-search__submit,
+  .home-search .home-search__submit,
+  .home-hero__actions .button--primary,
+  .auth-form-panel .button--primary,
+  .experience-card__cta,
+  .booking-summary__cta,
+  .booking-pass__download,
+  .avi-drawer__send
+),
+:where(
+  .button--primary,
+  a.button--primary,
+  button.button--primary,
+  .btn-primary,
+  .search-submit,
+  .cta-primary,
+  .discovery-filters__submit,
+  .price-rating-panel__apply,
+  .home-search__submit,
+  .home-search .home-search__submit,
+  .home-hero__actions .button--primary,
+  .auth-form-panel .button--primary,
+  .experience-card__cta,
+  .booking-summary__cta,
+  .booking-pass__download,
+  .avi-drawer__send
+):where(:hover, :focus, :focus-visible, :active, :disabled) {
+  color: #ffffff;
+}
 
+.button--primary,
+a.button--primary,
+button.button--primary,
+.discovery-filters__submit,
+.price-rating-panel__apply,
+.home-search__submit,
+.home-search .home-search__submit,
+.home-hero__actions .button--primary,
+.auth-form-panel .button--primary,
+.experience-card__cta,
+.booking-summary__cta,
+.booking-pass__download,
+.avi-drawer__send {
+  color: #ffffff;
+}
+
+.button--primary:hover,
+.button--primary:focus,
+.button--primary:focus-visible,
+.button--primary:active,
+.button--primary:disabled,
+a.button--primary:hover,
+a.button--primary:focus,
+a.button--primary:focus-visible,
+a.button--primary:active,
+button.button--primary:hover,
+button.button--primary:focus,
+button.button--primary:focus-visible,
+button.button--primary:active,
+button.button--primary:disabled,
+.discovery-filters__submit:hover,
+.discovery-filters__submit:focus-visible,
+.discovery-filters__submit:active,
+.price-rating-panel__apply:hover,
+.price-rating-panel__apply:focus-visible,
+.price-rating-panel__apply:active,
+.home-search__submit:hover,
+.home-search__submit:focus-visible,
+.home-search__submit:active,
+.home-hero__actions .button--primary:hover,
+.home-hero__actions .button--primary:focus-visible,
+.home-hero__actions .button--primary:active,
+.auth-form-panel .button--primary:hover,
+.auth-form-panel .button--primary:focus-visible,
+.auth-form-panel .button--primary:active,
+.auth-form-panel .button--primary:disabled,
+.experience-card__cta:hover,
+.experience-card__cta:focus-visible,
+.booking-summary__cta:hover,
+.booking-summary__cta:focus-visible,
+.booking-summary__cta:disabled,
+.booking-pass__download:hover,
+.booking-pass__download:focus-visible,
+.booking-pass__download:active,
+.avi-drawer__send:hover,
+.avi-drawer__send:focus-visible,
+.avi-drawer__send:disabled {
+  color: #ffffff;
+}
+
+.button--primary svg,
+.discovery-filters__submit svg,
+.price-rating-panel__apply svg,
+.home-search__submit svg,
+.home-hero__actions .button--primary svg,
+.auth-form-panel .button--primary svg,
+.experience-card__cta svg,
+.booking-summary__cta svg,
+.booking-pass__download svg,
+.avi-drawer__send svg {
+  color: #ffffff;
+  stroke: currentColor;
+}
+
+.button--primary::after,
+.button--primary:hover::after,
+.button--primary:focus-visible::after,
+.button--primary:active::after {
+  color: #ffffff;
+}

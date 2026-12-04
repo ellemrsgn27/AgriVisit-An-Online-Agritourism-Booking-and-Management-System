@@ -272,6 +272,7 @@
 .admin-signin .admin-button--primary {
   border-color: var(--color-accent);
   background-color: var(--color-accent);
+  color: #ffffff;
   font-weight: 800;
   box-shadow: var(--shadow-cta);
 }
@@ -279,6 +280,18 @@
 .admin-signin .admin-button--primary:hover {
   border-color: var(--color-accent-hover);
   background-color: var(--color-accent-hover);
+  color: #ffffff;
+}
+
+.admin-signin .admin-button--primary:focus-visible,
+.admin-signin .admin-button--primary:active,
+.admin-signin .admin-button--primary:disabled {
+  color: #ffffff;
+}
+
+.admin-signin .admin-button--primary svg {
+  color: #ffffff;
+  stroke: currentColor;
 }
 
 .admin-signin__footer {

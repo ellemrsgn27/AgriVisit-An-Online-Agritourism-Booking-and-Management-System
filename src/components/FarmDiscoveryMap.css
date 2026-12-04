@@ -169,7 +169,7 @@
   padding: 7px 12px;
   border-radius: 8px;
   background-color: var(--color-accent);
-  color: var(--color-on-accent) !important;
+  color: #ffffff !important;
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
@@ -177,8 +177,10 @@
   transition: background-color 160ms ease;
 }
 
-.farm-map-popup__link:hover {
+.farm-map-popup__link:hover,
+.farm-map-popup__link:focus-visible {
   background-color: var(--color-accent-hover);
+  color: #ffffff !important;
 }
 
 .farm-discovery-map__controls {

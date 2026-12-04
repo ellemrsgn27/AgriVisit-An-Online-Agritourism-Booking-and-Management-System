@@ -774,8 +774,25 @@
 .admin-panel__head .admin-pill--pending { border-color: rgba(217,107,39,.35); background: var(--color-accent-soft); color: var(--color-accent-ink); }
 .admin-actions { align-items: center; gap: 12px; flex-wrap: wrap; }
 .admin-intro .admin-actions { flex-wrap: nowrap; }
-.admin-button--primary { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
-.admin-button--primary:hover { border-color: var(--color-accent-hover); background: var(--color-accent-hover); }
+.admin-button--primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+}
+.admin-button--primary:hover {
+  border-color: var(--color-accent-hover);
+  background: var(--color-accent-hover);
+  color: #ffffff;
+}
+.admin-button--primary:focus-visible,
+.admin-button--primary:active,
+.admin-button--primary:disabled {
+  color: #ffffff;
+}
+.admin-button--primary svg {
+  color: #ffffff;
+  stroke: currentColor;
+}
 .admin-button--destructive { border-color: #C94A38; background: #C94A38; color: #fff; }
 .admin-button--destructive:hover { border-color: #ac392b; background: #ac392b; }
 .admin-field select, .admin-field input, .admin-field textarea { border: 1px solid var(--color-border); border-radius: 8px; }

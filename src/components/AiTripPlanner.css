@@ -285,19 +285,26 @@
   padding: 9px 14px;
   border-radius: var(--radius-lg);
   background: var(--color-accent);
-  color: #fff;
+  color: #ffffff;
   font-size: 0.86rem;
   font-weight: 600;
   text-decoration: none;
   box-shadow: var(--shadow-cta);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease, box-shadow 180ms ease;
 }
-.aitp-book:hover {
+.aitp-book:hover,
+.aitp-book:focus-visible,
+.aitp-book:active {
+  color: #ffffff;
   filter: brightness(1.06);
   transform: translateY(-1px);
 }
 .aitp-book:active {
   transform: scale(0.98);
+}
+.aitp-book svg {
+  color: #ffffff;
+  stroke: currentColor;
 }
 
 .aitp-chips { display: flex; flex-wrap: wrap; gap: 8px; }

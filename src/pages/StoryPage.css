@@ -477,15 +477,26 @@
 .our-story__growers-copy .our-story__button--outline {
   border: 1px solid var(--color-accent);
   background: var(--color-accent);
-  color: var(--color-on-accent);
+  color: #ffffff;
   box-shadow: var(--shadow-cta);
 }
 
 .our-story__button--solid:hover,
-.our-story__growers-copy .our-story__button--outline:hover {
+.our-story__growers-copy .our-story__button--outline:hover,
+.our-story__button--solid:focus-visible,
+.our-story__growers-copy .our-story__button--outline:focus-visible,
+.our-story__button--solid:active,
+.our-story__growers-copy .our-story__button--outline:active {
   background: var(--color-accent-hover);
+  color: #ffffff;
   box-shadow: var(--shadow-cta);
   transform: translateY(-1px);
+}
+
+.our-story__button--solid svg,
+.our-story__growers-copy .our-story__button--outline svg {
+  color: #ffffff;
+  stroke: currentColor;
 }
 
 .our-story__button--outline {
