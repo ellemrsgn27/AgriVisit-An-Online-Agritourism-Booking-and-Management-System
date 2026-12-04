@@ -49,18 +49,6 @@ npm run preview
 
 ---
 
-## Unfinished Screens
-
-These screens still need work before the app is complete:
-
-- **Public pages** (Home, Discovery, Experiences, Farm, Checkout, Bookings): still use their own sample data, not the data layer.
-- **Sign-in and sign-up** (Login, Tourist Register, Owner Register, Admin Sign-In, Pending Approval): not yet connected to real accounts.
-- **Owner farm registration:** the farm location pin is a read-only placeholder.
-- **Owner QR check-in:** only a typed ticket code, no camera scan yet.
-- **Checkout:** the payment choice is not connected to a real payment.
-- **Admin settings:** password and activity note fields need saving logic.
-
----
 
 ## Table of Contents
 
@@ -69,12 +57,13 @@ These screens still need work before the app is complete:
 3. [Key Features](#key-features)
 4. [Core Modules](#core-modules)
 5. [User Roles](#user-roles)
-6. [Technology Stack](#tech-stack)
-7. [UML Diagram](#uml-diagram)
-8. [Flowchart](#flowchart)
-9. [Developers](#developers)
-10. [License](#license)
-11. [Acknowledgements](#acknowledgements)
+6. [AI Inegration](#ai-integration)
+7. [Technology Stack](#tech-stack)
+8. [UML Diagram](#uml-diagram)
+9. [Flowchart](#flowchart)
+10. [Developers](#developers)
+11. [License](#license)
+12. [Acknowledgements](#acknowledgements)
 
 ---
 
@@ -177,6 +166,23 @@ Oversee and manage the entire AgriVisit platform to ensure that all system activ
 
 ---
 
+## AI Integration
+
+AgriVisit includes a built-in **AI Trip Planner** (`src/components/AiTripPlanner.jsx`) designed to help tourists discover approved agritourism farms, compare activities within their budget, and jump straight into booking available experience slots.
+
+### Key Capabilities
+- **Catalog-Grounded Recommendations:** Fetches live approved farms, published experiences, categories, and open time slots via `src/lib/catalog.js` so suggestions are strictly grounded in real database inventory—preventing fabricated farms or unavailable schedules.
+- **Natural-Language Itinerary & Budget Matching:** Tourists can ask open-ended questions (e.g., *"Plan a half-day fruit-picking trip in Batangas for 3 guests under ₱2,000"*) and receive tailored farm and experience pairings with brief explanations.
+- **One-Click Checkout Handoff:** Each recommended experience renders an interactive action card linking directly to `/checkout?farmId=<id>&experienceId=<id>&slotId=<id>`, pre-filling the checkout workflow with zero extra steps.
+- **Graceful Local Fallback:** If `VITE_GEMINI_API_KEY` is omitted, offline, or rate-limited, the component automatically falls back to deterministic local keyword, category, and budget filtering over the live catalog so recommendations remain functional at all times.
+
+### Configuration
+Add your Google AI Studio API key to your local environment file (`.env.local` in the project root, matching `vite.config.js` `envDir: '..'`):
+
+<br>
+
+---
+
 ## Technology Stack
 
 | Technology | Purpose |
@@ -187,6 +193,7 @@ Oversee and manage the entire AgriVisit platform to ensure that all system activ
 | Visual Studio Code | Used as the primary code editor for developing and managing the project files. |
 | Figma | Used for designing the user interface (UI), creating wireframes, and developing website prototypes. |
 | GitHub | Used for source code hosting, project collaboration, and repository management. |
+| Antigravity | Used for agentic AI-assisted coding, codebase inspection, and automated development workflows. |
 
 <br>
 
