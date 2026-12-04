@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
+import BrandLogo from '../components/BrandLogo.jsx';
 import {
   formatAuthError,
   getDefaultRouteForAccount,
@@ -135,6 +136,7 @@ export default function LoginPage() {
           </aside>
 
           <section className="auth-form-panel">
+            <BrandLogo size="sm" showTagline className="auth-brand" />
             <h1 className="auth-form-panel__heading">Welcome back.</h1>
             <p className="auth-form-panel__text">Log in to pick up where you left off.</p>
 

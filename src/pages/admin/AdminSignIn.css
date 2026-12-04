@@ -17,12 +17,7 @@
 .admin-brand--light {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: #355e43;
-  font-family: var(--font-display, Georgia, serif);
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -1px;
+  text-decoration: none;
 }
 
 .admin-signin__body {

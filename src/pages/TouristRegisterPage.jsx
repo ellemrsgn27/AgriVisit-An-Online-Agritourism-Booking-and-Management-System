@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import BrandLogo from '../components/BrandLogo.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
 import '../register.css';
 
@@ -80,6 +81,7 @@ export default function TouristRegisterPage() {
           </aside>
 
           <section className="reg-panel">
+            <BrandLogo size="sm" showTagline className="auth-brand" />
             <p className="reg-panel__eyebrow">Tourist registration</p>
             <h1 className="reg-panel__heading">Create a tourist account</h1>
             <p className="reg-panel__text">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
+import BrandLogo from '../../components/BrandLogo.jsx';
 import { formatAuthError, useAuth } from '../../context/AuthContext.jsx';
 import '../../components/AdminLayout.css';
 import './AdminSignIn.css';
@@ -53,9 +54,8 @@ export default function AdminSignInPage() {
   return (
     <div className="admin-signin">
       <header className="admin-signin__top">
-        <NavLink className="admin-brand admin-brand--light" to="/">
-          <Icon name="sprout" className="admin-brand__mark" />
-          <span>AgriVisit</span>
+        <NavLink className="admin-brand admin-brand--light" to="/" aria-label="AgriVisit home">
+          <BrandLogo size="md" showTagline />
         </NavLink>
       </header>
 

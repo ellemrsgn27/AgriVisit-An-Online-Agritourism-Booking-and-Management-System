@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import Icon from './Icon.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings, Sun, Moon } from 'lucide-react';
 import './AdminLayout.css';
 
@@ -33,9 +34,8 @@ export default function AdminLayout({ title, crumb, children }) {
   return (
     <div className="admin">
       <aside className="admin-sidebar">
-        <NavLink className="admin-brand" to="/">
-          <Icon name="sprout" className="admin-brand__mark" />
-          <span>AgriVisit</span>
+        <NavLink className="admin-brand" to="/" aria-label="AgriVisit home">
+          <BrandLogo size="md" tone="light" showTagline />
         </NavLink>
 
         <div className="admin-identity">

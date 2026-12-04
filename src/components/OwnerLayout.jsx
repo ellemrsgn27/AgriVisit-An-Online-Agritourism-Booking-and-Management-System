@@ -5,6 +5,7 @@ import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import { fetchOwnerWorkspace } from '../lib/owner.js';
 import { computeRatingSummary, fetchFarmReviews } from '../lib/reviews.js';
 import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon, LogOut } from 'lucide-react';
 
 const navIcons = {
@@ -113,8 +114,8 @@ export default function OwnerLayout({ title, children }) {
   return (
     <section className="console" aria-label="Farm owner workspace">
       <aside className="console-sidebar">
-        <NavLink className="brand brand--console" to="/">
-          <span className="brand__wordmark">AgriVisit</span>
+        <NavLink className="brand brand--console" to="/" aria-label="AgriVisit home">
+          <BrandLogo size="md" showTagline />
         </NavLink>
 
         <nav className="console-navigation" aria-label="Owner workspace">

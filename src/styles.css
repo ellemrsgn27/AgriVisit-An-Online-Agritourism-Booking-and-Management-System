@@ -8302,4 +8302,157 @@ button.agri-guests__pill.is-active {
   opacity: 0.85;
 }
 
+/* ==========================================================================
+   AgriVisit BrandLogo Lockup & Footer Brand
+   ========================================================================== */
+
+.agrivisit-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  text-decoration: none;
+}
+
+.agrivisit-brand--sm {
+  gap: 8px;
+}
+
+.agrivisit-brand--lg {
+  gap: 12px;
+}
+
+.agrivisit-brand__emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px rgba(17, 29, 23, 0.16);
+  transition: transform 200ms var(--ease-spring),
+    box-shadow 200ms var(--ease-spring);
+}
+
+.agrivisit-brand__emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.brand:hover .agrivisit-brand__emblem,
+.admin-brand:hover .agrivisit-brand__emblem,
+.agrivisit-brand:hover .agrivisit-brand__emblem {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(23, 56, 40, 0.24),
+    0 0 0 2px rgba(232, 122, 62, 0.26);
+}
+
+[data-theme="dark"] .brand:hover .agrivisit-brand__emblem,
+[data-theme="dark"] .admin-brand:hover .agrivisit-brand__emblem,
+[data-theme="dark"] .agrivisit-brand:hover .agrivisit-brand__emblem {
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42),
+    0 0 0 2px rgba(238, 132, 73, 0.34);
+}
+
+.agrivisit-brand__lockup {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.agrivisit-brand__wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 25px;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.agrivisit-brand--sm .agrivisit-brand__wordmark {
+  font-size: 20px;
+}
+
+.agrivisit-brand--lg .agrivisit-brand__wordmark {
+  font-size: 31px;
+}
+
+.agrivisit-brand__agri {
+  color: #142e21;
+}
+
+.agrivisit-brand__visit {
+  color: #d96627;
+}
+
+[data-theme="dark"] .agrivisit-brand__agri,
+.agrivisit-brand--light .agrivisit-brand__agri,
+.admin-sidebar .agrivisit-brand__agri {
+  color: #f2f7f4;
+}
+
+[data-theme="dark"] .agrivisit-brand__visit,
+.agrivisit-brand--light .agrivisit-brand__visit,
+.admin-sidebar .agrivisit-brand__visit {
+  color: #ee8449;
+}
+
+.agrivisit-brand__tagline {
+  font-family: var(--font-body);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--color-ink-muted);
+}
+
+.agrivisit-brand--lg .agrivisit-brand__tagline {
+  font-size: 10.5px;
+}
+
+.agrivisit-brand--light .agrivisit-brand__tagline,
+.admin-sidebar .agrivisit-brand__tagline {
+  color: rgba(242, 247, 244, 0.72);
+}
+
+.auth-brand {
+  align-self: flex-start;
+  margin-bottom: 2px;
+}
+
+.service-footer__brand {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.service-footer__copy {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink-muted);
+}
+
+@media (max-width: 720px) {
+  .agrivisit-brand--md .agrivisit-brand__wordmark {
+    font-size: 22px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agrivisit-brand__emblem {
+    transition: none !important;
+  }
+
+  .brand:hover .agrivisit-brand__emblem,
+  .admin-brand:hover .agrivisit-brand__emblem,
+  .agrivisit-brand:hover .agrivisit-brand__emblem {
+    transform: none !important;
+  }
+}
+
+
 

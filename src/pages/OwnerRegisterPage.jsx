@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import BrandLogo from '../components/BrandLogo.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
 import { PROVINCES, saveOwnerFarm } from '../lib/owner.js';
 import {
@@ -262,6 +263,7 @@ export default function OwnerRegisterPage() {
           </aside>
 
           <section className="reg-panel">
+            <BrandLogo size="sm" showTagline className="auth-brand" />
             <p className="reg-panel__eyebrow">Farm owner registration</p>
             <h1 className="reg-panel__heading">Register your farm</h1>
             <p className="reg-panel__text">

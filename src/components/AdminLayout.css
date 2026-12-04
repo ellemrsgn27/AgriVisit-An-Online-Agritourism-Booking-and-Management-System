@@ -15,22 +15,9 @@
 }
 
 .admin-brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  color: #fff;
-}
-
-.admin-brand__mark {
-  width: 29px;
-  height: 29px;
-}
-
-.admin-brand span {
-  font-family: var(--font-display, Georgia, serif);
-  font-size: 26px;
-  font-weight: 600;
-  letter-spacing: -1px;
+  text-decoration: none;
 }
 
 .admin-identity {

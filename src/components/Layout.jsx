@@ -8,6 +8,7 @@ import {
   useAuth,
 } from '../context/AuthContext.jsx';
 import Icon from './Icon.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import '../layout.css';
 
 export default function Layout({ children }) {
@@ -38,8 +39,7 @@ export default function Layout({ children }) {
       <header className="site-header">
         <div className="site-header__inner">
           <Link className="brand" to="/" aria-label="AgriVisit home">
-            <Icon className="brand__mark" name="sprout" />
-            <span className="brand__wordmark">AgriVisit</span>
+            <BrandLogo size="md" />
           </Link>
 
           <nav
@@ -139,6 +139,24 @@ export default function Layout({ children }) {
       </header>
 
       <main id="main">{children}</main>
+
+      <footer className="service-footer">
+        <div className="service-footer__brand">
+          <Link className="brand" to="/" aria-label="AgriVisit home">
+            <BrandLogo size="sm" showTagline />
+          </Link>
+          <p className="service-footer__copy">
+            &copy; {new Date().getFullYear()} AgriVisit &middot; Verified Philippine farm stays &amp; tours.
+          </p>
+        </div>
+        <nav className="service-footer__links" aria-label="Footer">
+          <Link to="/discovery">Explore farms</Link>
+          <Link to="/experiences">Experiences</Link>
+          <Link to="/story">Our story</Link>
+          <Link to="/register/owner">Register your farm</Link>
+        </nav>
+      </footer>
+
       <AiTripPlanner />
     </>
   );
