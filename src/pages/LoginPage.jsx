@@ -158,9 +158,9 @@ export default function LoginPage() {
 
   return (
     <Layout>
-      <div className="auth-shell">
-        <div className="auth-split">
-          <aside className="auth-story">
+      <div className="auth-shell auth-shell--login">
+        <div className="auth-split auth-split--login">
+          <aside className="auth-story auth-story--login">
             <img
               className="auth-story__photo"
               src="/images/story/farm-landscape.jpg"
