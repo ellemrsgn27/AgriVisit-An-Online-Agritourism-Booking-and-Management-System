@@ -168,7 +168,7 @@ Oversee and manage the entire AgriVisit platform to ensure that all system activ
 
 ## AI Integration
 
-AgriVisit includes a built-in **AI Trip Planner** (`src/components/AiTripPlanner.jsx`) designed to help tourists discover approved agritourism farms, compare activities within their budget, and jump straight into booking available experience slots.
+AgriVisit includes a built-in **AI Trip Planner** (`src/components/AiTripPlanner.jsx`) named **AVI** designed to help tourists discover approved agritourism farms, compare activities within their budget, and jump straight into booking available experience slots.
 
 ### Key Capabilities
 - **Catalog-Grounded Recommendations:** Fetches live approved farms, published experiences, categories, and open time slots via `src/lib/catalog.js` so suggestions are strictly grounded in real database inventory—preventing fabricated farms or unavailable schedules.
