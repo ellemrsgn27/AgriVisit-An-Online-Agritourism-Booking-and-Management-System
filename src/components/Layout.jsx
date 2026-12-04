@@ -139,7 +139,7 @@ export default function Layout({ children }) {
       </header>
 
       <main id="main">{children}</main>
-      <AiTripPlanner /> 
-</>
+      <AiTripPlanner />
+    </>
   );
 }

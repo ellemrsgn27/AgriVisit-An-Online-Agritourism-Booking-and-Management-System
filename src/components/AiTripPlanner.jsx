@@ -58,10 +58,18 @@ const STOPWORDS = new Set([
 /* ------------------------------------------------------------------ */
 
 function slotsLeftOf(s) {
-  const direct = [s.slots_left, s.spots_left, s.available_slots, s.available_spots, s.remaining]
-    .find((v) => v !== undefined && v !== null);
+  const direct = [
+    s.slotsLeft,
+    s.slots_left,
+    s.spots_left,
+    s.available_slots,
+    s.available_spots,
+    s.remaining,
+  ].find((v) => v !== undefined && v !== null);
   if (direct !== undefined) return Number(direct);
-  if (s.capacity != null && s.booked != null) return Number(s.capacity) - Number(s.booked);
+  if (s.capacity != null && (s.bookedCount != null || s.booked != null)) {
+    return Number(s.capacity) - Number(s.bookedCount ?? s.booked);
+  }
   if (s.max_guests != null && s.booked_guests != null) {
     return Number(s.max_guests) - Number(s.booked_guests);
   }
@@ -71,10 +79,11 @@ function slotsLeftOf(s) {
 function openSlotsOf(exp) {
   const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
   return (exp.slots || [])
+    .filter((s) => s.isOpen !== false && s.is_open !== false)
     .map((s) => ({
       slotId: String(s.id),
-      date: String(s.slot_date ?? s.date ?? s.start_date ?? '').slice(0, 10),
-      time: String(s.start_time ?? s.time ?? ''),
+      date: String(s.slotDate ?? s.slot_date ?? s.date ?? s.start_date ?? '').slice(0, 10),
+      time: String(s.startsAt ?? s.start_time ?? s.time ?? ''),
       slotsLeft: slotsLeftOf(s),
     }))
     .filter((s) => (s.slotsLeft === null || s.slotsLeft > 0) && (!s.date || s.date >= today))
@@ -87,21 +96,27 @@ function buildCatalog(farms, experiences, categories) {
 
   return (experiences || []).map((exp) => {
     const embedded = Array.isArray(exp.farms) ? exp.farms[0] : exp.farms;
-    const farm = { ...(farmMap.get(String(exp.farm_id)) || {}), ...(embedded || {}) };
+    const rawFarmId = exp.farmId ?? exp.farm_id ?? embedded?.id ?? '';
+    const farm = { ...(farmMap.get(String(rawFarmId)) || {}), ...(embedded || {}) };
 
-    const categoryNames = (exp.categories || [])
-      .map((c) => {
-        if (typeof c === 'string') return c;
-        if (c?.name) return c.name;
-        if (c?.categories?.name) return c.categories.name;
-        return catMap.get(String(c?.category_id ?? c?.id));
-      })
-      .filter(Boolean);
+    const categoryNames = Array.isArray(exp.categories)
+      ? exp.categories
+          .map((c) => {
+            if (typeof c === 'string') return c;
+            if (c?.name) return c.name;
+            if (c?.categories?.name) return c.categories.name;
+            return catMap.get(String(c?.category_id ?? c?.id));
+          })
+          .filter(Boolean)
+      : [exp.categoryLabel || catMap.get(String(exp.categoryId ?? exp.category_id))].filter(Boolean);
 
+    const city = farm.city || exp.farmCity || '';
+    const province = farm.province || exp.farmProvince || '';
+    const address = farm.address || exp.farmAddress || '';
     const location =
       farm.location ||
-      [farm.barangay, farm.city, farm.municipality, farm.province].filter(Boolean).join(', ') ||
-      farm.address ||
+      [farm.barangay, city, farm.municipality, province].filter(Boolean).join(', ') ||
+      address ||
       '';
 
     return {
@@ -109,11 +124,11 @@ function buildCatalog(farms, experiences, categories) {
       experienceName: exp.name || 'Experience',
       description: exp.description || '',
       category: categoryNames.join(', '),
-      pricePerGuest: Number(exp.price_per_guest ?? 0),
-      durationMinutes: Number(exp.duration_minutes ?? 0),
-      maxGuests: exp.max_guests ?? null,
-      farmId: String(exp.farm_id ?? farm.id ?? ''),
-      farmName: farm.name || 'Farm',
+      pricePerGuest: Number(exp.price ?? exp.price_per_guest ?? 0),
+      durationMinutes: Number(exp.durationMinutes ?? exp.duration_minutes ?? 0),
+      maxGuests: exp.maxGuests ?? exp.max_guests ?? null,
+      farmId: String(rawFarmId || farm.id || ''),
+      farmName: farm.name || exp.farmName || 'Farm',
       location,
       openSlots: openSlotsOf(exp),
     };
@@ -258,8 +273,10 @@ function sanitize(raw, catalog) {
 }
 
 async function askGemini(history, catalog, firstName) {
-  const key = import.meta.env.VITE_GEMINI_API_KEY;
-  if (!key) throw new Error('missing-key');
+  const key = String(import.meta.env.VITE_GEMINI_API_KEY || '').trim();
+  if (!key || key === 'your_key_here' || key === 'your-gemini-api-key') {
+    throw new Error('missing-key');
+  }
 
   const res = await fetch(`${GEMINI_URL}?key=${key}`, {
     method: 'POST',
