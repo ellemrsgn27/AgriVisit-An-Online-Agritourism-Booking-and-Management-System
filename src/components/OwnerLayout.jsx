@@ -5,7 +5,7 @@ import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import { fetchOwnerWorkspace } from '../lib/owner.js';
 import { computeRatingSummary, fetchFarmReviews } from '../lib/reviews.js';
 import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
-import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon, LogOut } from 'lucide-react';
 
 const navIcons = {
   Overview: LayoutDashboard,
@@ -138,15 +138,18 @@ export default function OwnerLayout({ title, children }) {
         </nav>
 
         <div className="console-account">
-          <span className="console-account__avatar">{ownerInitials}</span>
-          <div>
-            <p className="console-account__name">{ownerName}</p>
-            <p className="console-account__role">
-              {liveFarm?.city ? `Farm owner · ${liveFarm.city}` : 'Farm owner'}
-            </p>
+          <div className="console-account__profile">
+            <span className="console-account__avatar">{ownerInitials}</span>
+            <div className="console-account__meta">
+              <p className="console-account__name">{ownerName}</p>
+              <p className="console-account__role">
+                {liveFarm?.city ? `Farm owner · ${liveFarm.city}` : 'Farm owner'}
+              </p>
+            </div>
           </div>
           <button className="console-account__exit" type="button" onClick={handleSignOut}>
-            Log out
+            <LogOut size={15} strokeWidth={1.8} aria-hidden="true" />
+            <span>Log out</span>
           </button>
         </div>
       </aside>

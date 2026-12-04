@@ -667,9 +667,18 @@ export default function OwnerExperiencesPage() {
                         ? Math.min(100, (slot.bookedCount / slot.capacity) * 100)
                         : 0;
                       return (
-                        <div key={slot.id} className="session-slot-item">
+                        <div key={slot.id} className="session-slot-item session-slot-item--owner">
                           <div className="session-slot-item__info">
-                            <strong>{slot.dateLabel}</strong>
+                            <div className="session-slot-item__head">
+                              <strong>{slot.dateLabel}</strong>
+                              <span
+                                className={`booking-status booking-status--${
+                                  slot.isOpen ? 'valid' : 'cancelled'
+                                }`}
+                              >
+                                {slot.isOpen ? 'Open' : 'Closed'}
+                              </span>
+                            </div>
                             <span>
                               {slot.timeRangeLabel} &middot; {slot.slotsLeft} of {slot.capacity}{' '}
                               left ({slot.bookedCount} booked)
@@ -677,46 +686,43 @@ export default function OwnerExperiencesPage() {
                             <div className="capacity-meter">
                               <span style={{ width: `${fillPercent}%` }} />
                             </div>
-                            <span
-                              className={`booking-status booking-status--${
-                                slot.isOpen ? 'valid' : 'cancelled'
-                              }`}
-                            >
-                              {slot.isOpen ? 'Open' : 'Closed'}
-                            </span>
                           </div>
-                          <div className="owner-inspector-actions">
-                            <input
-                              className="input__control"
-                              type="number"
-                              min={Math.max(1, slot.bookedCount)}
-                              aria-label={`Capacity for ${slot.dateLabel}`}
-                              style={{ width: '76px' }}
-                              value={slotCapacities[slot.id] ?? String(slot.capacity)}
-                              onChange={(event) =>
-                                setSlotCapacities((current) => ({
-                                  ...current,
-                                  [slot.id]: event.target.value,
-                                }))
-                              }
-                              disabled={busySlotId === slot.id}
-                            />
-                            <button
-                              className="button button--ghost"
-                              type="button"
-                              disabled={busySlotId === slot.id}
-                              onClick={() => handleUpdateSlotCapacity(slot)}
-                            >
-                              Save
-                            </button>
-                            <button
-                              className="button button--ghost"
-                              type="button"
-                              disabled={busySlotId === slot.id}
-                              onClick={() => handleToggleSlot(slot)}
-                            >
-                              {slot.isOpen ? 'Close' : 'Open'}
-                            </button>
+                          <div className="session-slot-item__controls">
+                            <label className="session-slot-item__seats">
+                              <span>Seats</span>
+                              <input
+                                className="input__control"
+                                type="number"
+                                min={Math.max(1, slot.bookedCount)}
+                                aria-label={`Capacity for ${slot.dateLabel}`}
+                                value={slotCapacities[slot.id] ?? String(slot.capacity)}
+                                onChange={(event) =>
+                                  setSlotCapacities((current) => ({
+                                    ...current,
+                                    [slot.id]: event.target.value,
+                                  }))
+                                }
+                                disabled={busySlotId === slot.id}
+                              />
+                            </label>
+                            <div className="session-slot-item__buttons">
+                              <button
+                                className="button button--ghost"
+                                type="button"
+                                disabled={busySlotId === slot.id}
+                                onClick={() => handleUpdateSlotCapacity(slot)}
+                              >
+                                Save
+                              </button>
+                              <button
+                                className="button button--ghost"
+                                type="button"
+                                disabled={busySlotId === slot.id}
+                                onClick={() => handleToggleSlot(slot)}
+                              >
+                                {slot.isOpen ? 'Close' : 'Open'}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       );

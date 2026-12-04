@@ -374,6 +374,7 @@ export default function OwnerFarmProfilePage() {
                     ) : (
                       <span className="day-list__hours">
                         <input
+                          className="day-list__time-input"
                           type="time"
                           aria-label={`${day.dayName} opening time`}
                           value={day.opensAt}
@@ -381,9 +382,12 @@ export default function OwnerFarmProfilePage() {
                             updateOpeningDay(day.weekday, { opensAt: event.target.value })
                           }
                           disabled={saving}
-                        />{' '}
-                        –{' '}
+                        />
+                        <span className="day-list__separator" aria-hidden="true">
+                          –
+                        </span>
                         <input
+                          className="day-list__time-input"
                           type="time"
                           aria-label={`${day.dayName} closing time`}
                           value={day.closesAt}

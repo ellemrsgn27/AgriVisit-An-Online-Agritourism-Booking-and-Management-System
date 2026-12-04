@@ -346,7 +346,12 @@ function PlannerInner() {
   const inputRef = useRef(null);
 
   const firstName = account?.first_name || (user ? 'there' : 'there');
-  const hidden = pathname.startsWith('/admin') || pathname.startsWith('/owner');
+  const hidden =
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/owner') ||
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/pending');
 
   const loadCatalog = useCallback(async () => {
     setCatalogState((s) => ({ ...s, status: 'loading' }));

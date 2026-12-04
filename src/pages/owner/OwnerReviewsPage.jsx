@@ -178,7 +178,7 @@ export default function OwnerReviewsPage() {
                   completed.
                 </p>
               ) : (
-                <ul className="arrival-list">
+                <ul className="arrival-list arrival-list--visits">
                   {completedVisits.slice(0, 5).map((visit) => (
                     <li key={visit.id}>
                       <span className="arrival-list__time">{visit.slotDateLabel}</span>

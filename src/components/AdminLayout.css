@@ -143,6 +143,7 @@
 .admin-topbar__site,
 .admin-topbar__exit {
   color: var(--color-ink-muted);
+  white-space: nowrap;
 }
 
 .admin-topbar__exit:hover,
