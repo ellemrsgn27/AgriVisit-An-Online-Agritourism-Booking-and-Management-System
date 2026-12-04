@@ -5,10 +5,6 @@ import * as authApi from '../context/AuthContext';
 import { generateGeminiJson, SAFETY_BLOCK_MESSAGE } from '../lib/gemini.js';
 import './AiTripPlanner.css';
 
-/* ------------------------------------------------------------------ */
-/* Crash-proof wrappers (a mismatch here can never blank the site)     */
-/* ------------------------------------------------------------------ */
-
 async function safeCall(fn) {
   if (typeof fn !== 'function') return { data: [], error: new Error('catalog function missing') };
   try {
@@ -52,10 +48,6 @@ const STOPWORDS = new Set([
   'peso', 'pesos', 'php', 'per', 'guest', 'person', 'maximum', 'max', 'upto',
 ]);
 
-/* ------------------------------------------------------------------ */
-/* Catalog helpers                                                     */
-/* ------------------------------------------------------------------ */
-
 function slotsLeftOf(s) {
   const direct = [
     s.slotsLeft,
@@ -76,7 +68,7 @@ function slotsLeftOf(s) {
 }
 
 function openSlotsOf(exp) {
-  const today = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
+  const today = new Date().toLocaleDateString('en-CA');
   return (exp.slots || [])
     .filter((s) => s.isOpen !== false && s.is_open !== false)
     .map((s) => ({
@@ -170,10 +162,6 @@ function fmtTime(time) {
   return `${((hour + 11) % 12) + 1}:${(m || '00').slice(0, 2)} ${suffix}`;
 }
 
-/* ------------------------------------------------------------------ */
-/* Offline fallback: keyword + budget filter                           */
-/* ------------------------------------------------------------------ */
-
 function parseBudget(text) {
   const m = text.match(
     /(?:under|below|less than|budget(?:\s+of|\s+is)?|max(?:imum)?|up to|within|₱|php)\s*₱?\s*(\d[\d,.]*)\s*(k)?/i,
@@ -238,10 +226,6 @@ function localRecommend(query, catalog) {
   };
 }
 
-/* ------------------------------------------------------------------ */
-/* Gemini                                                              */
-/* ------------------------------------------------------------------ */
-
 function systemPrompt(catalog, firstName) {
   return [
     'You are the AgriVisit trip planner, a friendly assistant that helps tourists in the Philippines discover and book farm visits.',
@@ -288,10 +272,6 @@ async function askGemini(history, catalog, firstName) {
   return sanitize(parsed, catalog);
 }
 
-/* ------------------------------------------------------------------ */
-/* Component                                                           */
-/* ------------------------------------------------------------------ */
-
 function PlannerInner() {
   const { pathname } = useLocation();
   const { user, account } = useSafeAuth();
@@ -332,7 +312,6 @@ function PlannerInner() {
     }
   }, []);
 
-  // Fetch live data when the drawer opens (refresh if older than 5 minutes).
   useEffect(() => {
     if (!open) return;
     const stale = Date.now() - catalogState.loadedAt > CATALOG_TTL_MS;
@@ -342,7 +321,6 @@ function PlannerInner() {
     inputRef.current?.focus();
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Greeting
   useEffect(() => {
     if (open && messages.length === 0) {
       setMessages([
@@ -382,7 +360,6 @@ function PlannerInner() {
     setInput('');
     setThinking(true);
 
-    // Make sure we have a catalog even if the first load failed or is still running.
     let items = catalogState.items;
     if (catalogState.status !== 'ready') {
       try {
@@ -574,10 +551,6 @@ function PlannerInner() {
     </>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Safety shell: error boundary + router check                         */
-/* ------------------------------------------------------------------ */
 
 class PlannerBoundary extends Component {
   constructor(props) {

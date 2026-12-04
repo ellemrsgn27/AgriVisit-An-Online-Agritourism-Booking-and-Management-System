@@ -7929,10 +7929,6 @@ a.experience-card__body {
   }
 }
 
-/* ==========================================================================
-   Custom Glassmorphic Pickers & Popovers
-   ========================================================================== */
-
 .agri-picker {
   position: relative;
   width: 100%;
@@ -8235,8 +8231,6 @@ button.agri-select__option.is-selected {
   color: var(--color-brand-text);
 }
 
-/* Location Picker Menu */
-
 .agri-location__menu {
   display: flex;
   flex-direction: column;
@@ -8310,8 +8304,6 @@ button.agri-location__option.is-selected {
   width: 15px;
   height: 15px;
 }
-
-/* Date Picker Calendar Popover */
 
 .agri-date__popover {
   width: min(312px, calc(100vw - 32px));
@@ -8500,8 +8492,6 @@ button.agri-date__clear:hover {
   background-color: var(--color-brand-soft);
 }
 
-/* Guests Picker Stepper Popover */
-
 .agri-guests__popover {
   width: min(280px, calc(100vw - 32px));
   min-width: 0;
@@ -8673,10 +8663,6 @@ button.agri-guests__pill.is-active {
   opacity: 0.85;
 }
 
-/* ==========================================================================
-   AgriVisit BrandLogo Lockup & Footer Brand
-   ========================================================================== */
-
 .agrivisit-brand {
   display: inline-flex;
   align-items: center;
@@ -8825,10 +8811,6 @@ button.agri-guests__pill.is-active {
   }
 }
 
-/* ==========================================================================
-   Terracotta Primary CTA Contrast Enforcement (Light & Dark Modes)
-   ========================================================================== */
-
 :where(
   .button--primary,
   a.button--primary,
@@ -8948,10 +8930,6 @@ button.button--primary:disabled,
 .button--primary:active::after {
   color: #ffffff;
 }
-
-/* ==========================================================================
-   Disabled CustomSelect & Interactive Map Pin Picker
-   ========================================================================== */
 
 .agri-picker.is-disabled .agri-picker__input-trigger,
 .agri-picker.is-disabled button.agri-select__trigger--compact {
@@ -9185,7 +9163,6 @@ button.button--primary:disabled,
   color: var(--color-danger);
 }
 
-/* Discovery Gold Star Rating Badges */
 .rating__star {
   width: 14px;
   height: 14px;
@@ -9226,7 +9203,6 @@ button.button--primary:disabled,
   color: var(--color-ink-muted);
 }
 
-/* Farm Detail Page — Flush Alignment & Sticky Sidebar */
 .farm-experiences-heading {
   margin: 8px 0 0;
   scroll-margin-top: calc(var(--header-height, 88px) + 20px);
@@ -9251,7 +9227,6 @@ button.button--primary:disabled,
   }
 }
 
-/* Interactive Leaflet Farm Location Map Card */
 .farm-location-map {
   display: flex;
   flex-direction: column;
@@ -9448,7 +9423,6 @@ button.button--primary:disabled,
   background: var(--color-brand-soft);
 }
 
-/* Bookings Page — Upgraded Impact Micro-Explanations, SVG Emblems & Steward Roadmap */
 .farm-impact__subtitle {
   margin: 4px 0 0;
   font-size: 13px;
@@ -9757,13 +9731,6 @@ button.button--primary:disabled,
   }
 }
 
-/* ==========================================================================
-   QA Polish: Balanced Experience Slot Rows, Sliding Pill Theme Toggle,
-   Notification Bell Popover, Owner Guest Messaging Modal, Admin Pill Switches,
-   and CustomSelect Integration
-   ========================================================================== */
-
-/* 1. Experience Slot Row — Balanced 3-zone layout (no empty middle gap) */
 .session-slot-item:not(.session-slot-item--owner) {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) auto auto;
@@ -9859,7 +9826,6 @@ button.button--primary:disabled,
   }
 }
 
-/* 2. Sliding Pill Light/Dark Theme Toggle (56px x 30px) */
 .theme-pill-toggle {
   position: relative;
   display: inline-flex;
@@ -9957,7 +9923,6 @@ button.button--primary:disabled,
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
 }
 
-/* 3. Functional Header Notification Bell & Popover */
 .notif-bell {
   position: relative;
   display: inline-flex;
@@ -10201,7 +10166,6 @@ button.button--primary:disabled,
   text-underline-offset: 2px;
 }
 
-/* 4. Owner Bookings — Message Guest Composer Modal & Toast */
 .guest-msg-backdrop {
   position: fixed;
   inset: 0;
@@ -10381,7 +10345,6 @@ button.button--primary:disabled,
   animation: agriFadeUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* 5. Admin Settings — Interactive Sliding Pill Toggle Switches */
 .admin-setting-control {
   display: inline-flex;
   align-items: center;
@@ -10433,7 +10396,6 @@ button.button--primary:disabled,
   transform: translateX(20px);
 }
 
-/* 6. Admin Approved Muted Button & CustomSelect Polish */
 .admin-button--approved,
 .admin-button--approved:disabled {
   border-color: rgba(45, 122, 79, 0.34);
@@ -10467,12 +10429,6 @@ button.agri-select__option.is-disabled {
   cursor: not-allowed;
 }
 
-/* ==========================================================================
-   QA Polish Pass 2: Live QR Gate Scanner, Manage Slots & Steppers,
-   Themed Date/Time Inputs, Viewport-Locked Modals & Upgraded Analytics Charts
-   ========================================================================== */
-
-/* 1. QR Gate Scanner — Dark-Mode-Safe Viewfinder, Reticle, Beam & Actions */
 .scanner-card__viewport {
   background: radial-gradient(circle at 50% 42%, #193225 0%, #0e1b15 100%);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -10673,7 +10629,6 @@ button.agri-select__option.is-disabled {
   color: #8ad3ab;
 }
 
-/* Muted green disabled state for Already checked in button */
 .selected-ticket-preview__action--checked,
 .selected-ticket-preview__action--checked:disabled {
   display: inline-flex;
@@ -10695,7 +10650,6 @@ button.agri-select__option.is-disabled {
   color: #8ad3ab;
 }
 
-/* 2. Owner Experiences — Selected Row Highlight, Inline Steppers & Remove Slot */
 .experience-admin-row.is-selected {
   border-color: var(--color-brand);
   box-shadow: 0 0 0 2px rgba(23, 56, 40, 0.14), var(--shadow-card);
@@ -10770,7 +10724,6 @@ button.agri-select__option.is-disabled {
   cursor: not-allowed;
 }
 
-/* 3. Theme-Integrated Native Date & Time Inputs */
 input[type="date"],
 input[type="time"] {
   color-scheme: light;
@@ -10798,7 +10751,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   background-color: var(--color-brand-soft);
 }
 
-/* 4. Strictly Viewport-Locked Modals (Portaled to document.body) */
 .avi-modal__backdrop,
 .guest-msg-backdrop {
   position: fixed;
@@ -10822,7 +10774,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   max-height: calc(100dvh - 48px);
 }
 
-/* 5. Upgraded Analytics Charts — MonthlyBarChart & PaymentDonutChart */
 :root {
   --chart-seg-gcash: #173828;
   --chart-seg-maya: #d96b27;
@@ -11029,7 +10980,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   font-weight: 700;
 }
 
-/* PaymentDonutChart */
 .agri-donut {
   display: grid;
   grid-template-columns: 168px minmax(0, 1fr);
@@ -11212,10 +11162,6 @@ input[type="time"]::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* ==========================================================================
-   Custom Date & Time Pickers (Replaces native browser date/time inputs)
-   ========================================================================== */
-
 .console-card:has(.agri-picker.is-open),
 .day-list li:has(.agri-picker.is-open) {
   position: relative;
@@ -11279,7 +11225,6 @@ button.agri-custom-date__action:disabled,
   cursor: not-allowed;
 }
 
-/* Custom Time Picker */
 .agri-custom-time--compact {
   width: auto;
   display: inline-block;

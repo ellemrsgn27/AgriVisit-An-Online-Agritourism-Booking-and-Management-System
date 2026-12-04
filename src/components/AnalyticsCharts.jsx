@@ -49,10 +49,6 @@ function parseMonthDate(raw) {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-/**
- * Aggregates bookings by calendar month and pads to at least a 6-month
- * contiguous timeline ending on the latest active month.
- */
 export function buildSixMonthSeries(
   bookings = [],
   {

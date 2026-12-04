@@ -44,11 +44,9 @@ export function BrandEmblem({ size = 34, className = '' }) {
           <rect x="0.5" y="0.5" width="33" height="33" rx="10" fill={`url(#${bgId})`} />
           <ellipse cx="17" cy="4.5" rx="16" ry="7.5" fill={`url(#${sheenId})`} />
 
-          {/* Location Pin × Terraced Ridges */}
           <path d={PIN_PATH} fill="#d8f3e5" />
 
           <g clipPath={`url(#${pinClipId})`}>
-            {/* Three sweeping contoured farm terrace curves */}
             <path
               d="M7 17.8 C10.8 15.8 14.4 16.4 17.6 18.1 C20.8 19.7 23.8 18.8 27 16.9 V30 H7 Z"
               fill="#a3dec0"
@@ -70,7 +68,6 @@ export function BrandEmblem({ size = 34, className = '' }) {
             strokeLinejoin="round"
           />
 
-          {/* 4-point terracotta compass star beacon */}
           <path
             d="M17 8.4 L17.95 11.05 L20.6 12 L17.95 12.95 L17 15.6 L16.05 12.95 L13.4 12 L16.05 11.05 Z"
             fill="#ee8449"

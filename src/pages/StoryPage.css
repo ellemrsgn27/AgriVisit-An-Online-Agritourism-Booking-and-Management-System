@@ -16,7 +16,6 @@
   box-sizing: border-box;
 }
 
-/* Shared Badges & Typography */
 .our-story__label {
   display: inline-flex;
   align-items: center;
@@ -70,7 +69,6 @@
   color: var(--color-ink-soft);
 }
 
-/* Buttons */
 .our-story__button {
   display: inline-flex;
   align-items: center;
@@ -118,7 +116,6 @@
   transform: translateY(-1px);
 }
 
-/* Section 1 — Cinematic Full-Width Hero */
 .our-story__hero {
   position: relative;
   display: flex;
@@ -200,7 +197,6 @@
   color: rgba(246, 242, 234, 0.9);
 }
 
-/* Section 2 — Editorial Mission + Dark Forest Impact Strip */
 .our-story__mission-band {
   display: flex;
   flex-direction: column;
@@ -287,7 +283,6 @@
   color: rgba(246, 242, 234, 0.78);
 }
 
-/* Section 3 — Clean 4-Step Journey + Borderless Host Split */
 .our-story__journey {
   display: flex;
   flex-direction: column;
@@ -367,7 +362,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Borderless Two-Column Editorial Split — For Growers */
 .our-story__growers {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
@@ -400,7 +394,6 @@
   min-width: 0;
 }
 
-/* Section 4 — High-Contrast Dark Emerald Closing CTA & Credits Banner */
 .our-story__closing {
   display: flex;
   flex-direction: column;
@@ -482,7 +475,6 @@
   color: rgba(246, 242, 234, 0.72);
 }
 
-/* Responsive Breakpoints */
 @media (max-width: 1100px) {
   .our-story__cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));

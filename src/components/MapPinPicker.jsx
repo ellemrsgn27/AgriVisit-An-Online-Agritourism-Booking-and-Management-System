@@ -153,7 +153,6 @@ export default function MapPinPicker({
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep draggable state synced with disabled prop
   useEffect(() => {
     const marker = markerRef.current;
     if (!marker?.dragging) return;
@@ -164,7 +163,6 @@ export default function MapPinPicker({
     }
   }, [disabled]);
 
-  // Sync typed/pasted coordinates -> map pin
   useEffect(() => {
     const map = mapRef.current;
     const marker = markerRef.current;
@@ -190,7 +188,6 @@ export default function MapPinPicker({
     });
   }, [parsedCoords]);
 
-  // Recenter smoothly on province change when no custom pin is dropped yet
   useEffect(() => {
     const map = mapRef.current;
     const marker = markerRef.current;

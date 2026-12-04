@@ -49,7 +49,6 @@ export default function StoryPage() {
   return (
     <Layout>
       <main className="our-story">
-        {/* Section 1 — Cinematic Full-Width Hero */}
         <section className="our-story__hero" aria-labelledby="story-hero-title">
           <img
             className="our-story__hero-bg"
@@ -72,7 +71,6 @@ export default function StoryPage() {
           </div>
         </section>
 
-        {/* Section 2 — Editorial Mission + Dark Forest Impact Strip */}
         <section className="our-story__mission-band" aria-labelledby="story-why-title">
           <div className="our-story__why">
             <div className="our-story__why-intro">
@@ -104,7 +102,6 @@ export default function StoryPage() {
           </div>
         </section>
 
-        {/* Section 3 — Clean 4-Step Journey + Borderless Host Split */}
         <section className="our-story__journey" aria-labelledby="story-steps-title">
           <div className="our-story__steps-block">
             <div className="our-story__steps-header">
@@ -156,7 +153,6 @@ export default function StoryPage() {
           </div>
         </section>
 
-        {/* Section 4 — Dark Emerald Closing CTA & Credits Banner */}
         <section className="our-story__closing" aria-labelledby="story-closing-title">
           <div className="our-story__closing-main">
             <div className="our-story__closing-copy">

@@ -58,7 +58,6 @@ async function resolveLiveContext(farmContext) {
           if (!categories) categories = data.categories || [];
         }
       } catch {
-        // Keep available partial context if workspace lookup fails
       }
     }
 
@@ -74,7 +73,6 @@ async function resolveLiveContext(farmContext) {
           };
         }
       } catch {
-        // Keep empty reviews on failure
       }
     }
   }
@@ -368,7 +366,6 @@ export async function askAviAssistant({ prompt = '', farmContext, history = [] }
         suggestedCopy: '',
       };
     }
-    // Fall back deterministically using live workspace data
   }
 
   return localAskFallback(prompt, ctx);
@@ -514,7 +511,6 @@ export async function draftExperienceListing({ keywords = '', farmContext } = {}
     if (err?.code === 'SAFETY_BLOCK' || err?.code === 'EMPTY_CANDIDATE') {
       throw err;
     }
-    // Fall back deterministically using live farm context
   }
 
   return localDraftFallback(keywords, ctx);
@@ -569,7 +565,6 @@ export async function draftReviewReply({ review, farmContext } = {}) {
     if (err?.code === 'SAFETY_BLOCK' || err?.code === 'EMPTY_CANDIDATE') {
       return { reply: err.message || SAFETY_BLOCK_MESSAGE };
     }
-    // Fall back deterministically using live farm context
   }
 
   return localReviewReplyFallback(review, ctx);
