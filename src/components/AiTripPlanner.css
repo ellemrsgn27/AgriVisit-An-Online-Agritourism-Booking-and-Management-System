@@ -7,19 +7,94 @@
   z-index: 1000;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 12px 20px;
-  border: none;
+  gap: 10px;
+  padding: 8px 18px 8px 10px;
+  border: 1px solid rgba(23, 56, 40, 0.16);
   border-radius: 999px;
-  background: var(--color-brand);
-  color: #fff;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  color: #173828;
   font-family: var(--font-body);
-  font-size: 0.95rem;
+  font-size: 0.9rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
   cursor: pointer;
-  box-shadow: var(--shadow-cta);
+  box-shadow: 0 10px 26px rgba(17, 36, 26, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    box-shadow 200ms ease,
+    background-color 180ms ease;
 }
-.aitp-launcher:hover { filter: brightness(1.08); }
+
+[data-theme='dark'] .aitp-launcher {
+  border-color: rgba(167, 219, 191, 0.22);
+  background: rgba(20, 38, 29, 0.78);
+  color: #f2f7f4;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.aitp-launcher__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(232, 122, 62, 0.18);
+  color: #d9682b;
+}
+
+[data-theme='dark'] .aitp-launcher__badge {
+  color: #f39a68;
+}
+
+.aitp-launcher__badge svg {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aitp-launcher__label {
+  white-space: nowrap;
+}
+
+.aitp-launcher__tag {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(23, 56, 40, 0.08);
+  color: #173828;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+
+[data-theme='dark'] .aitp-launcher__tag {
+  background: rgba(167, 219, 191, 0.14);
+  color: #a7dbbf;
+}
+
+.aitp-launcher:hover {
+  transform: translateY(-2px);
+  border-color: rgba(232, 122, 62, 0.55);
+  box-shadow: 0 14px 30px rgba(17, 36, 26, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme='dark'] .aitp-launcher:hover {
+  border-color: rgba(232, 122, 62, 0.55);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.aitp-launcher:hover .aitp-launcher__badge svg {
+  transform: scale(1.1) rotate(8deg);
+}
+
+.aitp-launcher:active {
+  transform: translateY(0);
+}
+
 .aitp-launcher:focus-visible,
 .aitp-close:focus-visible,
 .aitp-chip:focus-visible,
@@ -27,7 +102,7 @@
 .aitp-book:focus-visible,
 .aitp-input:focus-visible {
   outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 .aitp-drawer {

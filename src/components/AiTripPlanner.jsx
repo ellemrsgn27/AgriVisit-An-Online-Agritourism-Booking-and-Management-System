@@ -475,7 +475,20 @@ function PlannerInner() {
           onClick={() => setOpen(true)}
           aria-label="Open AI trip planner"
         >
-          <span aria-hidden="true">✨</span> Plan my trip
+          <span className="aitp-launcher__badge" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M12 2.5L14.1 8.9L20.5 11L14.1 13.1L12 19.5L9.9 13.1L3.5 11L9.9 8.9L12 2.5Z"
+                fill="currentColor"
+              />
+              <path
+                d="M19 16L19.8 18.2L22 19L19.8 19.8L19 22L18.2 19.8L16 19L18.2 18.2L19 16Z"
+                fill="currentColor"
+              />
+            </svg>
+          </span>
+          <span className="aitp-launcher__label">Plan my trip</span>
+          <span className="aitp-launcher__tag">AI</span>
         </button>
       )}
 
