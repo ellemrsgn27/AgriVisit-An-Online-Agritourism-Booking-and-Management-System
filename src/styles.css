@@ -90,6 +90,8 @@
   --shadow-cta: 0 2px 0 rgba(120, 52, 12, 0.28), 0 10px 22px rgba(217, 107, 39, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.7);
   --glass-bar-bg: rgba(255, 255, 255, 0.84);
+  --popover-bg: rgba(255, 255, 255, 0.92);
+  --popover-shadow: 0 18px 42px rgba(17, 29, 23, 0.14), 0 4px 12px rgba(17, 29, 23, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.85);
   --ambient-wash:
     radial-gradient(ellipse 75% 420px at 14% -40px, rgba(39, 91, 65, 0.08), transparent 70%),
     radial-gradient(ellipse 65% 360px at 88% -20px, rgba(217, 107, 39, 0.06), transparent 68%);
@@ -147,6 +149,8 @@
   --shadow-cta: 0 2px 0 rgba(0, 0, 0, 0.35), 0 10px 22px rgba(224, 122, 56, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.22);
   --surface-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --glass-bar-bg: rgba(18, 32, 25, 0.8);
+  --popover-bg: rgba(20, 36, 28, 0.92);
+  --popover-shadow: 0 20px 46px rgba(0, 0, 0, 0.52), 0 4px 12px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
   --ambient-wash:
     radial-gradient(ellipse 75% 440px at 14% -40px, rgba(56, 134, 93, 0.14), transparent 70%),
     radial-gradient(ellipse 65% 360px at 88% -20px, rgba(224, 122, 56, 0.09), transparent 68%);
@@ -646,6 +650,8 @@ select.input__control {
 }
 
 .discovery-filters {
+  position: relative;
+  z-index: 36;
   display: flex;
   align-items: flex-end;
   gap: var(--space-3);
@@ -692,6 +698,8 @@ select.input__control {
 }
 
 .price-rating-panel {
+  position: relative;
+  z-index: 34;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -699,7 +707,7 @@ select.input__control {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow: visible;
   transition: max-height var(--duration) var(--ease),
     opacity var(--duration) var(--ease),
     margin var(--duration) var(--ease);
@@ -742,6 +750,8 @@ select.input__control {
 }
 
 .results-layout {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 638px) minmax(0, 1fr);
   gap: var(--space-6);
@@ -750,6 +760,8 @@ select.input__control {
 }
 
 .farm-results {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -757,6 +769,8 @@ select.input__control {
 }
 
 .farm-results__meta {
+  position: relative;
+  z-index: 32;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -945,6 +959,7 @@ select.input__control {
 
 .interactive-farm-map {
   position: relative;
+  z-index: 1;
   min-width: 0;
   height: 785px;
   border-radius: var(--radius-2xl);
@@ -2507,6 +2522,8 @@ select.input__control {
 }
 
 .experience-toolbar {
+  position: relative;
+  z-index: 32;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7631,3 +7648,630 @@ a.experience-card__body {
     height: 140px;
   }
 }
+
+/* ==========================================================================
+   Custom Glassmorphic Pickers & Popovers
+   ========================================================================== */
+
+.agri-picker {
+  position: relative;
+  width: 100%;
+}
+
+.agri-picker.is-open {
+  z-index: 40;
+}
+
+.agri-picker .input {
+  gap: 10px;
+}
+
+.agri-picker .input__icon {
+  flex: none;
+}
+
+.agri-picker__left-icon {
+  color: var(--color-brand-text);
+}
+
+.agri-picker .agri-picker__input-trigger {
+  width: 100%;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-size: var(--text-small);
+  font-weight: 500;
+  color: var(--color-ink);
+  cursor: pointer;
+}
+
+.agri-picker .agri-picker__input-trigger:hover {
+  border-color: var(--color-border-strong);
+}
+
+.agri-picker.is-open .agri-picker__input-trigger,
+.agri-picker .agri-picker__input-trigger:focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.agri-picker__value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+}
+
+.agri-picker__value.is-placeholder {
+  color: var(--color-ink-muted);
+  font-weight: 400;
+}
+
+button.agri-picker__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink-muted);
+  font-size: 15px;
+  line-height: 1;
+  transition: background-color 160ms var(--ease), color 160ms var(--ease);
+}
+
+button.agri-picker__clear:hover {
+  background-color: var(--color-surface-muted);
+  color: var(--color-ink);
+}
+
+.agri-select--compact {
+  width: auto;
+}
+
+button.agri-select__trigger--compact {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  min-width: 172px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 180ms var(--ease), box-shadow 180ms var(--ease),
+    background-color 180ms var(--ease);
+}
+
+button.agri-select__trigger--compact:hover {
+  border-color: var(--color-border-strong);
+  background-color: var(--color-surface-subtle);
+}
+
+.agri-select.is-open button.agri-select__trigger--compact,
+button.agri-select__trigger--compact:focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.agri-select__chevron {
+  transition: transform 220ms var(--ease-spring);
+}
+
+.agri-select.is-open .agri-select__chevron {
+  transform: rotate(180deg);
+}
+
+.agri-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  min-width: 100%;
+  padding: 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--popover-bg);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: var(--popover-shadow);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.97) translateY(-4px);
+  transform-origin: top center;
+  transition: opacity 180ms var(--ease-spring),
+    transform 200ms var(--ease-spring),
+    visibility 0ms linear 200ms;
+}
+
+.agri-popover--right {
+  left: auto;
+  right: 0;
+}
+
+.agri-popover.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1) translateY(0);
+  transition: opacity 180ms var(--ease-spring),
+    transform 200ms var(--ease-spring),
+    visibility 0ms linear 0ms;
+}
+
+.agri-popover__divider {
+  height: 1px;
+  margin: 6px 4px;
+  background-color: var(--color-border-soft);
+}
+
+.agri-select__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 276px;
+  overflow-y: auto;
+}
+
+.agri-select--compact .agri-select__menu {
+  min-width: 212px;
+}
+
+button.agri-select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 9px;
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+button.agri-select__option:hover,
+button.agri-select__option.is-highlighted {
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-text);
+}
+
+button.agri-select__option.is-selected {
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-text);
+  font-weight: 600;
+}
+
+.agri-select__check {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--color-brand-text);
+}
+
+/* Location Picker Menu */
+
+.agri-location__menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: max(100%, 264px);
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+button.agri-location__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 9px;
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease);
+}
+
+button.agri-location__option:hover {
+  background-color: var(--color-brand-soft);
+}
+
+button.agri-location__option.is-selected {
+  background-color: var(--color-brand-soft);
+}
+
+.agri-location__option-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.agri-location__option-main > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.agri-location__option-main strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.agri-location__option-main small {
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.agri-location__pin {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-brand-text);
+}
+
+.agri-location__pin svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Date Picker Calendar Popover */
+
+.agri-date__popover {
+  width: min(312px, calc(100vw - 32px));
+  min-width: 0;
+  padding: 12px;
+}
+
+.agri-date__presets {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+button.agri-date__preset {
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+button.agri-date__preset:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-ink);
+}
+
+button.agri-date__preset.is-active {
+  background-color: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.agri-date__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+button.agri-date__nav-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
+
+button.agri-date__nav-btn:hover {
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-border-strong);
+}
+
+.agri-date__month {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.agri-date__weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  margin-bottom: 4px;
+  text-align: center;
+}
+
+.agri-date__weekdays span {
+  padding: 4px 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.agri-date__grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+}
+
+.agri-date__empty {
+  height: 36px;
+}
+
+button.agri-date__day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  padding: 0;
+  border-radius: 9px;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+button.agri-date__day:hover {
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-text);
+}
+
+button.agri-date__day.is-past {
+  color: var(--color-ink-muted);
+  opacity: 0.55;
+}
+
+button.agri-date__day.is-today:not(.is-selected) {
+  border: 1px solid var(--color-brand-text);
+  font-weight: 700;
+}
+
+button.agri-date__day.is-selected {
+  background-color: var(--color-accent);
+  color: var(--color-on-accent);
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(217, 107, 39, 0.28);
+}
+
+.agri-date__dot {
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-brand-text);
+}
+
+button.agri-date__day.is-selected .agri-date__dot {
+  background-color: var(--color-on-accent);
+}
+
+.agri-date__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.agri-date__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.agri-date__legend-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-brand-text);
+}
+
+button.agri-date__clear {
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: var(--color-brand-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button.agri-date__clear:hover {
+  background-color: var(--color-brand-soft);
+}
+
+/* Guests Picker Stepper Popover */
+
+.agri-guests__popover {
+  width: min(280px, calc(100vw - 32px));
+  min-width: 0;
+  padding: 14px;
+}
+
+.agri-guests__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agri-guests__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agri-guests__copy strong {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.agri-guests__copy small {
+  font-size: 12px;
+  color: var(--color-ink-muted);
+}
+
+.agri-guests__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+button.agri-guests__step-btn {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+}
+
+button.agri-guests__step-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+button.agri-guests__step-btn:hover:not(:disabled) {
+  background-color: var(--color-brand-soft);
+  border-color: var(--color-brand-text);
+  color: var(--color-brand-text);
+}
+
+button.agri-guests__step-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.agri-guests__count {
+  min-width: 32px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.agri-guests__pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border-soft);
+}
+
+button.agri-guests__pill {
+  flex: 1 1 auto;
+  min-width: 42px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+
+button.agri-guests__pill:hover {
+  border-color: var(--color-border-strong);
+  color: var(--color-ink);
+}
+
+button.agri-guests__pill.is-active {
+  background-color: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+[data-theme="dark"] button.agri-select__option:hover,
+[data-theme="dark"] button.agri-select__option.is-highlighted,
+[data-theme="dark"] button.agri-select__option.is-selected,
+[data-theme="dark"] button.agri-location__option:hover,
+[data-theme="dark"] button.agri-location__option.is-selected {
+  background-color: rgba(138, 211, 171, 0.14);
+}
+
+@media (max-width: 720px) {
+  .agri-guests__popover,
+  .agri-date__popover {
+    left: 0;
+    right: auto;
+    width: min(312px, calc(100vw - 32px));
+  }
+
+  .agri-select--compact .agri-popover--right {
+    left: auto;
+    right: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agri-popover,
+  .agri-select__chevron {
+    transition: none !important;
+  }
+
+  .agri-popover {
+    transform: none !important;
+  }
+}
+

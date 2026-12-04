@@ -3,9 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import FarmDiscoveryMap from '../components/FarmDiscoveryMap.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
+import LocationPicker from '../components/LocationPicker.jsx';
+import DatePickerPopover from '../components/DatePickerPopover.jsx';
+import GuestsPickerPopover from '../components/GuestsPickerPopover.jsx';
 import {
   fetchApprovedFarms,
   fetchCategories,
+  formatFarmLocation,
+  matchesDateFilter,
 } from '../lib/catalog.js';
 import { fetchFarmRatingSummaries } from '../lib/reviews.js';
 
@@ -15,6 +21,13 @@ const sortOptions = [
   { value: 'price-asc', label: 'Price: Low to high' },
   { value: 'price-desc', label: 'Price: High to low' },
   { value: 'slots', label: 'Most available slots' },
+];
+
+const priceOptions = [
+  { value: 'any', label: 'Any price' },
+  { value: 'under-500', label: 'Under ₱500' },
+  { value: '500-800', label: '₱500 to ₱800' },
+  { value: 'over-800', label: 'Over ₱800' },
 ];
 
 const INITIAL_FILTERS = {
@@ -105,9 +118,44 @@ export default function DiscoveryPage() {
 
   const updateField = (field, value) => setForm((current) => ({ ...current, [field]: value }));
 
+  const experienceOptions = useMemo(
+    () => [
+      { value: 'all', label: 'All categories' },
+      ...categories.map((category) => ({
+        value: category.slug,
+        label: category.name,
+      })),
+    ],
+    [categories]
+  );
+
+  const provinceOptions = useMemo(() => {
+    const unique = new Set(['Batangas', 'Cavite', 'Laguna']);
+    farms.forEach((farm) => {
+      if (farm.province?.trim()) unique.add(farm.province.trim());
+    });
+    return [
+      { value: 'any', label: 'All provinces' },
+      ...Array.from(unique)
+        .sort((a, b) => a.localeCompare(b))
+        .map((province) => ({ value: province, label: province })),
+    ];
+  }, [farms]);
+
+  const availableDates = useMemo(() => {
+    const dates = new Set();
+    farms.forEach((farm) => {
+      (farm.openSlots || []).forEach((slot) => {
+        if (slot.slotsLeft > 0 && slot.slotDate) {
+          dates.add(slot.slotDate);
+        }
+      });
+    });
+    return dates;
+  }, [farms]);
+
   const sortedFarms = useMemo(() => {
     const query = form.location.trim().toLowerCase();
-    const dateQuery = form.date.trim().toLowerCase();
     const guestMatch = form.guests.match(/\d+/);
     const requestedGuests = guestMatch ? Number.parseInt(guestMatch[0], 10) : 0;
 
@@ -126,10 +174,12 @@ export default function DiscoveryPage() {
         averageRating: null,
         reviewCount: 0,
       };
+      const locationLabel = formatFarmLocation(farm.city, farm.province);
 
       return {
         ...farm,
-        location: farm.city,
+        location: locationLabel,
+        locationLabel,
         displayCategory: matchedExperience?.categoryLabel || farm.category,
         displayExperience: matchedExperience?.name || farm.intro,
         displayPrice,
@@ -144,17 +194,14 @@ export default function DiscoveryPage() {
     const filtered = prepared.filter((farm) => {
       if (query && query !== 'any location') {
         const expNames = farm.experiences.map((exp) => exp.name).join(' ');
-        const haystack = `${farm.name} ${farm.city} ${farm.province} ${farm.address} ${expNames}`.toLowerCase();
+        const haystack = `${farm.name} ${farm.city} ${farm.province} ${farm.locationLabel} ${farm.address} ${expNames}`.toLowerCase();
         if (!haystack.includes(query)) return false;
       }
       if (form.experience !== 'all' && !farm.categoryKeys.includes(form.experience)) {
         return false;
       }
-      if (dateQuery && dateQuery !== 'any date') {
-        const matchesDate = farm.openSlots.some((slot) =>
-          `${slot.slotDate} ${slot.dateLabel}`.toLowerCase().includes(dateQuery)
-        );
-        if (!matchesDate) return false;
+      if (!matchesDateFilter(farm.openSlots, form.date)) {
+        return false;
       }
       if (requestedGuests > 0 && farm.maxAvailableSlotCapacity < requestedGuests) {
         return false;
@@ -251,76 +298,54 @@ export default function DiscoveryPage() {
               <label className="form-field__label" htmlFor="filter-location">
                 Location
               </label>
-              <div className="input">
-                <input
-                  className="input__control"
-                  id="filter-location"
-                  type="text"
-                  autoComplete="off"
-                  placeholder="Any location"
-                  value={form.location}
-                  onChange={(event) => updateField('location', event.target.value)}
-                />
-                <Icon className="input__icon" name="pin" />
-              </div>
+              <LocationPicker
+                id="filter-location"
+                value={form.location}
+                onChange={(value) => updateField('location', value)}
+                farms={farms}
+                placeholder="Any location"
+                iconPosition="right"
+                ariaLabel="Location"
+              />
             </div>
 
             <div className="form-field">
               <label className="form-field__label" htmlFor="filter-date">
                 Visit date
               </label>
-              <div className="input">
-                <input
-                  className="input__control"
-                  id="filter-date"
-                  type="text"
-                  autoComplete="off"
-                  placeholder="Any date (e.g. Dec or 2026-12-05)"
-                  value={form.date}
-                  onChange={(event) => updateField('date', event.target.value)}
-                />
-                <Icon className="input__icon" name="calendar" />
-              </div>
+              <DatePickerPopover
+                id="filter-date"
+                value={form.date}
+                onChange={(value) => updateField('date', value)}
+                availableDates={availableDates}
+                iconPosition="right"
+                ariaLabel="Visit date"
+              />
             </div>
 
             <div className="form-field">
               <label className="form-field__label" htmlFor="filter-experience">
                 Experience
               </label>
-              <div className="input input--select">
-                <select
-                  className="input__control"
-                  id="filter-experience"
-                  value={form.experience}
-                  onChange={(event) => updateField('experience', event.target.value)}
-                >
-                  <option value="all">All categories</option>
-                  {categories.map((category) => (
-                    <option key={category.id} value={category.slug}>
-                      {category.name}
-                    </option>
-                  ))}
-                </select>
-                <Icon className="input__icon" name="chevron" />
-              </div>
+              <CustomSelect
+                id="filter-experience"
+                value={form.experience}
+                onChange={(value) => updateField('experience', value)}
+                options={experienceOptions}
+                ariaLabel="Experience category"
+              />
             </div>
 
             <div className="form-field form-field--guests">
               <label className="form-field__label" htmlFor="filter-guests">
                 Guests
               </label>
-              <div className="input">
-                <input
-                  className="input__control"
-                  id="filter-guests"
-                  type="text"
-                  autoComplete="off"
-                  placeholder="Any group size"
-                  value={form.guests}
-                  onChange={(event) => updateField('guests', event.target.value)}
-                />
-                <Icon className="input__icon" name="users" />
-              </div>
+              <GuestsPickerPopover
+                id="filter-guests"
+                value={form.guests}
+                onChange={(value) => updateField('guests', value)}
+                ariaLabel="Guests"
+              />
             </div>
 
             <button className="button button--primary discovery-filters__submit" type="submit">
@@ -369,40 +394,26 @@ export default function DiscoveryPage() {
                   <label className="form-field__label" htmlFor="filter-price">
                     Price per person (PHP)
                   </label>
-                  <div className="input input--select">
-                    <select
-                      className="input__control"
-                      id="filter-price"
-                      value={form.price}
-                      onChange={(event) => updateField('price', event.target.value)}
-                    >
-                      <option value="any">Any price</option>
-                      <option value="under-500">Under ₱500</option>
-                      <option value="500-800">₱500 to ₱800</option>
-                      <option value="over-800">Over ₱800</option>
-                    </select>
-                    <Icon className="input__icon" name="chevron" />
-                  </div>
+                  <CustomSelect
+                    id="filter-price"
+                    value={form.price}
+                    onChange={(value) => updateField('price', value)}
+                    options={priceOptions}
+                    ariaLabel="Price per person (PHP)"
+                  />
                 </div>
 
                 <div className="form-field form-field--rating">
                   <label className="form-field__label" htmlFor="filter-province">
                     Province
                   </label>
-                  <div className="input input--select">
-                    <select
-                      className="input__control"
-                      id="filter-province"
-                      value={form.province}
-                      onChange={(event) => updateField('province', event.target.value)}
-                    >
-                      <option value="any">All provinces</option>
-                      <option value="Batangas">Batangas</option>
-                      <option value="Cavite">Cavite</option>
-                      <option value="Laguna">Laguna</option>
-                    </select>
-                    <Icon className="input__icon" name="chevron" />
-                  </div>
+                  <CustomSelect
+                    id="filter-province"
+                    value={form.province}
+                    onChange={(value) => updateField('province', value)}
+                    options={provinceOptions}
+                    ariaLabel="Province"
+                  />
                 </div>
 
                 <button
@@ -467,24 +478,19 @@ export default function DiscoveryPage() {
                     ? 'Loading verified farms…'
                     : `${sortedFarms.length} ${sortedFarms.length === 1 ? 'farm' : 'farms'} available`}
                 </h2>
-                <label className="sort-control">
-                  <span>Sort by:</span>
-                  <span className="sort-control__select-wrap">
-                    <select
-                      className="sort-control__select"
-                      value={sortBy}
-                      onChange={(event) => setSortBy(event.target.value)}
-                      aria-label="Sort farms"
-                    >
-                      {sortOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="sort-control__chevron" aria-hidden="true">⌄</span>
-                  </span>
-                </label>
+                <div className="sort-control">
+                  <span id="discovery-sort-label">Sort by:</span>
+                  <CustomSelect
+                    id="discovery-sort"
+                    variant="compact"
+                    align="right"
+                    value={sortBy}
+                    onChange={setSortBy}
+                    options={sortOptions}
+                    ariaLabel="Sort farms"
+                    ariaLabelledBy="discovery-sort-label"
+                  />
+                </div>
               </div>
 
               <div className="farm-results__list">
@@ -550,7 +556,7 @@ export default function DiscoveryPage() {
                         </div>
                         <h3 className="farm-result-information__name">{farm.name}</h3>
                         <p className="farm-result-information__location">
-                          {farm.city} &middot; {farm.province}
+                          {farm.locationLabel}
                         </p>
                         <p className="farm-result-information__experience">
                           {farm.displayExperience}

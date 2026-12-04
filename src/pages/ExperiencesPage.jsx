@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import {
   fetchCategories,
   fetchPublishedExperiences,
+  formatFarmLocation,
 } from '../lib/catalog.js';
 
 const sortOptions = [
@@ -124,24 +126,19 @@ export default function ExperiencesPage() {
               </button>
             ))}
           </div>
-          <label className="sort-control">
-            <span>Sort by:</span>
-            <span className="sort-control__select-wrap">
-              <select
-                className="sort-control__select"
-                value={sortBy}
-                onChange={(event) => setSortBy(event.target.value)}
-                aria-label="Sort experiences"
-              >
-                {sortOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              <span className="sort-control__chevron" aria-hidden="true">⌄</span>
-            </span>
-          </label>
+          <div className="sort-control">
+            <span id="experiences-sort-label">Sort by:</span>
+            <CustomSelect
+              id="experiences-sort"
+              variant="compact"
+              align="right"
+              value={sortBy}
+              onChange={setSortBy}
+              options={sortOptions}
+              ariaLabel="Sort experiences"
+              ariaLabelledBy="experiences-sort-label"
+            />
+          </div>
         </div>
 
         {error && (
@@ -190,7 +187,7 @@ export default function ExperiencesPage() {
                   </p>
                   <h3 className="experience-card__name">{item.name}</h3>
                   <p className="experience-card__meta">
-                    {item.durationLabel} · {item.farmCity}
+                    {item.durationLabel} · {formatFarmLocation(item.farmCity, item.farmProvince)}
                   </p>
                   <div className="experience-card__footer">
                     <p className="experience-card__price">

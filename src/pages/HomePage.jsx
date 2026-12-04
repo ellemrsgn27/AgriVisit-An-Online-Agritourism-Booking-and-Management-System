@@ -2,10 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
+import LocationPicker from '../components/LocationPicker.jsx';
+import DatePickerPopover from '../components/DatePickerPopover.jsx';
 import {
   fetchApprovedFarms,
   fetchCategories,
   fetchPublishedExperiences,
+  formatFarmLocation,
 } from '../lib/catalog.js';
 
 export default function HomePage() {
@@ -86,6 +90,29 @@ export default function HomePage() {
     [categories]
   );
 
+  const searchCategoryOptions = useMemo(
+    () => [
+      { value: 'all', label: 'All categories' },
+      ...categories.map((category) => ({
+        value: category.slug,
+        label: category.name,
+      })),
+    ],
+    [categories]
+  );
+
+  const availableDates = useMemo(() => {
+    const dates = new Set();
+    farms.forEach((farm) => {
+      (farm.openSlots || []).forEach((slot) => {
+        if (slot.slotsLeft > 0 && slot.slotDate) {
+          dates.add(slot.slotDate);
+        }
+      });
+    });
+    return dates;
+  }, [farms]);
+
   const featuredFarm = farms[0] || null;
 
   const visible = useMemo(() => {
@@ -160,7 +187,10 @@ export default function HomePage() {
                 {loading && !featuredFarm ? 'Loading featured farm…' : featuredFarm?.name || 'Verified local farms'}
               </p>
               <p className="home-hero__label-place">
-                <Icon name="pin" /> {featuredFarm ? featuredFarm.city : 'Batangas, Cavite & Laguna'}
+                <Icon name="pin" />{' '}
+                {featuredFarm
+                  ? formatFarmLocation(featuredFarm.city, featuredFarm.province)
+                  : 'Batangas, Cavite & Laguna'}
               </p>
               <Link
                 className="home-hero__label-link"
@@ -177,57 +207,44 @@ export default function HomePage() {
             <label className="form-field__label" htmlFor="home-location">
               Where
             </label>
-            <div className="input">
-              <Icon className="input__icon" name="pin" />
-              <input
-                className="input__control"
-                id="home-location"
-                name="location"
-                type="text"
-                placeholder="Any location"
-                value={searchLocation}
-                onChange={(event) => setSearchLocation(event.target.value)}
-              />
-            </div>
+            <LocationPicker
+              id="home-location"
+              name="location"
+              value={searchLocation}
+              onChange={setSearchLocation}
+              farms={farms}
+              placeholder="Any location"
+              iconPosition="left"
+              ariaLabel="Where"
+            />
           </div>
           <div className="form-field">
             <label className="form-field__label" htmlFor="home-date">
               When
             </label>
-            <div className="input">
-              <Icon className="input__icon" name="calendar" />
-              <input
-                className="input__control"
-                id="home-date"
-                name="date"
-                type="text"
-                placeholder="Any date"
-                value={searchDate}
-                onChange={(event) => setSearchDate(event.target.value)}
-              />
-            </div>
+            <DatePickerPopover
+              id="home-date"
+              name="date"
+              value={searchDate}
+              onChange={setSearchDate}
+              availableDates={availableDates}
+              iconPosition="left"
+              ariaLabel="When"
+            />
           </div>
           <div className="form-field">
             <label className="form-field__label" htmlFor="home-experience">
               What
             </label>
-            <div className="input input--select">
-              <Icon className="input__icon" name="sprout" />
-              <select
-                className="input__control"
-                id="home-experience"
-                name="experience"
-                value={searchCategory}
-                onChange={(event) => setSearchCategory(event.target.value)}
-              >
-                <option value="all">All categories</option>
-                {categories.map((category) => (
-                  <option key={category.id} value={category.slug}>
-                    {category.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <CustomSelect
+              id="home-experience"
+              name="experience"
+              value={searchCategory}
+              onChange={setSearchCategory}
+              options={searchCategoryOptions}
+              icon="sprout"
+              ariaLabel="Experience category"
+            />
           </div>
           <button className="button button--primary home-search__submit" type="submit">
             <Icon className="button__icon" name="search" />

@@ -72,6 +72,70 @@ export function formatSlotDate(dateValue) {
   });
 }
 
+export function formatFarmLocation(city = '', province = '') {
+  const cleanCity = String(city || '').trim();
+  const cleanProvince = String(province || '').trim();
+  if (!cleanCity) return cleanProvince;
+  if (!cleanProvince) return cleanCity;
+  const escapedProvince = cleanProvince.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const endsWithProvince = new RegExp(`(?:,|\\s|·|-)+${escapedProvince}$`, 'i').test(cleanCity);
+  if (cleanCity.toLowerCase() === cleanProvince.toLowerCase() || endsWithProvince) {
+    return cleanCity;
+  }
+  return `${cleanCity}, ${cleanProvince}`;
+}
+
+export function toIsoDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function matchesDateFilter(openSlots = [], dateFilter = '') {
+  const query = String(dateFilter || '').trim().toLowerCase();
+  if (!query || query === 'any date') return true;
+  if (!Array.isArray(openSlots) || openSlots.length === 0) return false;
+
+  if (query === 'this-weekend') {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const dayOfWeek = today.getDay();
+    const weekendDates = new Set();
+    if (dayOfWeek === 6) {
+      weekendDates.add(toIsoDateString(today));
+      const sun = new Date(today);
+      sun.setDate(today.getDate() + 1);
+      weekendDates.add(toIsoDateString(sun));
+    } else if (dayOfWeek === 0) {
+      weekendDates.add(toIsoDateString(today));
+    } else {
+      const daysUntilSat = 6 - dayOfWeek;
+      const sat = new Date(today);
+      sat.setDate(today.getDate() + daysUntilSat);
+      const sun = new Date(sat);
+      sun.setDate(sat.getDate() + 1);
+      weekendDates.add(toIsoDateString(sat));
+      weekendDates.add(toIsoDateString(sun));
+    }
+    return openSlots.some((slot) => weekendDates.has(slot.slotDate));
+  }
+
+  if (query === 'next-7-days') {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const end = new Date(today);
+    end.setDate(today.getDate() + 7);
+    const startIso = toIsoDateString(today);
+    const endIso = toIsoDateString(end);
+    return openSlots.some((slot) => slot.slotDate >= startIso && slot.slotDate <= endIso);
+  }
+
+  return openSlots.some((slot) =>
+    `${slot.slotDate} ${slot.dateLabel}`.toLowerCase().includes(query)
+  );
+}
+
 export function parseCoordinates(pin, province) {
   if (pin) {
     const dmsMatch = String(pin).match(
