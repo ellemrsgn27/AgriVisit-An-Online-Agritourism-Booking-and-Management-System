@@ -3,41 +3,30 @@ import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import './StoryPage.css';
 
-const CARDS = [
+const STEPS = [
   {
+    number: '01',
     icon: 'pin',
     title: 'Discover something real',
-    text: 'Search farms on the map by location, experience type, price and rating. Read what your host offers and what to bring.',
+    text: 'Search farms on the map by location, experience type, price, and rating. Read what your host offers and what to bring.',
   },
   {
+    number: '02',
     icon: 'calendar',
     title: 'Make room, not overbookings',
     text: 'Choose a date and session with available slots. Your host confirms the request before your unique QR e-ticket is issued.',
   },
   {
+    number: '03',
     icon: 'scan',
     title: 'A warm welcome at the gate',
-    text: 'Download your ticket from My bookings. Your host verifies it once on arrival to check your group in.',
+    text: 'Download your pass from My bookings. Your host scans it once on arrival to check your group in smoothly.',
   },
   {
+    number: '04',
     icon: 'star',
     title: 'Leave something useful behind',
     text: 'After a completed visit, share a rating and review to help the next visitor and give your host thoughtful feedback.',
-  },
-];
-
-const GUEST_RULES = [
-  {
-    title: 'Respect the working space',
-    text: 'Follow your host’s guidance, pick only where invited and keep to marked paths.',
-  },
-  {
-    title: 'Come prepared',
-    text: 'Read age and accessibility guidance, arrive for your booked session and bring appropriate footwear.',
-  },
-  {
-    title: 'Keep your host in the loop',
-    text: 'If plans change, manage your booking early and check the cancellation terms for your visit.',
   },
 ];
 
@@ -45,10 +34,13 @@ export default function StoryPage() {
   return (
     <Layout>
       <main className="our-story">
-        <section className="our-story__hero">
+        {/* Section 1 — Editorial Hero (Elevated Card) */}
+        <section className="our-story__hero" aria-labelledby="story-hero-title">
           <div className="our-story__hero-copy">
             <p className="our-story__label">ROOTED IN LOCAL. GROWING TOGETHER.</p>
-            <h1 className="our-story__headline">Good days for visitors. Better possibilities for growers.</h1>
+            <h1 className="our-story__headline" id="story-hero-title">
+              Good days for visitors. Better possibilities for growers.
+            </h1>
             <p className="our-story__lead">
               AgriVisit brings local farms and curious people together — with authentic experiences and a simpler
               way to organize every visit.
@@ -57,111 +49,101 @@ export default function StoryPage() {
               Find your farm day →
             </Link>
           </div>
-          <figure className="our-story__figure">
+          <div className="our-story__media">
             <img
               className="our-story__photo our-story__photo--hero"
               src="/images/story/farm-landscape.jpg"
-              alt="A working landscape of farm plots"
+              alt="A working landscape of terraced farm plots"
             />
-            <figcaption>A working landscape. A place to learn, connect and slow down.</figcaption>
-          </figure>
-        </section>
-
-        <section className="our-story__why">
-          <div className="our-story__why-grid">
-            <div className="our-story__why-intro">
-              <p className="our-story__label">MORE TIME IN THE FIELD. LESS TIME IN THE INBOX.</p>
-              <h2 className="our-story__title-lg">Local farms have so much to share.</h2>
-              <p className="our-story__body our-story__body--lg">
-                An orchard walk. A first seedling. A meal made with what’s in season. Tourism can offer small farms
-                an additional source of income, while helping visitors understand the land and the people behind
-                their food.
-              </p>
-            </div>
-            <div className="our-story__why-text">
-              <h3 className="our-story__title-md">Welcoming guests shouldn’t mean juggling messages.</h3>
-              <p className="our-story__body">
-                Social media inquiries and handwritten reservations can leave hosts with double bookings, missed
-                visits and unclear income records. AgriVisit is designed to bring discovery, schedules, limited
-                slots and digital tickets into one organized place.
-              </p>
-              <p className="our-story__body">
-                Our purpose is simple: make authentic farm visits easier to find and manage, and support local
-                agriculture and rural tourism along the way.
-              </p>
-            </div>
           </div>
         </section>
 
-        <section className="our-story__growers">
-          <img
-            className="our-story__photo our-story__photo--growers"
-            src="/images/story/farm-growers.jpg"
-            alt="A grower leading visitors through the farm"
-          />
-          <div className="our-story__growers-copy">
-            <p className="our-story__label">FOR THE PEOPLE WHO GROW</p>
-            <h2 className="our-story__title-lg">The farm comes first.</h2>
+        {/* Section 2 — Why AgriVisit Exists (Open Background — No Card Box) */}
+        <section className="our-story__why" aria-labelledby="story-why-title">
+          <div className="our-story__why-intro">
+            <p className="our-story__label">MORE TIME IN THE FIELD. LESS TIME IN THE INBOX.</p>
+            <h2 className="our-story__section-title" id="story-why-title">
+              Why we built AgriVisit
+            </h2>
+          </div>
+          <div className="our-story__why-text">
             <p className="our-story__body">
-              Hosts decide what to share, what each experience costs, when to welcome visitors and how many guests
-              they can comfortably accommodate.
+              An orchard walk, a first seedling, or a seasonal meal offers small farms steady income while helping
+              visitors connect with the land behind their food. Yet manual social media inquiries and handwritten logs
+              leave hosts juggling double bookings, missed visits, and scattered income records.
             </p>
             <p className="our-story__body">
-              A clear booking list and arrival check-in help a working farm prepare. Income and cost records help
-              owners understand which experiences work for them — without replacing the work that makes their farm
-              special.
+              AgriVisit brings farm discovery, live session slots, digital QR day passes, and grower operations into
+              one organized platform — making authentic rural tourism easier to find, book, and run.
             </p>
-            <Link className="our-story__button our-story__button--outline" to="/register/owner">
-              Become a host →
-            </Link>
           </div>
         </section>
 
-        <section className="our-story__cards-section">
-          <h2 className="our-story__section-title">From a little curiosity to a day well spent.</h2>
-          <div className="our-story__cards">
-            {CARDS.map((card) => (
-              <article className="our-story__card" key={card.title}>
-                <Icon name={card.icon} className="our-story__card-icon" />
-                <h3 className="our-story__card-title">{card.title}</h3>
-                <p className="our-story__card-text">{card.text}</p>
-              </article>
-            ))}
+        {/* Section 3 — How It Works + For Growers */}
+        <section className="our-story__journey" aria-labelledby="story-steps-title">
+          <div className="our-story__steps-block">
+            <div className="our-story__steps-header">
+              <p className="our-story__label">HOW AGRIVISIT WORKS</p>
+              <h2 className="our-story__section-title" id="story-steps-title">
+                From a little curiosity to a day well spent.
+              </h2>
+            </div>
+
+            <div className="our-story__cards">
+              {STEPS.map((step) => (
+                <div className="our-story__step" key={step.number}>
+                  <span className="our-story__step-badge">{step.number}</span>
+                  <article className="our-story__card">
+                    <div className="our-story__card-icon-wrap" aria-hidden="true">
+                      <Icon name={step.icon} className="our-story__card-icon" />
+                    </div>
+                    <h3 className="our-story__card-title">{step.title}</h3>
+                    <p className="our-story__card-text">{step.text}</p>
+                  </article>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="our-story__growers">
+            <div className="our-story__media">
+              <img
+                className="our-story__photo our-story__photo--growers"
+                src="/images/story/farm-growers.jpg"
+                alt="A grower leading visitors through the farm"
+              />
+            </div>
+            <div className="our-story__growers-copy">
+              <p className="our-story__label">FOR THE PEOPLE WHO GROW</p>
+              <h2 className="our-story__section-title">The farm comes first.</h2>
+              <p className="our-story__body">
+                Hosts decide what to share, what each experience costs, when to welcome visitors, and how many guests
+                they can comfortably accommodate.
+              </p>
+              <p className="our-story__body">
+                A clear booking list and arrival check-in help a working farm prepare, while revenue records show
+                which experiences work best — without replacing the craft that makes their farm special.
+              </p>
+              <Link className="our-story__button our-story__button--solid" to="/register/owner">
+                Become a host →
+              </Link>
+            </div>
           </div>
         </section>
 
-        <section className="our-story__guest">
-          <div className="our-story__guest-copy">
-            <p className="our-story__label">VISITOR GUIDELINES</p>
-            <h2 className="our-story__title-lg">What to expect on a working farm.</h2>
-          </div>
-          <ul className="our-story__rules">
-            {GUEST_RULES.map((rule) => (
-              <li className="our-story__rule" key={rule.title}>
-                <h3 className="our-story__rule-title">{rule.title}</h3>
-                <p className="our-story__body">{rule.text}</p>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="our-story__system">
-          <h2 className="our-story__system-title">Built for tourists, hosts, and administrators.</h2>
-          <p className="our-story__body">
-            AgriVisit is an online agritourism booking and management platform featuring an interactive farm map,
-            digital QR day passes, and operational dashboards tailored to each role.
-          </p>
-          <p className="our-story__credits">
-            PROJECT PROPONENTS · Buenviaje, Lance T. · Lunar, Von Andrei G. · Silla, Jisselle Mae M.
-          </p>
-        </section>
-
-        <section className="our-story__closing">
-          <div className="our-story__closing-copy">
-            <h2 className="our-story__title-lg">Ready to explore or host?</h2>
-            <p className="our-story__body">Browse verified farm experiences or submit your farm for listing.</p>
-          </div>
-          <div className="our-story__closing-actions">
+        {/* Section 4 — Unified Project Credits & Final CTA Card */}
+        <section className="our-story__closing" aria-labelledby="story-closing-title">
+          <div className="our-story__closing-main">
+            <div className="our-story__closing-copy">
+              <p className="our-story__label">BUILT FOR TOURISTS, HOSTS, AND ADMINISTRATORS</p>
+              <h2 className="our-story__section-title" id="story-closing-title">
+                Ready to explore or host?
+              </h2>
+              <p className="our-story__body">
+                AgriVisit pairs an interactive farm map, digital QR day passes, and operational dashboards tailored to
+                each role. Browse verified farm experiences or submit your farm for listing.
+              </p>
+            </div>
             <div className="our-story__closing-buttons">
               <Link className="our-story__button our-story__button--solid" to="/experiences">
                 Explore experiences →
@@ -170,6 +152,10 @@ export default function StoryPage() {
                 Register your farm
               </Link>
             </div>
+          </div>
+
+          <div className="our-story__credits">
+            <span>PROJECT PROPONENTS · Buenviaje, Lance T. · Lunar, Von Andrei G. · Silla, Jisselle Mae M.</span>
           </div>
         </section>
       </main>

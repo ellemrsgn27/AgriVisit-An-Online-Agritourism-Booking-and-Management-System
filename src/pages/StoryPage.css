@@ -4,11 +4,11 @@
   width: 100%;
   max-width: calc(var(--page-max-width) + 2 * var(--page-gutter));
   margin: 0 auto;
-  padding: 24px var(--page-gutter) 28px;
+  padding: 28px var(--page-gutter) 56px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 56px;
 }
 
 .our-story > section {
@@ -17,399 +17,20 @@
 }
 
 .our-story__label {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--color-brand);
-}
-
-.our-story__headline,
-.our-story__title-lg,
-.our-story__title-md,
-.our-story__section-title,
-.our-story__system-title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 500;
-  color: var(--color-ink);
-  letter-spacing: -0.6px;
-}
-
-.our-story__headline {
-  font-size: 56px;
-  line-height: 1.15;
-}
-
-.our-story__title-lg {
-  font-size: 36px;
-  line-height: 1.2;
-}
-
-.our-story__title-md {
-  font-size: 26px;
-  line-height: 1.25;
-}
-
-.our-story__section-title {
-  font-size: 36px;
-  line-height: 1.2;
-}
-
-.our-story__system-title {
-  font-size: 28px;
-  line-height: 1.25;
-}
-
-.our-story__lead {
-  margin: 0;
-  max-width: 555px;
-  font-size: 18px;
-  line-height: 1.55;
-  color: var(--color-ink-muted);
-}
-
-.our-story__body {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--color-ink-muted);
-}
-
-.our-story__body--lg {
-  font-size: 16px;
-}
-
-.our-story__button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: var(--radius-md);
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.our-story__button--solid {
-  background: var(--color-brand);
-  color: #ffffff;
-}
-
-.our-story__button--solid:hover {
-  background: var(--color-brand-hover);
-}
-
-.our-story__button--outline {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  color: var(--color-brand);
-}
-
-.our-story__figure {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  flex: 1 0 0;
-  min-width: 0;
-}
-
-.our-story__figure figcaption {
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--color-ink-muted);
-}
-
-.our-story__photo {
-  display: block;
-  width: 100%;
-  object-fit: cover;
-  border-radius: var(--radius-xl);
-}
-
-.our-story__photo--hero {
-  height: 420px;
-}
-
-.our-story__photo--growers {
-  height: 540px;
-  flex: 1 0 0;
-  min-width: 0;
-}
-
-.our-story__hero {
-  display: flex;
-  align-items: center;
-  gap: 56px;
-  padding: 56px 64px;
-}
-
-.our-story__hero-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  align-items: flex-start;
-  width: 555px;
-  flex-shrink: 0;
-}
-
-.our-story__why {
-  background: #efebdd;
-  padding: 64px 110px;
-}
-
-.our-story__why-grid {
-  display: flex;
-  gap: 70px;
-  align-items: flex-start;
-}
-
-.our-story__why-intro {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  width: 480px;
-  flex-shrink: 0;
-}
-
-.our-story__why-text {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  flex: 1 0 0;
-  min-width: 0;
-}
-
-.our-story__growers {
-  display: flex;
-  align-items: center;
-  gap: 56px;
-  padding: 64px;
-}
-
-.our-story__growers-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  align-items: flex-start;
-  flex: 1 0 0;
-  min-width: 0;
-}
-
-.our-story__cards-section {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-  padding: 64px;
-}
-
-.our-story__cards {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-.our-story__card {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 28px 24px;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-}
-
-.our-story__card-icon {
-  width: 28px;
-  height: 28px;
-  color: var(--color-brand);
-}
-
-.our-story__card-title {
-  margin: 4px 0 0;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 22px;
-  line-height: 1.25;
-  color: var(--color-ink);
-}
-
-.our-story__card-text {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--color-ink-muted);
-}
-
-.our-story__guest {
-  display: flex;
-  gap: 80px;
-  padding: 64px;
-  background: #e8efe6;
-}
-
-.our-story__guest-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  width: 420px;
-  flex-shrink: 0;
-}
-
-.our-story__rules {
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  flex: 1 0 0;
-  min-width: 0;
-}
-
-.our-story__rule-title {
-  margin: 0 0 6px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-ink);
-}
-
-.our-story__system {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  padding: 64px 110px;
-  border-bottom: 1px solid var(--color-border);
-  max-width: none;
-}
-
-.our-story__credits {
-  margin: 12px 0 0;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  color: var(--color-ink-muted);
-}
-
-.our-story__closing {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 40px;
-  padding: 72px 64px;
-}
-
-.our-story__closing-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.our-story__closing-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-
-.our-story__closing-buttons {
-  display: flex;
-  gap: 12px;
-}
-
-@media (max-width: 1100px) {
-  .our-story__cards {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 900px) {
-  .our-story__hero,
-  .our-story__growers,
-  .our-story__why-grid,
-  .our-story__guest,
-  .our-story__closing {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 32px;
-  }
-
-  .our-story__hero,
-  .our-story__growers,
-  .our-story__cards-section,
-  .our-story__closing,
-  .our-story__system {
-    padding: 32px 20px;
-  }
-
-  .our-story__why,
-  .our-story__guest {
-    padding: 40px 20px;
-  }
-
-  .our-story__hero-copy,
-  .our-story__why-intro,
-  .our-story__guest-copy {
-    width: auto;
-  }
-
-  .our-story__headline {
-    font-size: 36px;
-  }
-
-  .our-story__closing-actions {
-    align-items: flex-start;
-  }
-
-  .our-story__photo--growers,
-  .our-story__photo--hero {
-    height: auto;
-    aspect-ratio: 4 / 3;
-  }
-}
-
-.our-story__label, .our-story__eyebrow, .our-story__badge { font-size: 12px; }
-.our-story__figure figcaption, .our-story__credits,
-.our-story__body, .our-story__lead { font-size: 14px; color: var(--color-ink-soft); }
-.our-story__system { gap: 14px; padding: 40px 56px; }
-.our-story__closing { gap: 24px; padding: 40px 32px; }
-
-@media (max-width: 600px) {
-  .our-story__cards {
-    grid-template-columns: 1fr;
-  }
-}
-
-.our-story__hero,
-.our-story__why,
-.our-story__growers,
-.our-story__guest,
-.our-story__system,
-.our-story__closing {
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
-}
-
-.our-story__label {
   display: inline-flex;
   align-items: center;
   width: fit-content;
+  margin: 0;
   padding: 5px 12px;
   border: 1px solid rgba(217, 107, 39, 0.36);
   border-radius: var(--radius-pill);
   background: rgba(217, 107, 39, 0.11);
   color: var(--color-accent-ink);
+  font-family: var(--font-body);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.1em;
+  line-height: 1.2;
 }
 
 [data-theme="dark"] .our-story__label {
@@ -418,63 +39,65 @@
 }
 
 .our-story__headline,
-.our-story__title-lg,
-.our-story__title-md,
 .our-story__section-title,
-.our-story__system-title,
-.our-story__card-title,
-.our-story__rule-title {
-  color: var(--color-ink);
+.our-story__card-title {
+  margin: 0;
+  font-family: var(--font-display);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  color: var(--color-ink);
 }
 
 .our-story__headline {
-  font-size: clamp(42px, 5vw, 62px);
-  line-height: 1.06;
+  font-size: clamp(2.25rem, 4vw, 3.35rem);
+  line-height: 1.08;
+  letter-spacing: -0.025em;
 }
 
-.our-story__title-lg,
 .our-story__section-title {
-  font-size: clamp(34px, 3.4vw, 42px);
-  line-height: 1.12;
-}
-
-.our-story__title-md {
-  font-size: 28px;
-  line-height: 1.2;
-}
-
-.our-story__system-title {
-  font-size: 30px;
-  line-height: 1.2;
+  font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
 }
 
 .our-story__card-title {
-  font-size: 22px;
-  line-height: 1.22;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
 }
 
-.our-story__rule-title {
-  font-size: 16px;
+.our-story .our-story__lead {
+  margin: 0;
+  max-width: 56ch;
+  font-size: 1.06rem;
+  line-height: 1.6;
+  color: var(--color-ink-soft);
 }
 
-.our-story__card {
-  border-color: var(--color-border);
-  box-shadow: var(--shadow-card);
+.our-story .our-story__body,
+.our-story .our-story__card-text {
+  margin: 0;
+  max-width: 60ch;
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: var(--color-ink-soft);
 }
 
 .our-story__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 46px;
-  height: auto;
-  padding: 11px 20px;
+  padding: 11px 22px;
+  border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 800;
-  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
 }
 
-.our-story__button--solid,
-.our-story__growers-copy .our-story__button--outline {
+.our-story__button--solid {
   border: 1px solid var(--color-accent);
   background: var(--color-accent);
   color: #ffffff;
@@ -482,46 +105,302 @@
 }
 
 .our-story__button--solid:hover,
-.our-story__growers-copy .our-story__button--outline:hover,
 .our-story__button--solid:focus-visible,
-.our-story__growers-copy .our-story__button--outline:focus-visible,
-.our-story__button--solid:active,
-.our-story__growers-copy .our-story__button--outline:active {
+.our-story__button--solid:active {
+  border-color: var(--color-accent-hover);
   background: var(--color-accent-hover);
   color: #ffffff;
   box-shadow: var(--shadow-cta);
   transform: translateY(-1px);
 }
 
-.our-story__button--solid svg,
-.our-story__growers-copy .our-story__button--outline svg {
-  color: #ffffff;
-  stroke: currentColor;
+.our-story__button--outline {
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-ink);
 }
 
-.our-story__button--outline {
-  border-color: var(--color-border);
+.our-story__button--outline:hover,
+.our-story__button--outline:focus-visible {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+  transform: translateY(-1px);
+}
+
+.our-story__media {
+  min-width: 0;
+  width: 100%;
+}
+
+.our-story__photo {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-lg);
+}
+
+.our-story__photo--hero {
+  height: 410px;
+}
+
+.our-story__photo--growers {
+  height: 460px;
+}
+
+/* Section 1 — Elevated Editorial Hero Card */
+.our-story__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 48px;
+  padding: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.our-story__hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Section 2 — Open Background Narrative (No Card Wrapper) */
+.our-story__why {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: start;
+  gap: 48px;
+  padding: 8px 4px;
+}
+
+.our-story__why-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.our-story__why-text {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Section 3 — How It Works (Open Canvas + Numbered Steps) + For Growers Card */
+.our-story__journey {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.our-story__steps-block {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.our-story__steps-header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.our-story__cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+
+.our-story__step {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.our-story__step-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-brand-text);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .our-story__step-badge {
+  border-color: rgba(138, 211, 171, 0.28);
+  background: var(--color-surface);
   color: var(--color-brand-text);
 }
 
-.our-story__figure figcaption {
+.our-story__card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px 22px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.our-story__card-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+}
+
+.our-story__card-icon {
+  width: 22px;
+  height: 22px;
+  color: var(--color-brand-text);
+}
+
+/* Alternating Split Feature Card — For Growers */
+.our-story__growers {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 48px;
+  padding: 44px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.our-story__growers-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Section 4 — Unified Credits & Final CTA Card */
+.our-story__closing {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding: 44px 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
+}
+
+.our-story__closing-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 36px;
+}
+
+.our-story__closing-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.our-story__closing-buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.our-story__credits {
+  padding-top: 20px;
+  border-top: 1px solid var(--color-border-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   color: var(--color-ink-muted);
 }
 
-.our-story__body,
-.our-story__lead {
-  color: var(--color-ink-soft);
-}
+@media (max-width: 1100px) {
+  .our-story__cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+  }
 
-@media (max-width: 900px) {
-  .our-story__headline {
-    font-size: clamp(38px, 7vw, 48px);
+  .our-story__hero,
+  .our-story__growers,
+  .our-story__closing {
+    padding: 36px;
+  }
+
+  .our-story__closing-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 24px;
   }
 }
 
-.our-story__label, .our-story__eyebrow, .our-story__badge { font-size: 12px; }
-.our-story__figure figcaption, .our-story__credits,
-.our-story__body, .our-story__lead, .our-story__button { font-size: 14px; }
-.our-story__hero, .our-story__why, .our-story__growers, .our-story__guest { padding: 36px; }
-.our-story__system { gap: 14px; padding: 36px 48px; }
-.our-story__closing { gap: 24px; padding: 36px 32px; }
+@media (max-width: 900px) {
+  .our-story {
+    gap: 44px;
+    padding-bottom: 44px;
+  }
+
+  .our-story__hero,
+  .our-story__why,
+  .our-story__growers {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+
+  .our-story__hero,
+  .our-story__growers,
+  .our-story__closing {
+    padding: 28px 24px;
+  }
+
+  .our-story__photo--hero,
+  .our-story__photo--growers {
+    height: auto;
+    aspect-ratio: 4 / 3;
+  }
+}
+
+@media (max-width: 600px) {
+  .our-story {
+    gap: 36px;
+  }
+
+  .our-story__cards {
+    grid-template-columns: 1fr;
+  }
+
+  .our-story__closing-buttons {
+    width: 100%;
+  }
+
+  .our-story__closing-buttons .our-story__button {
+    flex: 1 1 auto;
+  }
+}
