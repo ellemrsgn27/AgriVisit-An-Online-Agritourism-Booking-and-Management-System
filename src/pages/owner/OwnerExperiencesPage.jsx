@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Loader2, X } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import { AviEmblem } from '../../components/AviOwnerDrawer.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
@@ -837,22 +838,19 @@ export default function OwnerExperiencesPage() {
                   <label className="form-field__label" htmlFor="exp-category">
                     Category
                   </label>
-                  <select
+                  <CustomSelect
                     id="exp-category"
-                    className="input__control"
                     value={draft.categoryId}
-                    onChange={(event) =>
-                      setDraft((current) => ({ ...current, categoryId: event.target.value }))
+                    options={categories.map((category) => ({
+                      value: category.id,
+                      label: category.name,
+                    }))}
+                    onChange={(value) =>
+                      setDraft((current) => ({ ...current, categoryId: value }))
                     }
                     disabled={savingExperience}
-                    required
-                  >
-                    {categories.map((category) => (
-                      <option key={category.id} value={category.id}>
-                        {category.name}
-                      </option>
-                    ))}
-                  </select>
+                    ariaLabel="Experience category"
+                  />
                 </div>
 
                 <div className="form-field">
@@ -923,18 +921,19 @@ export default function OwnerExperiencesPage() {
                   <label className="form-field__label" htmlFor="exp-status">
                     Status
                   </label>
-                  <select
+                  <CustomSelect
                     id="exp-status"
-                    className="input__control"
                     value={draft.status}
-                    onChange={(event) =>
-                      setDraft((current) => ({ ...current, status: event.target.value }))
+                    options={[
+                      { value: 'draft', label: 'Draft' },
+                      { value: 'published', label: 'Published' },
+                    ]}
+                    onChange={(value) =>
+                      setDraft((current) => ({ ...current, status: value }))
                     }
                     disabled={savingExperience}
-                  >
-                    <option value="draft">Draft</option>
-                    <option value="published">Published</option>
-                  </select>
+                    ariaLabel="Experience status"
+                  />
                 </div>
 
                 <div className="form-field">

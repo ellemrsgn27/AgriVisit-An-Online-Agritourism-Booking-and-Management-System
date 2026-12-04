@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchAdminWorkspace } from '../../lib/admin.js';
@@ -300,32 +301,29 @@ export default function AdminReportsPage() {
       <section className="admin-filters">
         <div className="admin-field">
           <label htmlFor="rp-period">Period</label>
-          <select
+          <CustomSelect
             id="rp-period"
             value={period}
-            onChange={(event) => setPeriod(event.target.value)}
-          >
-            {PERIOD_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
+            options={PERIOD_OPTIONS}
+            onChange={(value) => setPeriod(value)}
+            ariaLabel="Filter report period"
+          />
         </div>
         <div className="admin-field">
           <label htmlFor="rp-category">Category</label>
-          <select
+          <CustomSelect
             id="rp-category"
             value={categoryFilter}
-            onChange={(event) => setCategoryFilter(event.target.value)}
-          >
-            <option value="all">All categories</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: 'all', label: 'All categories' },
+              ...categories.map((category) => ({
+                value: category.id,
+                label: category.name,
+              })),
+            ]}
+            onChange={(value) => setCategoryFilter(value)}
+            ariaLabel="Filter report category"
+          />
         </div>
         <button
           className="admin-button"

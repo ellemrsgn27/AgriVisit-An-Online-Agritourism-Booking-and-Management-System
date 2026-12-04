@@ -206,20 +206,25 @@ export default function AdminSettingsPage() {
               <div style={{ flex: 1 }}>
                 <strong>Farm owner account approval</strong>
               </div>
-              <span
-                className={`admin-pill admin-pill--${
-                  prefs.requireOwnerApproval ? 'valid' : 'muted'
-                }`}
-              >
-                {prefs.requireOwnerApproval ? 'Required' : 'Auto-approved'}
-              </span>
-              <button
-                className="admin-table__action"
-                type="button"
-                onClick={() => togglePref('requireOwnerApproval')}
-              >
-                Toggle
-              </button>
+              <div className="admin-setting-control">
+                <span
+                  className={`admin-pill admin-pill--${
+                    prefs.requireOwnerApproval ? 'valid' : 'muted'
+                  }`}
+                >
+                  {prefs.requireOwnerApproval ? 'Required' : 'Auto-approved'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs.requireOwnerApproval}
+                  aria-label="Toggle farm owner account approval"
+                  className={`agri-switch${prefs.requireOwnerApproval ? ' is-on' : ''}`}
+                  onClick={() => togglePref('requireOwnerApproval')}
+                >
+                  <span className="agri-switch__thumb" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div
@@ -229,20 +234,25 @@ export default function AdminSettingsPage() {
               <div style={{ flex: 1 }}>
                 <strong>Farm listing approval before discovery</strong>
               </div>
-              <span
-                className={`admin-pill admin-pill--${
-                  prefs.requireFarmApproval ? 'valid' : 'muted'
-                }`}
-              >
-                {prefs.requireFarmApproval ? 'Required' : 'Immediate'}
-              </span>
-              <button
-                className="admin-table__action"
-                type="button"
-                onClick={() => togglePref('requireFarmApproval')}
-              >
-                Toggle
-              </button>
+              <div className="admin-setting-control">
+                <span
+                  className={`admin-pill admin-pill--${
+                    prefs.requireFarmApproval ? 'valid' : 'muted'
+                  }`}
+                >
+                  {prefs.requireFarmApproval ? 'Required' : 'Immediate'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs.requireFarmApproval}
+                  aria-label="Toggle farm listing approval before discovery"
+                  className={`agri-switch${prefs.requireFarmApproval ? ' is-on' : ''}`}
+                  onClick={() => togglePref('requireFarmApproval')}
+                >
+                  <span className="agri-switch__thumb" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div
@@ -278,20 +288,25 @@ export default function AdminSettingsPage() {
               <div style={{ flex: 1 }}>
                 <strong>Duplicate scan protection</strong>
               </div>
-              <span
-                className={`admin-pill admin-pill--${
-                  prefs.duplicateScanBlock ? 'valid' : 'muted'
-                }`}
-              >
-                {prefs.duplicateScanBlock ? 'Blocked' : 'Warn only'}
-              </span>
-              <button
-                className="admin-table__action"
-                type="button"
-                onClick={() => togglePref('duplicateScanBlock')}
-              >
-                Toggle
-              </button>
+              <div className="admin-setting-control">
+                <span
+                  className={`admin-pill admin-pill--${
+                    prefs.duplicateScanBlock ? 'valid' : 'muted'
+                  }`}
+                >
+                  {prefs.duplicateScanBlock ? 'Blocked' : 'Warn only'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs.duplicateScanBlock}
+                  aria-label="Toggle duplicate scan protection"
+                  className={`agri-switch${prefs.duplicateScanBlock ? ' is-on' : ''}`}
+                  onClick={() => togglePref('duplicateScanBlock')}
+                >
+                  <span className="agri-switch__thumb" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div
@@ -301,20 +316,25 @@ export default function AdminSettingsPage() {
               <div style={{ flex: 1 }}>
                 <strong>Manual ticket/ref lookup fallback</strong>
               </div>
-              <span
-                className={`admin-pill admin-pill--${
-                  prefs.manualGateFallback ? 'valid' : 'muted'
-                }`}
-              >
-                {prefs.manualGateFallback ? 'Enabled' : 'Disabled'}
-              </span>
-              <button
-                className="admin-table__action"
-                type="button"
-                onClick={() => togglePref('manualGateFallback')}
-              >
-                Toggle
-              </button>
+              <div className="admin-setting-control">
+                <span
+                  className={`admin-pill admin-pill--${
+                    prefs.manualGateFallback ? 'valid' : 'muted'
+                  }`}
+                >
+                  {prefs.manualGateFallback ? 'Enabled' : 'Disabled'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={prefs.manualGateFallback}
+                  aria-label="Toggle manual ticket or reference lookup fallback"
+                  className={`agri-switch${prefs.manualGateFallback ? ' is-on' : ''}`}
+                  onClick={() => togglePref('manualGateFallback')}
+                >
+                  <span className="agri-switch__thumb" aria-hidden="true" />
+                </button>
+              </div>
             </div>
           </div>
 

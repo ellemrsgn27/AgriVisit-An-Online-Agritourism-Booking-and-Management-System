@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
@@ -228,29 +229,33 @@ export default function AdminUsersPage() {
         </div>
         <div className="admin-field">
           <label htmlFor="us-role">Role</label>
-          <select
+          <CustomSelect
             id="us-role"
             value={roleFilter}
-            onChange={(event) => setRoleFilter(event.target.value)}
-          >
-            <option value="all">All roles</option>
-            <option value="tourist">Tourist</option>
-            <option value="owner">Farm owner</option>
-            <option value="admin">Administrator</option>
-          </select>
+            onChange={(value) => setRoleFilter(value)}
+            ariaLabel="Filter users by role"
+            options={[
+              { value: 'all', label: 'All roles' },
+              { value: 'tourist', label: 'Tourist' },
+              { value: 'owner', label: 'Farm owner' },
+              { value: 'admin', label: 'Administrator' },
+            ]}
+          />
         </div>
         <div className="admin-field">
           <label htmlFor="us-status">Status</label>
-          <select
+          <CustomSelect
             id="us-status"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-          >
-            <option value="all">All statuses</option>
-            <option value="active">Active</option>
-            <option value="pending">Pending</option>
-            <option value="suspended">Suspended</option>
-          </select>
+            onChange={(value) => setStatusFilter(value)}
+            ariaLabel="Filter users by status"
+            options={[
+              { value: 'all', label: 'All statuses' },
+              { value: 'active', label: 'Active' },
+              { value: 'pending', label: 'Pending' },
+              { value: 'suspended', label: 'Suspended' },
+            ]}
+          />
         </div>
         <button
           className="admin-button"

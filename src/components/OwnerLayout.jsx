@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useTheme } from '../context/ThemeContext.jsx';
 import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import { fetchOwnerWorkspace } from '../lib/owner.js';
 import { computeRatingSummary, fetchFarmReviews } from '../lib/reviews.js';
 import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
 import BrandLogo from './BrandLogo.jsx';
-import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon, LogOut } from 'lucide-react';
+import ThemeToggle from './ThemeToggle.jsx';
+import NotificationBell from './NotificationBell.jsx';
+import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, LogOut } from 'lucide-react';
 
 const navIcons = {
   Overview: LayoutDashboard,
@@ -42,11 +43,11 @@ function formatFarmBadge(status) {
 }
 
 export default function OwnerLayout({ title, children }) {
-  const { theme, toggleTheme } = useTheme();
   const { user, account, signOut } = useAuth();
   const navigate = useNavigate();
   const [aviOpen, setAviOpen] = useState(false);
   const [workspace, setWorkspace] = useState(null);
+  const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [reviewData, setReviewData] = useState({ reviews: [], ratingSummary: null });
 
   const ownerName = account
@@ -60,11 +61,18 @@ export default function OwnerLayout({ title, children }) {
       if (!account?.id) {
         setWorkspace(null);
         setReviewData({ reviews: [], ratingSummary: null });
+        setWorkspaceLoading(false);
         return;
       }
+      setWorkspaceLoading(true);
       const { data } = await fetchOwnerWorkspace(account.id);
-      if (!active || !data) return;
+      if (!active) return;
+      if (!data) {
+        setWorkspaceLoading(false);
+        return;
+      }
       setWorkspace(data);
+      setWorkspaceLoading(false);
 
       if (data.farm?.id) {
         const { data: revData } = await fetchFarmReviews(data.farm.id);
@@ -100,6 +108,54 @@ export default function OwnerLayout({ title, children }) {
     }),
     [liveFarm, account?.id, ownerName, workspace, reviewData],
   );
+
+  const ownerNotifications = useMemo(() => {
+    const bookings = workspace?.bookings || [];
+    const pendingBookings = bookings.filter((b) => b.status === 'pending');
+    const confirmedBookings = bookings.filter((b) => b.status === 'confirmed');
+    const items = [];
+
+    pendingBookings.slice(0, 3).forEach((booking) => {
+      items.push({
+        id: `pending-${booking.id}`,
+        to: '/owner/bookings',
+        tone: 'warning',
+        title: `New booking · ${booking.guestName}`,
+        description: `${booking.experienceName} (${booking.guests} ${booking.guests === 1 ? 'guest' : 'guests'})`,
+        meta: `${booking.slotDateLabel}${booking.slotTimeLabel ? ` · ${booking.slotTimeLabel}` : ''} · ${booking.ref}`,
+        badge: 'Reply',
+      });
+    });
+
+    if (pendingBookings.length > 3) {
+      items.push({
+        id: 'pending-more',
+        to: '/owner/bookings',
+        tone: 'warning',
+        title: `${pendingBookings.length - 3} more bookings awaiting reply`,
+        description: 'Open Bookings to confirm or decline guest requests.',
+        badge: `+${pendingBookings.length - 3}`,
+      });
+    }
+
+    if (confirmedBookings.length > 0) {
+      const nextConfirmed = confirmedBookings[0];
+      items.push({
+        id: 'confirmed-checkins',
+        to: '/owner/qr-checkin',
+        tone: 'success',
+        title: `${confirmedBookings.length} upcoming ${confirmedBookings.length === 1 ? 'check-in' : 'check-ins'} ready`,
+        description: `${nextConfirmed.guestName} · ${nextConfirmed.experienceName}`,
+        meta: `${nextConfirmed.slotDateLabel}${nextConfirmed.slotTimeLabel ? ` · ${nextConfirmed.slotTimeLabel}` : ''}`,
+        badge: confirmedBookings.length,
+      });
+    }
+
+    return {
+      items,
+      unreadCount: pendingBookings.length + confirmedBookings.length,
+    };
+  }, [workspace?.bookings]);
 
   async function handleSignOut() {
     await signOut();
@@ -172,19 +228,17 @@ export default function OwnerLayout({ title, children }) {
               <AviEmblem className="avi-sparkle-icon" size={17} />
               Ask AVI
             </button>
-            <button
-              className="theme-toggle"
-              type="button"
-              aria-label="Toggle dark mode"
-              aria-pressed={theme === 'dark'}
-              onClick={toggleTheme}
-            >
-              {theme === 'dark' ? (
-                <Sun size={18} strokeWidth={1.8} aria-hidden="true" />
-              ) : (
-                <Moon size={18} strokeWidth={1.8} aria-hidden="true" />
-              )}
-            </button>
+            <NotificationBell
+              title="Farm notifications"
+              subtitle="Incoming bookings & check-ins"
+              items={ownerNotifications.items}
+              totalCount={ownerNotifications.unreadCount}
+              loading={workspaceLoading}
+              emptyTitle="No pending visits"
+              emptyText="New booking requests and upcoming guest check-ins will appear here."
+              footerLink={{ to: '/owner/bookings', label: 'View all bookings →' }}
+            />
+            <ThemeToggle />
           </div>
         </header>
 

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useTheme } from '../context/ThemeContext.jsx';
 import AiTripPlanner from './AiTripPlanner';
 import {
   getAccountInitials,
@@ -9,11 +8,11 @@ import {
 } from '../context/AuthContext.jsx';
 import Icon from './Icon.jsx';
 import BrandLogo from './BrandLogo.jsx';
+import ThemeToggle from './ThemeToggle.jsx';
 import '../layout.css';
 
 export default function Layout({ children }) {
   const [open, setOpen] = useState(false);
-  const { theme, toggleTheme } = useTheme();
   const { user, account, role, status, signOut } = useAuth();
   const navigate = useNavigate();
 
@@ -117,15 +116,7 @@ export default function Layout({ children }) {
           </nav>
 
           <div className="site-header__utilities">
-            <button
-              className="theme-toggle"
-              type="button"
-              aria-label="Toggle dark mode"
-              aria-pressed={theme === 'dark'}
-              onClick={toggleTheme}
-            >
-              <Icon key={theme} name={theme === 'dark' ? 'sun' : 'moon'} />
-            </button>
+            <ThemeToggle />
 
             <button
               className="nav-toggle"

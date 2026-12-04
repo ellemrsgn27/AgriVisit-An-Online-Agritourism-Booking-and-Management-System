@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
-import Icon from '../../components/Icon.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchOwnerWorkspace } from '../../lib/owner.js';
@@ -216,21 +216,16 @@ export default function OwnerRevenuePage() {
           <h1 className="console-heading__title">Revenue dashboard</h1>
         </div>
         <div className="console-heading__actions console-heading__actions--nowrap">
-          <div className="input input--select console-range">
-            <select
-              className="input__control"
-              id="revenue-range"
-              value={range}
-              onChange={(event) => setRange(event.target.value)}
-            >
-              {RANGE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <Icon name="chevron" className="input__icon" />
-          </div>
+          <CustomSelect
+            id="revenue-range"
+            className="console-range"
+            variant="compact"
+            align="right"
+            value={range}
+            options={RANGE_OPTIONS}
+            onChange={(value) => setRange(value)}
+            ariaLabel="Filter revenue date range"
+          />
           <button
             className="button button--ghost"
             type="button"

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
   approveFarm,
-  fetchAdminWorkspace,
+  fetchAdminApprovalQueue,
+  sortFarmsForQueue,
   updateAccountStatus,
   updateFarmStatus,
 } from '../../lib/admin.js';
@@ -33,6 +35,20 @@ const STATUS_TONES = {
   visit_due: 'warning',
   suspended: 'danger',
 };
+
+const STATUS_FILTER_OPTIONS = [
+  { value: 'all', label: 'All statuses' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'documents_missing', label: 'Documents missing' },
+  { value: 'visit_due', label: 'Visit due' },
+  { value: 'approved', label: 'Approved' },
+  { value: 'suspended', label: 'Suspended' },
+];
+
+const PROVINCE_FILTER_OPTIONS = [
+  { value: 'all', label: 'All provinces' },
+  ...PHILIPPINE_PROVINCES.map((province) => ({ value: province, label: province })),
+];
 
 function formatDate(isoValue) {
   if (!isoValue) return '—';
@@ -73,19 +89,20 @@ export default function AdminApprovalsPage() {
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     setError('');
-    const { data, error: fetchError } = await fetchAdminWorkspace();
+    const { data, error: fetchError } = await fetchAdminApprovalQueue();
     if (fetchError) {
       setError(fetchError.message || 'We could not load farm approvals right now.');
       setLoading(false);
       return;
     }
 
-    const loadedFarms = data.farms || [];
+    const loadedFarms = sortFarmsForQueue(data.farms || []);
     setFarms(loadedFarms);
     setAccounts(data.accounts || []);
     setSelectedFarmId((current) => {
       if (current && loadedFarms.some((farm) => farm.id === current)) return current;
-      const firstPending = loadedFarms.find((farm) => farm.status !== 'approved');
+      const firstPending = loadedFarms.find((farm) => farm.status === 'pending')
+        || loadedFarms.find((farm) => farm.status !== 'approved');
       return firstPending?.id || loadedFarms[0]?.id || null;
     });
     setLoading(false);
@@ -97,7 +114,7 @@ export default function AdminApprovalsPage() {
     async function run() {
       setLoading(true);
       setError('');
-      const { data, error: fetchError } = await fetchAdminWorkspace();
+      const { data, error: fetchError } = await fetchAdminApprovalQueue();
       if (!active) return;
       if (fetchError) {
         setError(fetchError.message || 'We could not load farm approvals right now.');
@@ -105,10 +122,11 @@ export default function AdminApprovalsPage() {
         return;
       }
 
-      const loadedFarms = data.farms || [];
+      const loadedFarms = sortFarmsForQueue(data.farms || []);
       setFarms(loadedFarms);
       setAccounts(data.accounts || []);
-      const firstPending = loadedFarms.find((farm) => farm.status !== 'approved');
+      const firstPending = loadedFarms.find((farm) => farm.status === 'pending')
+        || loadedFarms.find((farm) => farm.status !== 'approved');
       setSelectedFarmId(firstPending?.id || loadedFarms[0]?.id || null);
       setLoading(false);
     }
@@ -121,15 +139,17 @@ export default function AdminApprovalsPage() {
 
   const filteredFarms = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return farms.filter((farm) => {
-      if (statusFilter !== 'all' && farm.status !== statusFilter) return false;
-      if (provinceFilter !== 'all' && farm.province !== provinceFilter) return false;
-      if (query) {
-        const haystack = `${farm.name} ${farm.ownerName} ${farm.city} ${farm.province}`.toLowerCase();
-        if (!haystack.includes(query)) return false;
-      }
-      return true;
-    });
+    return sortFarmsForQueue(
+      farms.filter((farm) => {
+        if (statusFilter !== 'all' && farm.status !== statusFilter) return false;
+        if (provinceFilter !== 'all' && farm.province !== provinceFilter) return false;
+        if (query) {
+          const haystack = `${farm.name} ${farm.ownerName} ${farm.city} ${farm.province}`.toLowerCase();
+          if (!haystack.includes(query)) return false;
+        }
+        return true;
+      })
+    );
   }, [farms, search, statusFilter, provinceFilter]);
 
   const selectedFarm =
@@ -363,33 +383,25 @@ export default function AdminApprovalsPage() {
         </div>
         <div className="admin-field">
           <label htmlFor="ap-status">Status</label>
-          <select
+          <CustomSelect
             id="ap-status"
             value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value)}
-          >
-            <option value="all">All statuses</option>
-            <option value="pending">Pending</option>
-            <option value="documents_missing">Documents missing</option>
-            <option value="visit_due">Visit due</option>
-            <option value="approved">Approved</option>
-            <option value="suspended">Suspended</option>
-          </select>
+            options={STATUS_FILTER_OPTIONS}
+            onChange={(value) => setStatusFilter(value)}
+            ariaLabel="Filter farms by status"
+          />
         </div>
         <div className="admin-field">
           <label htmlFor="ap-province">Province</label>
-          <select
+          <CustomSelect
             id="ap-province"
             value={provinceFilter}
-            onChange={(event) => setProvinceFilter(event.target.value)}
-          >
-            <option value="all">All provinces</option>
-            {PHILIPPINE_PROVINCES.map((province) => (
-              <option key={province} value={province}>
-                {province}
-              </option>
-            ))}
-          </select>
+            options={PROVINCE_FILTER_OPTIONS}
+            searchable
+            searchPlaceholder="Search province…"
+            onChange={(value) => setProvinceFilter(value)}
+            ariaLabel="Filter farms by province"
+          />
         </div>
       </section>
 
@@ -597,15 +609,26 @@ export default function AdminApprovalsPage() {
                   </div>
 
                   <div className="admin-actions">
-                    <button
-                      className="admin-button admin-button--primary"
-                      type="button"
-                      disabled={Boolean(busyAction)}
-                      onClick={handleApproveFarm}
-                    >
-                      <Icon name="check" />
-                      {busyAction === 'approve' ? 'Approving…' : 'Approve farm'}
-                    </button>
+                    {selectedFarm.status === 'approved' ? (
+                      <button
+                        className="admin-button admin-button--approved"
+                        type="button"
+                        disabled
+                      >
+                        <Icon name="check" />
+                        Approved
+                      </button>
+                    ) : (
+                      <button
+                        className="admin-button admin-button--primary"
+                        type="button"
+                        disabled={Boolean(busyAction)}
+                        onClick={handleApproveFarm}
+                      >
+                        <Icon name="check" />
+                        {busyAction === 'approve' ? 'Approving…' : 'Approve farm'}
+                      </button>
+                    )}
                     <button
                       className="admin-button"
                       type="button"

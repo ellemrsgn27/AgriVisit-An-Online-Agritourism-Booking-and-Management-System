@@ -96,6 +96,124 @@ function normalizeTicket(row) {
   };
 }
 
+const FARM_QUEUE_PRIORITY = {
+  pending: 0,
+  documents_missing: 1,
+  visit_due: 2,
+  approved: 3,
+  suspended: 4,
+};
+
+export function sortFarmsForQueue(list = []) {
+  return [...list].sort((a, b) => {
+    const aPriority = FARM_QUEUE_PRIORITY[a.status] ?? 9;
+    const bPriority = FARM_QUEUE_PRIORITY[b.status] ?? 9;
+    if (aPriority !== bPriority) return aPriority - bPriority;
+    const aTime = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+    const bTime = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return bTime - aTime;
+  });
+}
+
+export async function fetchAdminApprovalQueue() {
+  const [accountsRes, farmsRes, experiencesRes] = await Promise.all([
+    supabase
+      .from('accounts')
+      .select('id, first_name, last_name, email, phone, role, status, created_at')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('farms')
+      .select(
+        'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at'
+      )
+      .order('created_at', { ascending: false }),
+    supabase.from('experiences').select('id, farm_id'),
+  ]);
+
+  const firstError = farmsRes.error || accountsRes.error;
+  if (firstError) {
+    return { data: null, error: firstError };
+  }
+
+  const accounts = (accountsRes.data || []).map(normalizeAccount);
+  const accountMap = new Map(accounts.map((account) => [account.id, account]));
+  const expCountByFarm = new Map();
+  (experiencesRes.data || []).forEach((exp) => {
+    expCountByFarm.set(exp.farm_id, (expCountByFarm.get(exp.farm_id) || 0) + 1);
+  });
+
+  const farms = sortFarmsForQueue(
+    (farmsRes.data || []).map((row) => {
+      const owner = accountMap.get(row.owner_id) || null;
+      const approver = row.approved_by ? accountMap.get(row.approved_by) || null : null;
+      return {
+        id: row.id,
+        ownerId: row.owner_id,
+        owner,
+        ownerName: owner?.fullName || 'Unknown owner',
+        ownerEmail: owner?.email || '',
+        ownerPhone: owner?.phone || '',
+        ownerStatus: owner?.status || null,
+        name: row.name,
+        intro: row.intro || '',
+        city: row.city || '',
+        province: row.province || '',
+        address: row.address || '',
+        pin: row.pin || '',
+        mainPhotoUrl: row.main_photo_url || FALLBACK_PHOTO,
+        status: row.status,
+        rejectionNote: row.rejection_note || '',
+        approvedAt: row.approved_at,
+        approvedBy: row.approved_by,
+        approverName: approver?.fullName || '',
+        createdAt: row.created_at,
+        experienceCount: expCountByFarm.get(row.id) || 0,
+      };
+    })
+  );
+
+  return { data: { farms, accounts }, error: null };
+}
+
+export async function fetchAdminNotificationSummary() {
+  const [farmsRes, ownersRes, bookingsRes] = await Promise.all([
+    supabase
+      .from('farms')
+      .select('id, name, status, created_at')
+      .in('status', ['pending', 'documents_missing', 'visit_due'])
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('accounts')
+      .select('id, first_name, last_name, email, status, created_at')
+      .eq('role', 'owner')
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('bookings')
+      .select('id, ref, guest_first_name, guest_last_name, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(20),
+  ]);
+
+  const pendingFarms = farmsRes.data || [];
+  const pendingOwners = ownersRes.data || [];
+  const allRecentBookings = bookingsRes.data || [];
+  const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  const recentBookings = allRecentBookings.filter((booking) => {
+    const createdMs = booking.created_at ? new Date(booking.created_at).getTime() : 0;
+    return booking.status === 'pending' || createdMs >= sevenDaysAgo;
+  });
+
+  return {
+    data: {
+      pendingFarms,
+      pendingOwners,
+      recentBookings,
+    },
+    error: farmsRes.error || ownersRes.error || bookingsRes.error || null,
+  };
+}
+
 export async function fetchAdminWorkspace() {
   const [
     accountsRes,
@@ -178,33 +296,35 @@ export async function fetchAdminWorkspace() {
     normalizeCategory(row, expCountByCategory.get(row.id) || 0)
   );
 
-  const farms = (farmsRes.data || []).map((row) => {
-    const owner = accountMap.get(row.owner_id) || null;
-    const approver = row.approved_by ? accountMap.get(row.approved_by) || null : null;
-    return {
-      id: row.id,
-      ownerId: row.owner_id,
-      owner,
-      ownerName: owner?.fullName || 'Unknown owner',
-      ownerEmail: owner?.email || '',
-      ownerPhone: owner?.phone || '',
-      ownerStatus: owner?.status || null,
-      name: row.name,
-      intro: row.intro || '',
-      city: row.city || '',
-      province: row.province || '',
-      address: row.address || '',
-      pin: row.pin || '',
-      mainPhotoUrl: row.main_photo_url || FALLBACK_PHOTO,
-      status: row.status,
-      rejectionNote: row.rejection_note || '',
-      approvedAt: row.approved_at,
-      approvedBy: row.approved_by,
-      approverName: approver?.fullName || '',
-      createdAt: row.created_at,
-      experienceCount: expCountByFarm.get(row.id) || 0,
-    };
-  });
+  const farms = sortFarmsForQueue(
+    (farmsRes.data || []).map((row) => {
+      const owner = accountMap.get(row.owner_id) || null;
+      const approver = row.approved_by ? accountMap.get(row.approved_by) || null : null;
+      return {
+        id: row.id,
+        ownerId: row.owner_id,
+        owner,
+        ownerName: owner?.fullName || 'Unknown owner',
+        ownerEmail: owner?.email || '',
+        ownerPhone: owner?.phone || '',
+        ownerStatus: owner?.status || null,
+        name: row.name,
+        intro: row.intro || '',
+        city: row.city || '',
+        province: row.province || '',
+        address: row.address || '',
+        pin: row.pin || '',
+        mainPhotoUrl: row.main_photo_url || FALLBACK_PHOTO,
+        status: row.status,
+        rejectionNote: row.rejection_note || '',
+        approvedAt: row.approved_at,
+        approvedBy: row.approved_by,
+        approverName: approver?.fullName || '',
+        createdAt: row.created_at,
+        experienceCount: expCountByFarm.get(row.id) || 0,
+      };
+    })
+  );
   const farmMap = new Map(farms.map((farm) => [farm.id, farm]));
 
   const experiences = rawExperiences.map((row) => {

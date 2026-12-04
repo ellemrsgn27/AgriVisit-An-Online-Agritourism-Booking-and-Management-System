@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import CustomSelect from '../components/CustomSelect.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import {
   fetchApprovedFarms,
@@ -590,19 +591,17 @@ export default function CheckoutPage() {
                     <label className="form-field__label" htmlFor="checkout-experience">
                       Experience
                     </label>
-                    <select
-                      className="input__control"
+                    <CustomSelect
                       id="checkout-experience"
                       value={selectedExperience.id}
-                      onChange={(event) => handleExperienceChange(event.target.value)}
+                      options={experiences.map((exp) => ({
+                        value: exp.id,
+                        label: `${exp.name} · ${exp.priceLabel} / guest`,
+                      }))}
+                      onChange={(value) => handleExperienceChange(value)}
                       disabled={submitting}
-                    >
-                      {experiences.map((exp) => (
-                        <option key={exp.id} value={exp.id}>
-                          {exp.name} · {exp.priceLabel} / guest
-                        </option>
-                      ))}
-                    </select>
+                      ariaLabel="Select experience"
+                    />
                   </div>
                 )}
 
@@ -612,53 +611,48 @@ export default function CheckoutPage() {
                       <label className="form-field__label" htmlFor="checkout-date">
                         Visit date
                       </label>
-                      <select
-                        className="input__control"
+                      <CustomSelect
                         id="checkout-date"
                         value={effectiveDate}
-                        onChange={(event) => handleDateChange(event.target.value)}
+                        options={dateOptions.map((option) => ({
+                          value: option.slotDate,
+                          label: `${option.dateLabel}${option.totalLeft <= 0 ? ' (Full)' : ''}`,
+                        }))}
+                        onChange={(value) => handleDateChange(value)}
                         disabled={submitting}
-                      >
-                        {dateOptions.map((option) => (
-                          <option key={option.slotDate} value={option.slotDate}>
-                            {option.dateLabel}
-                            {option.totalLeft <= 0 ? ' (Full)' : ''}
-                          </option>
-                        ))}
-                      </select>
+                        ariaLabel="Select visit date"
+                      />
                     </div>
 
                     <div className="form-field">
                       <label className="form-field__label" htmlFor="checkout-session">
                         Session
                       </label>
-                      <select
-                        className="input__control"
+                      <CustomSelect
                         id="checkout-session"
                         value={selectedSlot?.id || ''}
-                        onChange={(event) => {
-                          setSelectedSlotId(event.target.value);
+                        placeholder="Select an available session"
+                        options={slotsForSelectedDate.map((slot) => {
+                          const slotUnavailable =
+                            slot.slotsLeft <= 0 || isSlotInPast(slot.slotDate, slot.startsAt);
+                          return {
+                            value: slot.id,
+                            disabled: slotUnavailable,
+                            label: `${slot.timeRangeLabel} · ${
+                              slot.slotsLeft > 0
+                                ? `${slot.slotsLeft} ${slot.slotsLeft === 1 ? 'slot' : 'slots'} left`
+                                : 'Fully booked'
+                            }`,
+                          };
+                        })}
+                        onChange={(value) => {
+                          setSelectedSlotId(value);
                           setSlotNotice('');
                           clearSelectionErrors();
                         }}
                         disabled={submitting || slotsForSelectedDate.length === 0}
-                      >
-                        {!selectedSlot && slotsForSelectedDate.length > 0 && (
-                          <option value="">Select an available session</option>
-                        )}
-                        {slotsForSelectedDate.map((slot) => {
-                          const slotUnavailable =
-                            slot.slotsLeft <= 0 || isSlotInPast(slot.slotDate, slot.startsAt);
-                          return (
-                            <option key={slot.id} value={slot.id} disabled={slotUnavailable}>
-                              {slot.timeRangeLabel} ·{' '}
-                              {slot.slotsLeft > 0
-                                ? `${slot.slotsLeft} ${slot.slotsLeft === 1 ? 'slot' : 'slots'} left`
-                                : 'Fully booked'}
-                            </option>
-                          );
-                        })}
-                      </select>
+                        ariaLabel="Select session"
+                      />
                     </div>
                   </div>
                 ) : (

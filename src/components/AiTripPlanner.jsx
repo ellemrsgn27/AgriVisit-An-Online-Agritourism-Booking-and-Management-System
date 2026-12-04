@@ -451,18 +451,18 @@ function PlannerInner() {
             </svg>
           </span>
           <span className="aitp-launcher__label">Plan my trip</span>
-          <span className="aitp-launcher__tag">AI</span>
+          <span className="aitp-launcher__tag">AVI</span>
         </button>
       )}
 
       {open && (
-        <section className="aitp-drawer" role="dialog" aria-label="AI trip planner">
+        <section className="aitp-drawer" role="dialog" aria-label="AVI AI trip planner">
           <header className="aitp-header">
             <div>
-              <h2 className="aitp-title">Trip planner</h2>
-              <p className="aitp-sub">Suggestions from AgriVisit&apos;s live listings</p>
+              <h2 className="aitp-title">AVI · Trip planner</h2>
+              <p className="aitp-sub">AgriVisit AI suggestions from live farm listings</p>
             </div>
-            <button type="button" className="aitp-close" onClick={() => setOpen(false)} aria-label="Close trip planner">
+            <button type="button" className="aitp-close" onClick={() => setOpen(false)} aria-label="Close AVI trip planner">
               ×
             </button>
           </header>

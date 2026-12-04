@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Check, Copy, Mail, MessageSquare, Phone, X } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
@@ -33,6 +34,34 @@ const PAYMENT_STATUS_LABEL = {
   refunded: 'Refunded',
 };
 
+function buildMessageTemplates(booking, farm) {
+  const farmName = farm?.name || 'our farm';
+  const farmAddress = farm?.address || [farm?.city, farm?.province].filter(Boolean).join(', ');
+  const visitWhen = `${booking.slotDateLabel}${booking.slotTimeRange ? ` (${booking.slotTimeRange})` : ''}`;
+  const guestFirst = booking.guestName?.split(' ')[0] || 'Guest';
+
+  return [
+    {
+      id: 'confirm',
+      label: 'Confirming your upcoming farm visit',
+      subject: `Confirming your upcoming visit to ${farmName} (${booking.ref})`,
+      body: `Hi ${guestFirst},\n\nWe're looking forward to welcoming you and your group (${booking.guests} ${booking.guests === 1 ? 'guest' : 'guests'}) to ${farmName} for ${booking.experienceName} on ${visitWhen}.\n\nBooking reference: ${booking.ref}\nPlease have your AgriVisit QR gate pass ready upon arrival. Let us know if you have any dietary notes or questions before your visit!\n\nWarm regards,\n${farmName}`,
+    },
+    {
+      id: 'directions',
+      label: 'Directions & parking reminder',
+      subject: `Directions & arrival reminder for ${farmName} (${booking.ref})`,
+      body: `Hi ${guestFirst},\n\nHere are quick arrival notes for your upcoming visit (${booking.ref}) on ${visitWhen}:\n\n• Location: ${farmAddress || farmName}\n• Arrival: Please arrive 10–15 minutes early so we can check in your QR pass smoothly.\n• Parking & gear: Guest parking is available near the main gate. Comfortable outdoor footwear and sun protection are recommended.\n\nSee you soon!\n${farmName}`,
+    },
+    {
+      id: 'followup',
+      label: 'Follow-up regarding your booking',
+      subject: `Follow-up regarding booking ${booking.ref} at ${farmName}`,
+      body: `Hi ${guestFirst},\n\nWe're reaching out regarding your AgriVisit booking ${booking.ref} for ${booking.experienceName} on ${visitWhen}.\n\nCould you please confirm if everything looks good on your end or reply if you need any adjustments?\n\nThank you,\n${farmName}`,
+    },
+  ];
+}
+
 function matchesTab(booking, tabKey) {
   if (tabKey === 'all') return true;
   if (tabKey === 'closed') {
@@ -52,6 +81,33 @@ export default function OwnerBookingsPage() {
   const [busyAction, setBusyAction] = useState('');
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
+
+  const [messageBooking, setMessageBooking] = useState(null);
+  const [activeTemplateId, setActiveTemplateId] = useState('confirm');
+  const [messageSubject, setMessageSubject] = useState('');
+  const [messageBody, setMessageBody] = useState('');
+  const [toast, setToast] = useState('');
+
+  const showToast = useCallback((text) => {
+    setToast(text);
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = window.setTimeout(() => setToast(''), 3600);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (!messageBooking) return undefined;
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setMessageBooking(null);
+      }
+    }
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [messageBooking]);
 
   const loadWorkspace = useCallback(async () => {
     if (!account?.id) return;
@@ -113,6 +169,61 @@ export default function OwnerBookingsPage() {
     .filter((booking) => booking.status !== 'cancelled' && booking.status !== 'declined')
     .reduce((sum, booking) => sum + booking.guests, 0);
 
+  function openMessageModal(booking) {
+    if (!booking) return;
+    const templates = buildMessageTemplates(booking, farm);
+    setMessageBooking(booking);
+    setActiveTemplateId(templates[0].id);
+    setMessageSubject(templates[0].subject);
+    setMessageBody(templates[0].body);
+  }
+
+  function applyTemplate(template) {
+    setActiveTemplateId(template.id);
+    setMessageSubject(template.subject);
+    setMessageBody(template.body);
+  }
+
+  function handleSendEmail() {
+    if (!messageBooking) return;
+    const email = messageBooking.guestEmail || '';
+    const mailtoHref = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(
+      messageSubject.trim() || `Booking ${messageBooking.ref}`
+    )}&body=${encodeURIComponent(messageBody.trim())}`;
+    window.location.href = mailtoHref;
+    showToast(`Opened email composer for ${messageBooking.guestName} (${messageBooking.ref}).`);
+  }
+
+  async function handleCopyMessageAndPhone() {
+    if (!messageBooking) return;
+    const summaryLines = [
+      `Guest: ${messageBooking.guestName}`,
+      `Booking Ref: ${messageBooking.ref}`,
+      messageBooking.guestPhone ? `Phone: ${messageBooking.guestPhone}` : null,
+      messageBooking.guestEmail ? `Email: ${messageBooking.guestEmail}` : null,
+      `Subject: ${messageSubject.trim()}`,
+      '',
+      messageBody.trim(),
+    ]
+      .filter((line) => line !== null)
+      .join('\n');
+
+    try {
+      await navigator.clipboard.writeText(summaryLines);
+      showToast(`Copied message & contact details for ${messageBooking.guestName}.`);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = summaryLines;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      showToast(`Copied message & contact details for ${messageBooking.guestName}.`);
+    }
+  }
+
   async function handleConfirm(booking) {
     if (busyAction) return;
     setBusyAction('confirm');
@@ -170,6 +281,8 @@ export default function OwnerBookingsPage() {
     setNotice(`Booking ${booking.ref} marked as checked in and completed.`);
     setBusyAction('');
   }
+
+  const activeTemplates = messageBooking ? buildMessageTemplates(messageBooking, farm) : [];
 
   return (
     <OwnerLayout title="Bookings">
@@ -367,14 +480,14 @@ export default function OwnerBookingsPage() {
                     >
                       {busyAction === 'decline' ? 'Declining…' : 'Decline'}
                     </button>
-                    <a
+                    <button
                       className="button button--ghost"
-                      href={`mailto:${selected.guestEmail}?subject=${encodeURIComponent(
-                        `Booking ${selected.ref}`
-                      )}`}
+                      type="button"
+                      onClick={() => openMessageModal(selected)}
                     >
-                      Message
-                    </a>
+                      <MessageSquare size={15} strokeWidth={1.9} aria-hidden="true" />
+                      Message guest
+                    </button>
                   </div>
                 )}
 
@@ -388,26 +501,28 @@ export default function OwnerBookingsPage() {
                     >
                       {busyAction === 'complete' ? 'Completing…' : 'Complete & check in'}
                     </button>
-                    <a
+                    <button
                       className="button button--ghost"
-                      href={`mailto:${selected.guestEmail}?subject=${encodeURIComponent(
-                        `Booking ${selected.ref}`
-                      )}`}
+                      type="button"
+                      onClick={() => openMessageModal(selected)}
                     >
+                      <MessageSquare size={15} strokeWidth={1.9} aria-hidden="true" />
                       Message guest
-                    </a>
+                    </button>
                   </div>
                 )}
 
                 {selected.status !== 'pending' && selected.status !== 'confirmed' && (
-                  <a
-                    className="button button--ghost"
-                    href={`mailto:${selected.guestEmail}?subject=${encodeURIComponent(
-                      `Booking ${selected.ref}`
-                    )}`}
-                  >
-                    Message guest
-                  </a>
+                  <div className="owner-inspector-actions">
+                    <button
+                      className="button button--ghost"
+                      type="button"
+                      onClick={() => openMessageModal(selected)}
+                    >
+                      <MessageSquare size={15} strokeWidth={1.9} aria-hidden="true" />
+                      Message guest
+                    </button>
+                  </div>
                 )}
 
                 {actionError && (
@@ -425,6 +540,138 @@ export default function OwnerBookingsPage() {
             )}
           </div>
         </>
+      )}
+
+      {messageBooking && (
+        <div
+          className="guest-msg-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setMessageBooking(null);
+            }
+          }}
+        >
+          <section
+            className="guest-msg-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="guest-msg-title"
+          >
+            <header className="guest-msg-modal__head">
+              <div>
+                <p className="guest-msg-modal__eyebrow">Guest messaging</p>
+                <h2 className="guest-msg-modal__title" id="guest-msg-title">
+                  Message {messageBooking.guestName}
+                </h2>
+              </div>
+              <button
+                type="button"
+                className="guest-msg-modal__close"
+                aria-label="Close message composer"
+                onClick={() => setMessageBooking(null)}
+              >
+                <X size={18} strokeWidth={2} aria-hidden="true" />
+              </button>
+            </header>
+
+            <div className="guest-msg-modal__meta">
+              <span className="guest-msg-chip guest-msg-chip--ref">{messageBooking.ref}</span>
+              {messageBooking.guestEmail && (
+                <span className="guest-msg-chip">
+                  <Mail size={13} strokeWidth={2} aria-hidden="true" />
+                  {messageBooking.guestEmail}
+                </span>
+              )}
+              {messageBooking.guestPhone && (
+                <span className="guest-msg-chip">
+                  <Phone size={13} strokeWidth={2} aria-hidden="true" />
+                  {messageBooking.guestPhone}
+                </span>
+              )}
+            </div>
+
+            <div className="guest-msg-templates">
+              <span className="guest-msg-templates__label">Quick templates</span>
+              <div className="guest-msg-templates__list">
+                {activeTemplates.map((template) => (
+                  <button
+                    key={template.id}
+                    type="button"
+                    className={`guest-msg-template${
+                      activeTemplateId === template.id ? ' is-active' : ''
+                    }`}
+                    onClick={() => applyTemplate(template)}
+                  >
+                    {template.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="guest-msg-modal__fields">
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="guest-msg-subject">
+                  Subject
+                </label>
+                <input
+                  id="guest-msg-subject"
+                  className="input__control"
+                  type="text"
+                  value={messageSubject}
+                  onChange={(event) => setMessageSubject(event.target.value)}
+                />
+              </div>
+
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="guest-msg-body">
+                  Message
+                </label>
+                <textarea
+                  id="guest-msg-body"
+                  className="input__control guest-msg-modal__textarea"
+                  rows={7}
+                  value={messageBody}
+                  onChange={(event) => setMessageBody(event.target.value)}
+                />
+              </div>
+            </div>
+
+            <footer className="guest-msg-modal__actions">
+              <button
+                type="button"
+                className="button button--primary"
+                onClick={handleSendEmail}
+                disabled={!messageBooking.guestEmail}
+              >
+                <Mail size={15} strokeWidth={2} aria-hidden="true" />
+                Send via Email
+              </button>
+              <button
+                type="button"
+                className="button button--ghost"
+                onClick={handleCopyMessageAndPhone}
+              >
+                <Copy size={15} strokeWidth={2} aria-hidden="true" />
+                Copy message &amp; phone
+              </button>
+              <button
+                type="button"
+                className="button button--ghost guest-msg-modal__cancel"
+                onClick={() => setMessageBooking(null)}
+              >
+                Close
+              </button>
+            </footer>
+          </section>
+        </div>
+      )}
+
+      {toast && (
+        <div className="owner-toast" role="status" aria-live="polite">
+          <Check size={16} strokeWidth={2.4} aria-hidden="true" />
+          <span>{toast}</span>
+        </div>
       )}
     </OwnerLayout>
   );

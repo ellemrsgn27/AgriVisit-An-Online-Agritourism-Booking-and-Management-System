@@ -63,19 +63,20 @@
 }
 
 .aitp-launcher__tag {
-  padding: 3px 8px;
+  padding: 4px 9px;
   border-radius: 999px;
-  background: rgba(23, 56, 40, 0.08);
-  color: #173828;
+  background: #173828;
+  color: #f6f2ea;
   font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 800;
+  letter-spacing: 0.08em;
   line-height: 1;
 }
 
 [data-theme='dark'] .aitp-launcher__tag {
-  background: rgba(167, 219, 191, 0.14);
-  color: #a7dbbf;
+  background: rgba(232, 122, 62, 0.24);
+  color: #f6b285;
+  border: 1px solid rgba(232, 122, 62, 0.36);
 }
 
 .aitp-launcher:hover {

@@ -1,9 +1,11 @@
+import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { useTheme } from '../context/ThemeContext.jsx';
 import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
-import Icon from './Icon.jsx';
+import { fetchAdminNotificationSummary } from '../lib/admin.js';
 import BrandLogo from './BrandLogo.jsx';
-import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings, Sun, Moon } from 'lucide-react';
+import ThemeToggle from './ThemeToggle.jsx';
+import NotificationBell from './NotificationBell.jsx';
+import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings } from 'lucide-react';
 import './AdminLayout.css';
 
 const menu = [
@@ -17,14 +19,98 @@ const menu = [
 ];
 
 export default function AdminLayout({ title, crumb, children }) {
-  const { theme, toggleTheme } = useTheme();
   const { user, account, signOut } = useAuth();
   const navigate = useNavigate();
+  const [notifData, setNotifData] = useState({
+    pendingFarms: [],
+    pendingOwners: [],
+    recentBookings: [],
+  });
+  const [notifLoading, setNotifLoading] = useState(true);
 
   const adminName = account
     ? `${account.first_name} ${account.last_name}`.trim()
     : 'Administrator';
   const adminInitials = getAccountInitials(account, user);
+
+  useEffect(() => {
+    let active = true;
+    async function loadNotifications() {
+      setNotifLoading(true);
+      const { data } = await fetchAdminNotificationSummary();
+      if (!active) return;
+      if (data) {
+        setNotifData(data);
+      }
+      setNotifLoading(false);
+    }
+    loadNotifications();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const notificationItems = useMemo(() => {
+    const items = [];
+    const pendingFarmsCount = notifData.pendingFarms.length;
+    const pendingOwnersCount = notifData.pendingOwners.length;
+    const recentBookingsCount = notifData.recentBookings.length;
+
+    if (pendingFarmsCount > 0) {
+      const latestFarm = notifData.pendingFarms[0];
+      items.push({
+        id: 'pending-farms',
+        to: '/admin/approvals',
+        tone: 'warning',
+        title: `${pendingFarmsCount} ${pendingFarmsCount === 1 ? 'farm listing' : 'farm listings'} awaiting review`,
+        description: latestFarm?.name
+          ? `Latest submission: ${latestFarm.name}`
+          : 'Open farm approvals to review documents and approve.',
+        badge: pendingFarmsCount,
+      });
+    }
+
+    if (pendingOwnersCount > 0) {
+      const latestOwner = notifData.pendingOwners[0];
+      const ownerLabel = latestOwner
+        ? `${latestOwner.first_name || ''} ${latestOwner.last_name || ''}`.trim() || latestOwner.email
+        : '';
+      items.push({
+        id: 'pending-owners',
+        to: '/admin/users',
+        tone: 'warning',
+        title: `${pendingOwnersCount} pending owner ${pendingOwnersCount === 1 ? 'account' : 'accounts'}`,
+        description: ownerLabel
+          ? `Awaiting activation: ${ownerLabel}`
+          : 'Review newly registered farm owner accounts.',
+        badge: pendingOwnersCount,
+      });
+    }
+
+    if (recentBookingsCount > 0) {
+      const latestBooking = notifData.recentBookings[0];
+      const guestName = latestBooking
+        ? `${latestBooking.guest_first_name || ''} ${latestBooking.guest_last_name || ''}`.trim()
+        : '';
+      items.push({
+        id: 'recent-bookings',
+        to: '/admin/reports',
+        tone: 'info',
+        title: `${recentBookingsCount} recent platform ${recentBookingsCount === 1 ? 'booking' : 'bookings'}`,
+        description: latestBooking?.ref
+          ? `Latest: ${latestBooking.ref}${guestName ? ` · ${guestName}` : ''}`
+          : 'View live booking activity and platform reports.',
+        badge: recentBookingsCount,
+      });
+    }
+
+    return items;
+  }, [notifData]);
+
+  const unreadCount =
+    notifData.pendingFarms.length +
+    notifData.pendingOwners.length +
+    notifData.recentBookings.filter((b) => b.status === 'pending').length;
 
   async function handleSignOut() {
     await signOut();
@@ -69,22 +155,17 @@ export default function AdminLayout({ title, crumb, children }) {
         <header className="admin-topbar">
           <div className="admin-topbar__account">
             <NavLink className="admin-topbar__site" to="/">View website ↗</NavLink>
-            <button
-              className="theme-toggle"
-              type="button"
-              aria-label="Toggle dark mode"
-              aria-pressed={theme === 'dark'}
-              onClick={toggleTheme}
-            >
-              {theme === 'dark' ? (
-                <Sun size={18} strokeWidth={1.8} aria-hidden="true" />
-              ) : (
-                <Moon size={18} strokeWidth={1.8} aria-hidden="true" />
-              )}
-            </button>
-            <span className="admin-topbar__bell" aria-hidden="true">
-              <Icon name="bell" />
-            </span>
+            <ThemeToggle />
+            <NotificationBell
+              title="Admin notifications"
+              subtitle="Live platform queue & bookings"
+              items={notificationItems}
+              totalCount={unreadCount}
+              loading={notifLoading}
+              emptyTitle="Queue is clear"
+              emptyText="No pending farm approvals, owner accounts, or new bookings right now."
+              footerLink={{ to: '/admin/approvals', label: 'Open farm approvals →' }}
+            />
             <span className="admin-avatar">{adminInitials}</span>
             <span className="admin-topbar__name">{adminName}</span>
             <button className="admin-topbar__exit" type="button" onClick={handleSignOut}>

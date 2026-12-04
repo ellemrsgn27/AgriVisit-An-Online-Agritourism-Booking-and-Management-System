@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
+import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import {
@@ -348,18 +349,21 @@ export default function AdminModerationPage() {
             <div className="admin-panel">
               <div className="admin-panel__head">
                 <h2 className="admin-panel__title">All platform bookings</h2>
-                <select
-                  aria-label="Filter bookings by status"
+                <CustomSelect
+                  variant="compact"
+                  align="right"
+                  ariaLabel="Filter bookings by status"
                   value={bookingStatusFilter}
-                  onChange={(event) => setBookingStatusFilter(event.target.value)}
-                >
-                  <option value="all">All ({bookings.length})</option>
-                  <option value="pending">Pending</option>
-                  <option value="confirmed">Confirmed</option>
-                  <option value="completed">Completed</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="declined">Declined</option>
-                </select>
+                  onChange={(value) => setBookingStatusFilter(value)}
+                  options={[
+                    { value: 'all', label: `All (${bookings.length})` },
+                    { value: 'pending', label: 'Pending' },
+                    { value: 'confirmed', label: 'Confirmed' },
+                    { value: 'completed', label: 'Completed' },
+                    { value: 'cancelled', label: 'Cancelled' },
+                    { value: 'declined', label: 'Declined' },
+                  ]}
+                />
               </div>
 
               {filteredBookings.length === 0 ? (

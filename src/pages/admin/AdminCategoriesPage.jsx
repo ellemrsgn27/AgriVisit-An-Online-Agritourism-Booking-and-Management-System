@@ -157,16 +157,6 @@ export default function AdminCategoriesPage() {
         <div className="admin-intro__copy">
           <p className="admin-eyebrow">Administration / Categories</p>
         </div>
-        <div className="admin-actions">
-          <button
-            className="admin-button admin-button--primary"
-            type="button"
-            onClick={startCreate}
-          >
-            <Icon name="plus" />
-            Add category
-          </button>
-        </div>
       </section>
 
       {error && (

@@ -112,7 +112,7 @@ export default function CustomSelect({
   const displayLabel = selectedOption ? selectedOption.label : placeholder;
 
   function commitSelection(option) {
-    if (disabled || !option) return;
+    if (disabled || !option || option.disabled) return;
     onChange?.(option.value);
     setOpen(false);
     triggerRef.current?.focus();
@@ -253,6 +253,7 @@ export default function CustomSelect({
           filteredOptions.map((option, index) => {
             const isSelected = option.value === value;
             const isHighlighted = index === highlightedIndex;
+            const isOptionDisabled = Boolean(option.disabled);
             return (
               <button
                 key={option.value}
@@ -260,11 +261,13 @@ export default function CustomSelect({
                 type="button"
                 role="option"
                 aria-selected={isSelected}
+                aria-disabled={isOptionDisabled || undefined}
+                disabled={isOptionDisabled}
                 tabIndex={-1}
                 className={`agri-select__option${isSelected ? ' is-selected' : ''}${
-                  isHighlighted ? ' is-highlighted' : ''
-                }`}
-                onMouseEnter={() => setHighlightedIndex(index)}
+                  isHighlighted && !isOptionDisabled ? ' is-highlighted' : ''
+                }${isOptionDisabled ? ' is-disabled' : ''}`}
+                onMouseEnter={() => !isOptionDisabled && setHighlightedIndex(index)}
                 onClick={() => commitSelection(option)}
               >
                 <span className="agri-select__option-label">
