@@ -5,7 +5,8 @@ import BrandLogo from '../components/BrandLogo.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
 import MapPinPicker from '../components/MapPinPicker.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
-import { PROVINCES, saveOwnerFarm } from '../lib/owner.js';
+import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
+import { saveOwnerFarm } from '../lib/owner.js';
 import {
   formatFileSize,
   uploadFarmDocument,
@@ -122,12 +123,20 @@ export default function OwnerRegisterPage() {
       return;
     }
 
-    if (farmPhotoFile) {
-      const photoCheck = validateImageFile(farmPhotoFile);
-      if (!photoCheck.valid) {
-        setError(photoCheck.error);
-        return;
-      }
+    if (!farmPin.trim()) {
+      setError('Please drop your farm map pin on the map or enter coordinates.');
+      return;
+    }
+
+    if (!farmPhotoFile) {
+      setError('Please upload a farm cover photo (JPG, PNG, or WebP, max 5 MB).');
+      return;
+    }
+
+    const photoCheck = validateImageFile(farmPhotoFile);
+    if (!photoCheck.valid) {
+      setError(photoCheck.error);
+      return;
     }
 
     if (!businessPermitFile || !ownerIdFile) {
@@ -419,18 +428,22 @@ export default function OwnerRegisterPage() {
                     id="farm-province"
                     name="province"
                     value={farmProvince}
-                    options={PROVINCES.map((province) => ({
+                    options={PHILIPPINE_PROVINCES.map((province) => ({
                       value: province,
                       label: province,
                     }))}
                     onChange={setFarmProvince}
                     disabled={submitting}
+                    searchable
+                    searchPlaceholder="Search province..."
                     ariaLabel="Province"
                   />
                 </div>
               </div>
               <div className="reg-field">
-                <label htmlFor="farm-pin">Farm map pin (optional)</label>
+                <label htmlFor="farm-pin">
+                  Farm map pin <span className="reg-required" aria-hidden="true">*</span>
+                </label>
                 <input
                   id="farm-pin"
                   type="text"
@@ -438,6 +451,7 @@ export default function OwnerRegisterPage() {
                   value={farmPin}
                   onChange={(event) => setFarmPin(event.target.value)}
                   disabled={submitting}
+                  required
                 />
                 <MapPinPicker
                   value={farmPin}
@@ -459,7 +473,9 @@ export default function OwnerRegisterPage() {
               </div>
 
               <div className="reg-doc">
-                <strong>Farm cover photo (optional)</strong>
+                <strong>
+                  Farm cover photo <span className="reg-required" aria-hidden="true">*</span>
+                </strong>
                 {farmPhotoPreview && (
                   <img
                     className="reg-upload-preview"
@@ -475,12 +491,13 @@ export default function OwnerRegisterPage() {
                     accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
                     onChange={handleFarmPhotoChange}
                     disabled={submitting}
+                    aria-required="true"
                   />
                 </label>
                 <span>
                   {farmPhotoFile
                     ? `${farmPhotoFile.name} · ${formatFileSize(farmPhotoFile.size)}`
-                    : 'JPG, PNG or WebP · max 5 MB'}
+                    : 'Required · JPG, PNG or WebP · max 5 MB'}
                 </span>
               </div>
 

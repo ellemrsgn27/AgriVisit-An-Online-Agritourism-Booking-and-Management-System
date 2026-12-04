@@ -13,6 +13,7 @@ import {
   formatFileSize,
   listSubmittedFarmDocuments,
 } from '../../lib/storage.js';
+import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
 
 const FARM_COLUMNS = { gridTemplateColumns: '1.2fr 1fr 0.9fr 0.9fr' };
 const OWNER_COLUMNS = { gridTemplateColumns: '1.1fr 1.2fr 0.8fr 1.1fr' };
@@ -383,9 +384,11 @@ export default function AdminApprovalsPage() {
             onChange={(event) => setProvinceFilter(event.target.value)}
           >
             <option value="all">All provinces</option>
-            <option value="Batangas">Batangas</option>
-            <option value="Cavite">Cavite</option>
-            <option value="Laguna">Laguna</option>
+            {PHILIPPINE_PROVINCES.map((province) => (
+              <option key={province} value={province}>
+                {province}
+              </option>
+            ))}
           </select>
         </div>
       </section>

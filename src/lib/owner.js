@@ -9,10 +9,11 @@ import {
   slugifyCategory,
 } from './catalog.js';
 import { getPaymentMethodLabel } from './bookings.js';
+import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
 
 const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
 
-export const PROVINCES = ['Batangas', 'Cavite', 'Laguna'];
+export const PROVINCES = PHILIPPINE_PROVINCES;
 
 export const WEEKDAY_NAMES = [
   'Sunday',

@@ -4,8 +4,8 @@ import Icon from '../../components/Icon.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
 import MapPinPicker from '../../components/MapPinPicker.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
 import {
-  PROVINCES,
   buildDefaultOpeningDays,
   fetchOwnerWorkspace,
   saveOwnerFarm,
@@ -313,12 +313,14 @@ export default function OwnerFarmProfilePage() {
                     id="fp-province"
                     name="province"
                     value={form.province}
-                    options={PROVINCES.map((province) => ({
+                    options={PHILIPPINE_PROVINCES.map((province) => ({
                       value: province,
                       label: province,
                     }))}
                     onChange={(nextProvince) => updateField('province', nextProvince)}
                     disabled={saving}
+                    searchable
+                    searchPlaceholder="Search province..."
                     ariaLabel="Province"
                   />
                 </div>

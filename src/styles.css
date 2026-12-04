@@ -8078,8 +8078,99 @@ button.agri-select__trigger--compact:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 276px;
+  max-height: 260px;
   overflow-y: auto;
+}
+
+.agri-select--searchable .agri-select__menu {
+  padding-top: 0;
+}
+
+.agri-select__search {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -8px 6px;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border-bottom: 1px solid var(--color-border-soft);
+  transition: border-color 140ms var(--ease);
+}
+
+[data-theme="dark"] .agri-select__search {
+  background: rgba(20, 36, 28, 0.97);
+}
+
+.agri-select__search:focus-within {
+  border-bottom-color: var(--color-brand);
+}
+
+.agri-select__search-icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--color-ink-muted);
+}
+
+.agri-select__search input.agri-select__search-input {
+  width: 100%;
+  min-width: 0;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color-ink);
+  outline: none;
+}
+
+.agri-select__search input.agri-select__search-input:focus {
+  border: none;
+  box-shadow: none;
+  outline: none;
+}
+
+.agri-select__search input.agri-select__search-input::placeholder {
+  color: var(--color-ink-muted);
+}
+
+button.agri-select__search-clear {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-ink-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease), color 140ms var(--ease);
+}
+
+button.agri-select__search-clear:hover {
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink);
+}
+
+.agri-select__empty {
+  margin: 4px 0;
+  padding: 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-ink-muted);
+  text-align: center;
 }
 
 .agri-select--compact .agri-select__menu {

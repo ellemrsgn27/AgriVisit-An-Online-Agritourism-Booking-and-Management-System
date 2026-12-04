@@ -1,12 +1,7 @@
 import { supabase } from './supabase.js';
+import { PROVINCE_COORDINATES } from '../data/philippines.js';
 
 const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
-
-const PROVINCE_COORDS = {
-  Batangas: { latitude: 13.9411, longitude: 121.1639 },
-  Cavite: { latitude: 14.2306, longitude: 120.9744 },
-  Laguna: { latitude: 14.1658, longitude: 121.2414 },
-};
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -209,7 +204,9 @@ export function parseCoordinates(pin, province) {
       }
     }
   }
-  return PROVINCE_COORDS[province] || PROVINCE_COORDS.Batangas;
+  const [latitude, longitude] =
+    PROVINCE_COORDINATES[province] || PROVINCE_COORDINATES.Batangas;
+  return { latitude, longitude };
 }
 
 export function formatOpeningHoursSummary(openingDays = []) {

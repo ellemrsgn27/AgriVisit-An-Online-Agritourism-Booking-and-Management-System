@@ -14,6 +14,7 @@ import {
   getCategoryIcon,
   matchesDateFilter,
 } from '../lib/catalog.js';
+import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
 import { fetchFarmRatingSummaries } from '../lib/reviews.js';
 
 const sortOptions = [
@@ -132,7 +133,7 @@ export default function DiscoveryPage() {
   );
 
   const provinceOptions = useMemo(() => {
-    const unique = new Set(['Batangas', 'Cavite', 'Laguna']);
+    const unique = new Set(PHILIPPINE_PROVINCES);
     farms.forEach((farm) => {
       if (farm.province?.trim()) unique.add(farm.province.trim());
     });
@@ -414,6 +415,8 @@ export default function DiscoveryPage() {
                     value={form.province}
                     onChange={(value) => updateField('province', value)}
                     options={provinceOptions}
+                    searchable
+                    searchPlaceholder="Search province..."
                     ariaLabel="Province"
                   />
                 </div>

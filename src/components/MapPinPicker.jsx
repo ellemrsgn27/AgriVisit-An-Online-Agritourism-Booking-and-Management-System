@@ -2,14 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import Icon from './Icon.jsx';
+import { PROVINCE_COORDINATES } from '../data/philippines.js';
 
-export const PROVINCE_CENTERS = {
-  Batangas: { lat: 13.9411, lng: 121.1639, zoom: 11 },
-  Cavite: { lat: 14.2306, lng: 120.9744, zoom: 11 },
-  Laguna: { lat: 14.1658, lng: 121.2414, zoom: 11 },
-  Quezon: { lat: 13.9314, lng: 121.6172, zoom: 10 },
-  Rizal: { lat: 14.6037, lng: 121.3084, zoom: 11 },
-};
+export function getProvinceCenter(province) {
+  const coords = PROVINCE_COORDINATES[province] || PROVINCE_COORDINATES.Batangas;
+  const zoom = province === 'Metro Manila' ? 12 : 10;
+  return { lat: coords[0], lng: coords[1], zoom };
+}
 
 export function formatCoordsPin(lat, lng) {
   const latNum = Number(lat);
@@ -83,7 +82,7 @@ export default function MapPinPicker({
   const [geoError, setGeoError] = useState('');
 
   const parsedCoords = useMemo(() => parseCoordsPin(value), [value]);
-  const provinceCenter = PROVINCE_CENTERS[province] || PROVINCE_CENTERS.Batangas;
+  const provinceCenter = useMemo(() => getProvinceCenter(province), [province]);
   const hasCustomPin = Boolean(parsedCoords);
 
   useEffect(() => {
