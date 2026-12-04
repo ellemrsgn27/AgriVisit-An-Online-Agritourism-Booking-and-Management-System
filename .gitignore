@@ -7,3 +7,4 @@ dist
 *.log
 .idea/
 docs/demo-script.md
+*.pdf
