@@ -558,8 +558,15 @@ function PlannerInner() {
             ))}
 
             {thinking && (
-              <div className="aitp-msg aitp-msg--assistant">
-                <p className="aitp-bubble aitp-typing">Finding experiences…</p>
+              <div className="aitp-msg aitp-msg--assistant" role="status" aria-live="polite">
+                <div className="aitp-bubble aitp-typing">
+                  <span className="aitp-typing-dots" aria-hidden="true">
+                    <span className="aitp-typing-dot" />
+                    <span className="aitp-typing-dot" />
+                    <span className="aitp-typing-dot" />
+                  </span>
+                  <span className="visually-hidden">Finding experiences…</span>
+                </div>
               </div>
             )}
 
