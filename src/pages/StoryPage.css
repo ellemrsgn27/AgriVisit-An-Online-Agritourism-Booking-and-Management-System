@@ -4,11 +4,11 @@
   width: 100%;
   max-width: calc(var(--page-max-width) + 2 * var(--page-gutter));
   margin: 0 auto;
-  padding: 28px var(--page-gutter) 56px;
+  padding: 24px var(--page-gutter) 64px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 56px;
+  gap: 64px;
 }
 
 .our-story > section {
@@ -16,6 +16,7 @@
   box-sizing: border-box;
 }
 
+/* Shared Badges & Typography */
 .our-story__label {
   display: inline-flex;
   align-items: center;
@@ -40,21 +41,16 @@
 
 .our-story__headline,
 .our-story__section-title,
-.our-story__card-title {
+.our-story__card-title,
+.our-story__closing-title {
   margin: 0;
   font-family: var(--font-display);
   font-weight: 700;
   color: var(--color-ink);
 }
 
-.our-story__headline {
-  font-size: clamp(2.25rem, 4vw, 3.35rem);
-  line-height: 1.08;
-  letter-spacing: -0.025em;
-}
-
 .our-story__section-title {
-  font-size: clamp(1.65rem, 2.6vw, 2.2rem);
+  font-size: clamp(1.75rem, 2.7vw, 2.3rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
@@ -63,14 +59,6 @@
   font-size: 1.15rem;
   line-height: 1.3;
   letter-spacing: -0.015em;
-}
-
-.our-story .our-story__lead {
-  margin: 0;
-  max-width: 56ch;
-  font-size: 1.06rem;
-  line-height: 1.6;
-  color: var(--color-ink-soft);
 }
 
 .our-story .our-story__body,
@@ -82,100 +70,152 @@
   color: var(--color-ink-soft);
 }
 
+/* Buttons */
 .our-story__button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 46px;
-  padding: 11px 22px;
+  padding: 12px 24px;
   border-radius: var(--radius-md);
   font-size: 14px;
   font-weight: 800;
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
-    box-shadow 160ms ease, transform 160ms ease;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease,
+    box-shadow 180ms ease, transform 180ms ease;
 }
 
 .our-story__button--solid {
-  border: 1px solid var(--color-accent);
-  background: var(--color-accent);
+  border: 1px solid #d96b27;
+  background: #d96b27;
   color: #ffffff;
-  box-shadow: var(--shadow-cta);
+  box-shadow: 0 8px 20px rgba(217, 107, 39, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .our-story__button--solid:hover,
 .our-story__button--solid:focus-visible,
 .our-story__button--solid:active {
-  border-color: var(--color-accent-hover);
-  background: var(--color-accent-hover);
+  border-color: #c25c1e;
+  background: #c25c1e;
   color: #ffffff;
-  box-shadow: var(--shadow-cta);
+  box-shadow: 0 12px 26px rgba(217, 107, 39, 0.38);
   transform: translateY(-1px);
 }
 
-.our-story__button--outline {
-  border: 1px solid var(--color-border-strong);
-  background: var(--color-surface);
-  color: var(--color-ink);
+.our-story__button--ghost {
+  border: 1px solid rgba(246, 242, 234, 0.32);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6f2ea;
+  backdrop-filter: blur(8px);
 }
 
-.our-story__button--outline:hover,
-.our-story__button--outline:focus-visible {
-  border-color: var(--color-brand);
-  background: var(--color-brand-soft);
-  color: var(--color-brand-text);
+.our-story__button--ghost:hover,
+.our-story__button--ghost:focus-visible {
+  border-color: rgba(246, 242, 234, 0.6);
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
   transform: translateY(-1px);
 }
 
-.our-story__media {
-  min-width: 0;
-  width: 100%;
-}
-
-.our-story__photo {
-  display: block;
-  width: 100%;
-  object-fit: cover;
-  border-radius: var(--radius-lg);
-}
-
-.our-story__photo--hero {
-  height: 410px;
-}
-
-.our-story__photo--growers {
-  height: 460px;
-}
-
-/* Section 1 — Elevated Editorial Hero Card */
+/* Section 1 — Cinematic Full-Width Hero */
 .our-story__hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 48px;
-  padding: 48px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  min-height: 480px;
+  padding: 56px 56px;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #163024;
+  border: 1px solid rgba(22, 48, 36, 0.14);
+  box-shadow: 0 20px 48px rgba(17, 29, 23, 0.14);
+}
+
+[data-theme="dark"] .our-story__hero {
+  border-color: rgba(167, 219, 191, 0.16);
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.45);
+}
+
+.our-story__hero-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.our-story__hero-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    95deg,
+    rgba(16, 36, 26, 0.92) 0%,
+    rgba(16, 36, 26, 0.65) 55%,
+    rgba(16, 36, 26, 0.2) 100%
+  );
 }
 
 .our-story__hero-copy {
+  position: relative;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 20px;
-  min-width: 0;
+  max-width: 640px;
 }
 
-/* Section 2 — Open Background Narrative (No Card Wrapper) */
+.our-story__hero-pill {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 6px 14px;
+  border: 1px solid rgba(244, 162, 97, 0.48);
+  border-radius: var(--radius-pill);
+  background: rgba(217, 107, 39, 0.22);
+  color: #ffd7ba;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  line-height: 1.2;
+  backdrop-filter: blur(6px);
+}
+
+.our-story__headline {
+  font-size: clamp(2.25rem, 4.2vw, 3.4rem);
+  line-height: 1.07;
+  letter-spacing: -0.025em;
+  color: #f6f2ea;
+  text-shadow: 0 2px 14px rgba(10, 22, 16, 0.35);
+}
+
+.our-story .our-story__lead {
+  margin: 0;
+  max-width: 52ch;
+  font-size: 1.08rem;
+  line-height: 1.6;
+  color: rgba(246, 242, 234, 0.9);
+}
+
+/* Section 2 — Editorial Mission + Dark Forest Impact Strip */
+.our-story__mission-band {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
 .our-story__why {
   display: grid;
   grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   align-items: start;
   gap: 48px;
-  padding: 8px 4px;
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 72px 0 24px;
 }
 
 .our-story__why-intro {
@@ -189,20 +229,75 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
+  padding-left: 24px;
+  border-left: 3px solid var(--color-accent);
   min-width: 0;
 }
 
-/* Section 3 — How It Works (Open Canvas + Numbered Steps) + For Growers Card */
+.our-story__impact-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 36px 40px;
+  border-radius: 24px;
+  background: #163024;
+  border: 1px solid rgba(167, 219, 191, 0.16);
+  color: #f6f2ea;
+  box-shadow: 0 14px 34px rgba(17, 29, 23, 0.12);
+}
+
+[data-theme="dark"] .our-story__impact-strip {
+  background: #13281e;
+  border-color: rgba(167, 219, 191, 0.22);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.36);
+}
+
+.our-story__impact-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 28px;
+}
+
+.our-story__impact-item:first-child {
+  padding-left: 4px;
+}
+
+.our-story__impact-item:last-child {
+  padding-right: 4px;
+}
+
+.our-story__impact-item + .our-story__impact-item {
+  border-left: 1px solid rgba(246, 242, 234, 0.16);
+}
+
+.our-story__impact-value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.55rem, 2.3vw, 2.05rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #f6f2ea;
+}
+
+.our-story__impact-label {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: rgba(246, 242, 234, 0.78);
+}
+
+/* Section 3 — Clean 4-Step Journey + Borderless Host Split */
 .our-story__journey {
   display: flex;
   flex-direction: column;
-  gap: 48px;
+  gap: 72px;
 }
 
 .our-story__steps-block {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 32px;
 }
 
 .our-story__steps-header {
@@ -219,45 +314,29 @@
   align-items: stretch;
 }
 
-.our-story__step {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-
-.our-story__step-badge {
-  display: inline-flex;
-  align-items: center;
-  width: fit-content;
-  padding: 4px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
-  background: var(--color-surface);
-  color: var(--color-brand-text);
-  font-family: var(--font-body);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
-}
-
-[data-theme="dark"] .our-story__step-badge {
-  border-color: rgba(138, 211, 171, 0.28);
-  background: var(--color-surface);
-  color: var(--color-brand-text);
-}
-
 .our-story__card {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: 12px;
-  padding: 24px 22px;
+  gap: 14px;
+  padding: 26px 24px;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow-card);
+  border-radius: 20px;
+  box-shadow: none;
+  transition: transform 200ms ease, border-color 200ms ease, background-color 200ms ease;
+}
+
+.our-story__card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(217, 107, 39, 0.45);
+}
+
+.our-story__card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
 }
 
 .our-story__card-icon-wrap {
@@ -266,63 +345,124 @@
   justify-content: center;
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: 11px;
   background: var(--color-brand-soft);
   color: var(--color-brand-text);
 }
 
 .our-story__card-icon {
-  width: 22px;
-  height: 22px;
+  width: 21px;
+  height: 21px;
   color: var(--color-brand-text);
 }
 
-/* Alternating Split Feature Card — For Growers */
+.our-story__step-num {
+  font-family: var(--font-display);
+  font-size: 1.55rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--color-ink-muted);
+  opacity: 0.55;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Borderless Two-Column Editorial Split — For Growers */
 .our-story__growers {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
   align-items: center;
-  gap: 48px;
-  padding: 44px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  gap: 56px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.our-story__growers-media {
+  min-width: 0;
+  width: 100%;
+}
+
+.our-story__photo--growers {
+  display: block;
+  width: 100%;
+  height: 480px;
+  object-fit: cover;
+  border-radius: 24px;
 }
 
 .our-story__growers-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 18px;
+  gap: 20px;
   min-width: 0;
 }
 
-/* Section 4 — Unified Credits & Final CTA Card */
+/* Section 4 — High-Contrast Dark Emerald Closing CTA & Credits Banner */
 .our-story__closing {
   display: flex;
   flex-direction: column;
-  gap: 28px;
-  padding: 44px 48px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xl);
-  background: var(--color-surface);
-  box-shadow: var(--shadow-card);
+  gap: 32px;
+  padding: 52px 56px;
+  border-radius: 28px;
+  background: #163024;
+  border: 1px solid rgba(167, 219, 191, 0.16);
+  color: #f6f2ea;
+  box-shadow: 0 20px 44px rgba(17, 29, 23, 0.14);
+}
+
+[data-theme="dark"] .our-story__closing {
+  background: #13281e;
+  border-color: rgba(167, 219, 191, 0.22);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.42);
 }
 
 .our-story__closing-main {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 36px;
+  gap: 40px;
 }
 
 .our-story__closing-copy {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
+}
+
+.our-story__closing-pill {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 5px 12px;
+  border: 1px solid rgba(244, 162, 97, 0.45);
+  border-radius: var(--radius-pill);
+  background: rgba(217, 107, 39, 0.18);
+  color: #ffd7ba;
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+}
+
+.our-story__closing-title {
+  font-size: clamp(1.85rem, 2.9vw, 2.45rem);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #f6f2ea;
+}
+
+.our-story__closing-body {
+  margin: 0;
+  max-width: 58ch;
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: rgba(246, 242, 234, 0.84);
 }
 
 .our-story__closing-buttons {
@@ -334,24 +474,18 @@
 }
 
 .our-story__credits {
-  padding-top: 20px;
-  border-top: 1px solid var(--color-border-soft);
+  padding-top: 22px;
+  border-top: 1px solid rgba(246, 242, 234, 0.16);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  color: var(--color-ink-muted);
+  color: rgba(246, 242, 234, 0.72);
 }
 
+/* Responsive Breakpoints */
 @media (max-width: 1100px) {
   .our-story__cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
-  }
-
-  .our-story__hero,
-  .our-story__growers,
-  .our-story__closing {
-    padding: 36px;
   }
 
   .our-story__closing-main {
@@ -363,33 +497,70 @@
 
 @media (max-width: 900px) {
   .our-story {
-    gap: 44px;
-    padding-bottom: 44px;
+    gap: 48px;
+    padding-bottom: 48px;
   }
 
-  .our-story__hero,
-  .our-story__why,
+  .our-story__hero {
+    min-height: 420px;
+    padding: 40px 28px;
+    border-radius: 22px;
+  }
+
+  .our-story__hero-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(16, 36, 26, 0.84) 0%,
+      rgba(16, 36, 26, 0.78) 65%,
+      rgba(16, 36, 26, 0.68) 100%
+    );
+  }
+
+  .our-story__why {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 36px 0 8px;
+  }
+
+  .our-story__impact-strip {
+    grid-template-columns: 1fr;
+    padding: 28px 24px;
+    gap: 20px;
+  }
+
+  .our-story__impact-item {
+    padding: 0;
+  }
+
+  .our-story__impact-item + .our-story__impact-item {
+    padding-top: 20px;
+    border-left: 0;
+    border-top: 1px solid rgba(246, 242, 234, 0.16);
+  }
+
+  .our-story__journey {
+    gap: 48px;
+  }
+
   .our-story__growers {
     grid-template-columns: 1fr;
     gap: 28px;
   }
 
-  .our-story__hero,
-  .our-story__growers,
-  .our-story__closing {
-    padding: 28px 24px;
-  }
-
-  .our-story__photo--hero,
   .our-story__photo--growers {
     height: auto;
     aspect-ratio: 4 / 3;
+  }
+
+  .our-story__closing {
+    padding: 36px 28px;
+    border-radius: 22px;
   }
 }
 
 @media (max-width: 600px) {
   .our-story {
-    gap: 36px;
+    gap: 40px;
   }
 
   .our-story__cards {
