@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import Layout from '../components/Layout.jsx';
@@ -144,6 +145,24 @@ export default function BookingsPage() {
     setReviewNotice('');
   }, [selected?.id]);
 
+  useEffect(() => {
+    if (!impactOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setImpactOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [impactOpen]);
+
   const upcomingCount = bookings.filter((booking) => booking.tabGroup === 'upcoming').length;
   const completedCount = bookings.filter((booking) => booking.status === 'completed').length;
   const supportedBookings = bookings.filter(
@@ -151,6 +170,21 @@ export default function BookingsPage() {
   );
   const supportedFarmCount = new Set(supportedBookings.map((booking) => booking.farmId)).size;
   const supportedTotal = supportedBookings.reduce((sum, booking) => sum + (booking.total || 0), 0);
+  const supportedGuests = supportedBookings.reduce(
+    (sum, booking) => sum + Math.max(1, Number(booking.guests) || 1),
+    0
+  );
+  const activeVisitCount = completedCount + upcomingCount;
+  const carbonSavedKg = supportedBookings.reduce(
+    (sum, booking) => sum + 4.5 * Math.max(1, Number(booking.guests) || 1),
+    0
+  );
+  const carbonSavedLabel = `${
+    Number.isInteger(carbonSavedKg) ? carbonSavedKg : carbonSavedKg.toFixed(1)
+  } kg CO₂e`;
+  const directFarmerSupport = Math.round(supportedTotal * 0.92);
+  const foodMilesAvoidedKm = supportedBookings.length * 42;
+  const reusablePacksCount = supportedGuests * 3;
 
   async function handleCancelBooking(bookingId) {
     if (!user?.id || cancellingId) return;
@@ -346,65 +380,118 @@ export default function BookingsPage() {
           })}
         </div>
 
-        {impactOpen && (
-          <div
-            className="impact-dialog__backdrop"
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setImpactOpen(false);
-            }}
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) setImpactOpen(false);
-            }}
-          >
-            <section
-              className="impact-dialog"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="impact-dialog-title"
+        {impactOpen &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="impact-dialog__backdrop"
+              onMouseDown={(event) => {
+                if (event.target === event.currentTarget) setImpactOpen(false);
+              }}
             >
-              <button
-                className="impact-dialog__close"
-                type="button"
-                aria-label="Close impact breakdown"
-                onClick={() => setImpactOpen(false)}
+              <section
+                className="impact-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="impact-dialog-title"
               >
-                ×
-              </button>
-              <p className="impact-dialog__eyebrow">Your farm impact</p>
-              <h2 id="impact-dialog-title">Impact &amp; rewards breakdown</h2>
-              <h3>Farm contributions</h3>
-              {supportedBookings.length > 0 ? (
-                <ul className="impact-dialog__farms">
-                  {supportedBookings.map((booking) => (
-                    <li key={booking.id}>
-                      <span>
-                        {booking.farmName} · {booking.totalLabel}
+                <button
+                  className="impact-dialog__close"
+                  type="button"
+                  aria-label="Close impact breakdown"
+                  onClick={() => setImpactOpen(false)}
+                >
+                  ×
+                </button>
+                <p className="impact-dialog__eyebrow">Your farm impact</p>
+                <h2 id="impact-dialog-title">Impact &amp; rewards breakdown</h2>
+
+                <div className="impact-dialog__metrics" aria-label="Environmental and farmer support metrics">
+                  <article className="impact-metric-card impact-metric-card--sage">
+                    <div className="impact-metric-card__head">
+                      <span className="impact-metric-card__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <circle cx="12" cy="12" r="9" />
+                          <path d="M8.5 14.5c0-3.2 2.4-5.5 6.8-5.7-.2 4.3-2.5 6.6-6.8 5.7Z" />
+                          <path d="M8.5 14.5 7 17" />
+                        </svg>
                       </span>
-                      <strong>{booking.statusLabel}</strong>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>Your upcoming and completed farm bookings will appear here.</p>
-              )}
-              <h3>Earned &amp; next-tier badges</h3>
-              <div className="impact-dialog__badges">
-                <span>First Harvest</span>
-                <span>Orchard Supporter</span>
-                <span className="impact-dialog__badge--locked">
-                  🔒 Farm Steward · Complimentary seasonal harvest basket + priority weekend slots
-                </span>
-              </div>
-              <Link
-                className="button button--primary impact-dialog__cta"
-                to="/discovery"
-                onClick={() => setImpactOpen(false)}
-              >
-                Book another farm to level up
-              </Link>
-            </section>
-          </div>
-        )}
+                      <span className="impact-metric-card__label">CO₂e saved</span>
+                    </div>
+                    <strong className="impact-metric-card__value">{carbonSavedLabel}</strong>
+                    <p className="impact-metric-card__note">
+                      Across {activeVisitCount} {activeVisitCount === 1 ? 'visit' : 'visits'} ({completedCount} completed · {upcomingCount} upcoming) via direct farm-gate sourcing instead of retail supply chains.
+                    </p>
+                  </article>
+
+                  <article className="impact-metric-card impact-metric-card--terracotta">
+                    <div className="impact-metric-card__head">
+                      <span className="impact-metric-card__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M12 20.2s-7-4.5-8.5-9.2A4.8 4.8 0 0 1 12 6.8a4.8 4.8 0 0 1 8.5 4.2c-1.5 4.7-8.5 9.2-8.5 9.2Z" />
+                          <path d="M9.5 11.6 11.4 13.5 14.8 9.9" />
+                        </svg>
+                      </span>
+                      <span className="impact-metric-card__label">Direct grower support</span>
+                    </div>
+                    <strong className="impact-metric-card__value">{formatPeso(directFarmerSupport)}</strong>
+                    <p className="impact-metric-card__note">
+                      92% direct to {supportedFarmCount || 0} partner {supportedFarmCount === 1 ? 'farm' : 'farms'} for organic soil care, heirloom seedlings, and local livelihoods.
+                    </p>
+                  </article>
+
+                  <article className="impact-metric-card impact-metric-card--sage">
+                    <div className="impact-metric-card__head">
+                      <span className="impact-metric-card__icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M5 10h14l-1.3 8.2a1.8 1.8 0 0 1-1.8 1.5H8.1a1.8 1.8 0 0 1-1.8-1.5L5 10Z" />
+                          <path d="M8.5 10 10.6 5.2M15.5 10 13.4 5.2M3.5 10h17" />
+                          <path d="M9.5 14.2h5" />
+                        </svg>
+                      </span>
+                      <span className="impact-metric-card__label">Food miles avoided</span>
+                    </div>
+                    <strong className="impact-metric-card__value">{foodMilesAvoidedKm} km saved</strong>
+                    <p className="impact-metric-card__note">
+                      Zero-waste harvest baskets replace ~{reusablePacksCount} single-use packs and skip cold-chain freight.
+                    </p>
+                  </article>
+                </div>
+
+                <h3>Farm contributions</h3>
+                {supportedBookings.length > 0 ? (
+                  <ul className="impact-dialog__farms">
+                    {supportedBookings.map((booking) => (
+                      <li key={booking.id}>
+                        <span>
+                          {booking.farmName} · {booking.totalLabel}
+                        </span>
+                        <strong>{booking.statusLabel}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="impact-dialog__empty">Your upcoming and completed farm bookings will appear here.</p>
+                )}
+                <h3>Earned &amp; next-tier badges</h3>
+                <div className="impact-dialog__badges">
+                  <span>First Harvest</span>
+                  <span>Orchard Supporter</span>
+                  <span className="impact-dialog__badge--locked">
+                    🔒 Farm Steward · Complimentary seasonal harvest basket + priority weekend slots
+                  </span>
+                </div>
+                <Link
+                  className="button button--primary impact-dialog__cta"
+                  to="/discovery"
+                  onClick={() => setImpactOpen(false)}
+                >
+                  Book another farm to level up
+                </Link>
+              </section>
+            </div>,
+            document.body
+          )}
 
         {loading ? (
           <p className="catalog-state" role="status">
