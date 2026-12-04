@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { farm } from '../services/agriData.js';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
+import { fetchOwnerWorkspace } from '../lib/owner.js';
+import { computeRatingSummary, fetchFarmReviews } from '../lib/reviews.js';
 import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
 import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, Sun, Moon } from 'lucide-react';
 
@@ -32,16 +33,72 @@ const menu = [
   ] },
 ];
 
+function formatFarmBadge(status) {
+  if (status === 'approved') return { label: 'Farm approved', className: 'booking-status booking-status--valid' };
+  if (status === 'pending') return { label: 'Under review', className: 'booking-status booking-status--pending' };
+  if (status === 'rejected') return { label: 'Needs update', className: 'booking-status booking-status--cancelled' };
+  return { label: 'Setup pending', className: 'booking-status booking-status--pending' };
+}
+
 export default function OwnerLayout({ title, children }) {
   const { theme, toggleTheme } = useTheme();
   const { user, account, signOut } = useAuth();
   const navigate = useNavigate();
   const [aviOpen, setAviOpen] = useState(false);
+  const [workspace, setWorkspace] = useState(null);
+  const [reviewData, setReviewData] = useState({ reviews: [], ratingSummary: null });
 
   const ownerName = account
     ? `${account.first_name} ${account.last_name}`.trim()
-    : farm.owner;
+    : 'Farm owner';
   const ownerInitials = getAccountInitials(account, user);
+
+  useEffect(() => {
+    let active = true;
+    async function loadLiveContext() {
+      if (!account?.id) {
+        setWorkspace(null);
+        setReviewData({ reviews: [], ratingSummary: null });
+        return;
+      }
+      const { data } = await fetchOwnerWorkspace(account.id);
+      if (!active || !data) return;
+      setWorkspace(data);
+
+      if (data.farm?.id) {
+        const { data: revData } = await fetchFarmReviews(data.farm.id);
+        if (!active || !revData) return;
+        const reviews = revData.reviews || [];
+        setReviewData({
+          reviews,
+          ratingSummary: computeRatingSummary(reviews),
+        });
+      } else {
+        setReviewData({ reviews: [], ratingSummary: null });
+      }
+    }
+    loadLiveContext();
+    return () => {
+      active = false;
+    };
+  }, [account?.id]);
+
+  const liveFarm = workspace?.farm || null;
+  const farmBadge = formatFarmBadge(liveFarm?.status);
+  const aviFarmContext = useMemo(
+    () => ({
+      ...(liveFarm || {}),
+      ownerId: account?.id || liveFarm?.ownerId || null,
+      owner: ownerName,
+      experiences: workspace?.experiences || [],
+      bookings: workspace?.bookings || [],
+      openingDays: workspace?.openingDays || [],
+      categories: workspace?.categories || [],
+      reviews: reviewData.reviews || [],
+      ratingSummary: reviewData.ratingSummary || null,
+    }),
+    [liveFarm, account?.id, ownerName, workspace, reviewData],
+  );
 
   async function handleSignOut() {
     await signOut();
@@ -84,7 +141,9 @@ export default function OwnerLayout({ title, children }) {
           <span className="console-account__avatar">{ownerInitials}</span>
           <div>
             <p className="console-account__name">{ownerName}</p>
-            <p className="console-account__role">Farm owner &middot; Lipa</p>
+            <p className="console-account__role">
+              {liveFarm?.city ? `Farm owner · ${liveFarm.city}` : 'Farm owner'}
+            </p>
           </div>
           <button className="console-account__exit" type="button" onClick={handleSignOut}>
             Log out
@@ -95,10 +154,11 @@ export default function OwnerLayout({ title, children }) {
       <div className="console-main">
         <header className="console-topbar">
           <p className="console-topbar__crumb">
-            <span>{title}</span> &middot; {farm.name}
+            <span>{title}</span>
+            {liveFarm?.name ? ` · ${liveFarm.name}` : ''}
           </p>
           <div className="console-topbar__actions">
-            <span className="booking-status booking-status--valid">{farm.status}</span>
+            <span className={farmBadge.className}>{farmBadge.label}</span>
             <button
               className="avi-trigger"
               type="button"
@@ -127,7 +187,7 @@ export default function OwnerLayout({ title, children }) {
         <div className="console-panel is-active">{children}</div>
       </div>
 
-      <AviOwnerDrawer open={aviOpen} onClose={() => setAviOpen(false)} farmContext={farm} />
+      <AviOwnerDrawer open={aviOpen} onClose={() => setAviOpen(false)} farmContext={aviFarmContext} />
     </section>
   );
 }

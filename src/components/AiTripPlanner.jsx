@@ -38,8 +38,8 @@ function useSafeAuth() {
   }
 }
 
-const GEMINI_URL =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 const CATALOG_TTL_MS = 5 * 60 * 1000;
 const SUGGESTIONS = [
   'Family day trip under ₱1,500',
@@ -110,12 +110,16 @@ function buildCatalog(farms, experiences, categories) {
           .filter(Boolean)
       : [exp.categoryLabel || catMap.get(String(exp.categoryId ?? exp.category_id))].filter(Boolean);
 
-    const city = farm.city || exp.farmCity || '';
-    const province = farm.province || exp.farmProvince || '';
-    const address = farm.address || exp.farmAddress || '';
+    const city = String(farm.city || exp.farmCity || '').trim();
+    const province = String(farm.province || exp.farmProvince || '').trim();
+    const address = String(farm.address || exp.farmAddress || '').trim();
+    const includeProvince =
+      province && !city.toLowerCase().includes(province.toLowerCase());
     const location =
       farm.location ||
-      [farm.barangay, city, farm.municipality, province].filter(Boolean).join(', ') ||
+      [farm.barangay, city, farm.municipality, includeProvince ? province : '']
+        .filter(Boolean)
+        .join(', ') ||
       address ||
       '';
 
@@ -278,28 +282,51 @@ async function askGemini(history, catalog, firstName) {
     throw new Error('missing-key');
   }
 
-  const res = await fetch(`${GEMINI_URL}?key=${key}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt(catalog, firstName) }] },
-      contents: history.slice(-8).map((m) => ({
-        role: m.role === 'user' ? 'user' : 'model',
-        parts: [{ text: m.text }],
-      })),
-      generationConfig: {
-        responseMimeType: 'application/json',
-        temperature: 0.4,
-        thinkingConfig: { thinkingBudget: 0 },
-      },
-    }),
+  const requestBody = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemPrompt(catalog, firstName) }] },
+    contents: history.slice(-8).map((m) => ({
+      role: m.role === 'user' ? 'user' : 'model',
+      parts: [{ text: m.text }],
+    })),
+    generationConfig: {
+      responseMimeType: 'application/json',
+      temperature: 0.4,
+      maxOutputTokens: 512,
+      thinkingConfig: { thinkingLevel: 'LOW' },
+    },
   });
-  if (!res.ok) throw new Error(`gemini-${res.status}`);
 
-  const data = await res.json();
-  const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
-  const cleaned = text.replace(/^```json|^```|```$/gm, '').trim();
-  return sanitize(JSON.parse(cleaned), catalog);
+  let lastError = null;
+  for (const model of GEMINI_MODELS) {
+    try {
+      const res = await fetch(
+        `${GEMINI_BASE_URL}/${model}:generateContent?key=${encodeURIComponent(key)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: requestBody,
+        },
+      );
+      if (!res.ok) {
+        console.warn(`AiTripPlanner: Gemini model "${model}" failed with HTTP ${res.status}`);
+        lastError = new Error(`gemini-${model}-${res.status}`);
+        continue;
+      }
+
+      const data = await res.json();
+      const text = (data.candidates?.[0]?.content?.parts || [])
+        .filter((p) => !p.thought)
+        .map((p) => p.text || '')
+        .join('');
+      const cleaned = text.replace(/^```json|^```|```$/gm, '').trim();
+      return sanitize(JSON.parse(cleaned), catalog);
+    } catch (err) {
+      console.warn(`AiTripPlanner: Gemini model "${model}" request failed:`, err?.message || err);
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error('gemini-unavailable');
 }
 
 /* ------------------------------------------------------------------ */

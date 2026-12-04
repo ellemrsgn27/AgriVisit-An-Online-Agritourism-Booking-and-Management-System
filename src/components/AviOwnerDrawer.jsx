@@ -54,6 +54,15 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
   const inputRef = useRef(null);
 
   useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length !== 1 || prev[0].id !== 'avi-welcome') return prev;
+      const nextText = `Hi ${farmContext?.owner?.split(' ')[0] || 'there'}! I'm AVI, your farm co-pilot for ${farmContext?.name || 'your farm'}. Pick a quick prompt below or ask about pricing, promos, or booking trends.`;
+      if (prev[0].text === nextText) return prev;
+      return [{ ...prev[0], text: nextText }];
+    });
+  }, [farmContext?.owner, farmContext?.name]);
+
+  useEffect(() => {
     if (!open) return undefined;
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') onClose();
@@ -82,12 +91,13 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
       role: 'user',
       text: cleaned,
     };
+    const nextHistory = [...messages.filter((m) => m.id !== 'avi-welcome'), userMessage];
     setMessages((prev) => [...prev, userMessage]);
     setPrompt('');
     setLoading(true);
 
     try {
-      const response = await askAviAssistant({ prompt: cleaned, farmContext });
+      const response = await askAviAssistant({ prompt: cleaned, farmContext, history: nextHistory });
       setMessages((prev) => [
         ...prev,
         {
@@ -156,7 +166,10 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
             <div>
               <h2 className="avi-drawer__title">AVI Co-Pilot</h2>
               <p className="avi-drawer__subtitle">
-                {farmContext?.name || 'Farm workspace'} &middot; {farmContext?.city || 'Batangas'}
+                {farmContext?.name || 'Farm workspace'}
+                {farmContext?.city || farmContext?.province
+                  ? ` · ${[farmContext.city, farmContext.province].filter(Boolean).join(', ')}`
+                  : ''}
               </p>
             </div>
           </div>

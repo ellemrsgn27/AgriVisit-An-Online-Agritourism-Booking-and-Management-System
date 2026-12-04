@@ -222,7 +222,10 @@ export default function OwnerExperiencesPage() {
     setDrafting(true);
     setDraftNotice('');
     try {
-      const generated = await draftExperienceListing({ keywords, farmContext: farm });
+      const generated = await draftExperienceListing({
+        keywords,
+        farmContext: { ...farm, experiences, categories },
+      });
       const matchedCategory = categories.find(
         (cat) => cat.name.toLowerCase() === String(generated.category || '').toLowerCase()
       );
