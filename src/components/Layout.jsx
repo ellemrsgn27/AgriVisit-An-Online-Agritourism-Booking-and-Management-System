@@ -141,20 +141,22 @@ export default function Layout({ children }) {
       <main id="main">{children}</main>
 
       <footer className="service-footer">
-        <div className="service-footer__brand">
-          <Link className="brand" to="/" aria-label="AgriVisit home">
-            <BrandLogo size="sm" showTagline />
-          </Link>
-          <p className="service-footer__copy">
-            &copy; {new Date().getFullYear()} AgriVisit &middot; Verified Philippine farm stays &amp; tours.
-          </p>
+        <div className="service-footer__inner">
+          <div className="service-footer__brand">
+            <Link className="brand" to="/" aria-label="AgriVisit home">
+              <BrandLogo size="sm" showTagline />
+            </Link>
+            <p className="service-footer__copy">
+              &copy; {new Date().getFullYear()} AgriVisit &middot; Verified Philippine farm stays &amp; tours.
+            </p>
+          </div>
+          <nav className="service-footer__links" aria-label="Footer">
+            <Link to="/discovery">Explore farms</Link>
+            <Link to="/experiences">Experiences</Link>
+            <Link to="/story">Our story</Link>
+            <Link to="/register/owner">Register your farm</Link>
+          </nav>
         </div>
-        <nav className="service-footer__links" aria-label="Footer">
-          <Link to="/discovery">Explore farms</Link>
-          <Link to="/experiences">Experiences</Link>
-          <Link to="/story">Our story</Link>
-          <Link to="/register/owner">Register your farm</Link>
-        </nav>
       </footer>
 
       <AiTripPlanner />

@@ -8,7 +8,7 @@
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 22px 12px 14px;
+  padding: 11px 20px 11px 13px;
   border: 1px solid rgba(23, 56, 40, 0.16);
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.95);
@@ -368,12 +368,17 @@
 }
 .aitp-send:disabled { opacity: 0.5; cursor: not-allowed; }
 
-@media (max-width: 860px) {
-  .aitp-launcher { right: 16px; bottom: 14px; }
+@media (max-width: 899px) {
+  .aitp-launcher { right: 16px; bottom: 12px; }
 }
 
 @media (max-width: 480px) {
-  .aitp-launcher { right: 12px; bottom: 12px; }
+  .aitp-launcher {
+    right: 12px;
+    bottom: 12px;
+    padding: 10px 16px 10px 12px;
+    font-size: 0.92rem;
+  }
   .aitp-drawer {
     right: 12px;
     bottom: 12px;
