@@ -8,6 +8,11 @@ import {
   updateAccountStatus,
   updateFarmStatus,
 } from '../../lib/admin.js';
+import {
+  createDocumentSignedUrl,
+  formatFileSize,
+  listSubmittedFarmDocuments,
+} from '../../lib/storage.js';
 
 const FARM_COLUMNS = { gridTemplateColumns: '1.2fr 1fr 0.9fr 0.9fr' };
 const OWNER_COLUMNS = { gridTemplateColumns: '1.1fr 1.2fr 0.8fr 1.1fr' };
@@ -39,6 +44,11 @@ function formatDate(isoValue) {
   });
 }
 
+function isImageDocument(doc) {
+  if (doc?.mimeType?.startsWith('image/')) return true;
+  return /\.(jpe?g|png|webp)$/i.test(doc?.name || '');
+}
+
 export default function AdminApprovalsPage() {
   const { account } = useAuth();
   const [farms, setFarms] = useState([]);
@@ -52,6 +62,12 @@ export default function AdminApprovalsPage() {
   const [selectedFarmId, setSelectedFarmId] = useState(null);
   const [note, setNote] = useState('');
   const [busyAction, setBusyAction] = useState('');
+
+  const [documents, setDocuments] = useState([]);
+  const [docsLoading, setDocsLoading] = useState(false);
+  const [docsError, setDocsError] = useState('');
+  const [busyDocPath, setBusyDocPath] = useState('');
+  const [previewDoc, setPreviewDoc] = useState(null);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -124,6 +140,39 @@ export default function AdminApprovalsPage() {
     }
   }, [selectedFarm?.id, selectedFarm?.rejectionNote]);
 
+  useEffect(() => {
+    let active = true;
+    setPreviewDoc(null);
+    setDocsError('');
+
+    if (!selectedFarm?.id) {
+      setDocuments([]);
+      setDocsLoading(false);
+      return undefined;
+    }
+
+    async function loadDocs() {
+      setDocsLoading(true);
+      const { data, error: listError } = await listSubmittedFarmDocuments({
+        ownerId: selectedFarm.ownerId,
+        farmId: selectedFarm.id,
+      });
+      if (!active) return;
+      if (listError) {
+        setDocsError(listError.message || 'Could not load submitted documents.');
+        setDocuments([]);
+      } else {
+        setDocuments(data || []);
+      }
+      setDocsLoading(false);
+    }
+
+    loadDocs();
+    return () => {
+      active = false;
+    };
+  }, [selectedFarm?.id, selectedFarm?.ownerId]);
+
   const pendingFarmsCount = farms.filter(
     (farm) =>
       farm.status === 'pending' ||
@@ -134,6 +183,55 @@ export default function AdminApprovalsPage() {
   const pendingOwners = accounts.filter(
     (item) => item.role === 'owner' && item.status === 'pending'
   );
+
+  async function handleViewDocument(doc) {
+    if (!doc?.path || busyDocPath) return;
+    setBusyDocPath(doc.path);
+    setDocsError('');
+
+    const { data, error: signError } = await createDocumentSignedUrl(doc.path, 300);
+    setBusyDocPath('');
+
+    if (signError || !data?.signedUrl) {
+      setDocsError(signError?.message || 'Could not generate a signed link for this document.');
+      return;
+    }
+
+    const image = isImageDocument(doc);
+    setPreviewDoc({
+      name: doc.name,
+      label: doc.label,
+      signedUrl: data.signedUrl,
+      isImage: image,
+    });
+    if (!image) {
+      window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  async function handleDownloadDocument(doc) {
+    if (!doc?.path || busyDocPath) return;
+    setBusyDocPath(doc.path);
+    setDocsError('');
+
+    const { data, error: signError } = await createDocumentSignedUrl(doc.path, 300, {
+      download: doc.name,
+    });
+    setBusyDocPath('');
+
+    if (signError || !data?.signedUrl) {
+      setDocsError(signError?.message || 'Could not generate a download link for this document.');
+      return;
+    }
+
+    const link = document.createElement('a');
+    link.href = data.signedUrl;
+    link.download = doc.name;
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
 
   async function handleApproveFarm() {
     if (!selectedFarm || !account?.id || busyAction) return;
@@ -386,6 +484,101 @@ export default function AdminApprovalsPage() {
                       {selectedFarm.experienceCount === 1 ? 'experience' : 'experiences'} listed
                     </p>
                     {selectedFarm.intro && <p className="admin-note">{selectedFarm.intro}</p>}
+                  </div>
+
+                  <div className="admin-docs-section">
+                    <div className="admin-panel__head">
+                      <strong>Verification documents</strong>
+                      <span className="admin-pill admin-pill--muted">
+                        {docsLoading ? 'Checking…' : `${documents.length} file${documents.length === 1 ? '' : 's'}`}
+                      </span>
+                    </div>
+
+                    {docsError && (
+                      <p className="form-message is-error" role="alert">
+                        {docsError}
+                      </p>
+                    )}
+
+                    {docsLoading ? (
+                      <p className="admin-note">Loading submitted documents…</p>
+                    ) : documents.length === 0 ? (
+                      <p className="admin-note">
+                        No verification files uploaded to private storage yet for this farm.
+                      </p>
+                    ) : (
+                      <div className="admin-list">
+                        {documents.map((doc) => (
+                          <div key={doc.path} className="admin-list__row admin-doc-row">
+                            <div>
+                              <strong>{doc.label}</strong>
+                              <small>
+                                {doc.name}
+                                {doc.size ? ` · ${formatFileSize(doc.size)}` : ''}
+                              </small>
+                            </div>
+                            <div className="admin-actions">
+                              <button
+                                className="admin-button"
+                                type="button"
+                                disabled={busyDocPath === doc.path}
+                                onClick={() => handleViewDocument(doc)}
+                              >
+                                {busyDocPath === doc.path ? 'Opening…' : 'View'}
+                              </button>
+                              <button
+                                className="admin-button"
+                                type="button"
+                                disabled={busyDocPath === doc.path}
+                                onClick={() => handleDownloadDocument(doc)}
+                              >
+                                <Icon name="download" />
+                                Download
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {previewDoc && (
+                      <div className="admin-doc-preview">
+                        <div className="admin-panel__head">
+                          <strong>
+                            {previewDoc.label}: {previewDoc.name}
+                          </strong>
+                          <div className="admin-actions">
+                            <a
+                              className="admin-button"
+                              href={previewDoc.signedUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              Open in new tab
+                            </a>
+                            <button
+                              className="admin-button"
+                              type="button"
+                              onClick={() => setPreviewDoc(null)}
+                            >
+                              Close
+                            </button>
+                          </div>
+                        </div>
+                        {previewDoc.isImage ? (
+                          <img
+                            className="admin-doc-preview__img"
+                            src={previewDoc.signedUrl}
+                            alt={`${previewDoc.label} (${previewDoc.name})`}
+                          />
+                        ) : (
+                          <p className="admin-note">
+                            Signed link active for 5 minutes. Use “Open in new tab” if your browser
+                            blocked the popup.
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className="admin-field">

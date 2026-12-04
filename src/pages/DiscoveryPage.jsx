@@ -7,9 +7,11 @@ import {
   fetchApprovedFarms,
   fetchCategories,
 } from '../lib/catalog.js';
+import { fetchFarmRatingSummaries } from '../lib/reviews.js';
 
 const sortOptions = [
   { value: 'recommended', label: 'Recommended' },
+  { value: 'rating', label: 'Highest rated' },
   { value: 'price-asc', label: 'Price: Low to high' },
   { value: 'price-desc', label: 'Price: High to low' },
   { value: 'slots', label: 'Most available slots' },
@@ -28,6 +30,7 @@ export default function DiscoveryPage() {
   const [searchParams] = useSearchParams();
   const [categories, setCategories] = useState([]);
   const [farms, setFarms] = useState([]);
+  const [ratingSummaries, setRatingSummaries] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedFarmId, setSelectedFarmId] = useState(null);
@@ -51,9 +54,10 @@ export default function DiscoveryPage() {
     setLoading(true);
     setError('');
 
-    const [categoriesRes, farmsRes] = await Promise.all([
+    const [categoriesRes, farmsRes, ratingsRes] = await Promise.all([
       fetchCategories(),
       fetchApprovedFarms(),
+      fetchFarmRatingSummaries(),
     ]);
 
     if (categoriesRes.error || farmsRes.error) {
@@ -62,6 +66,7 @@ export default function DiscoveryPage() {
 
     setCategories(categoriesRes.data);
     setFarms(farmsRes.data);
+    setRatingSummaries(ratingsRes.data || {});
     setSelectedFarmId((current) => current || farmsRes.data[0]?.id || null);
     setLoading(false);
   }, []);
@@ -73,9 +78,10 @@ export default function DiscoveryPage() {
       setLoading(true);
       setError('');
 
-      const [categoriesRes, farmsRes] = await Promise.all([
+      const [categoriesRes, farmsRes, ratingsRes] = await Promise.all([
         fetchCategories(),
         fetchApprovedFarms(),
+        fetchFarmRatingSummaries(),
       ]);
 
       if (!active) return;
@@ -86,6 +92,7 @@ export default function DiscoveryPage() {
 
       setCategories(categoriesRes.data);
       setFarms(farmsRes.data);
+      setRatingSummaries(ratingsRes.data || {});
       setSelectedFarmId((current) => current || farmsRes.data[0]?.id || null);
       setLoading(false);
     }
@@ -115,6 +122,10 @@ export default function DiscoveryPage() {
       const displaySlotsLeft = matchedExperience
         ? matchedExperience.totalSlotsLeft
         : farm.totalSlotsLeft;
+      const ratingSummary = ratingSummaries[farm.id] || {
+        averageRating: null,
+        reviewCount: 0,
+      };
 
       return {
         ...farm,
@@ -125,6 +136,8 @@ export default function DiscoveryPage() {
         price: displayPrice,
         displaySlotsLeft,
         displaySlot,
+        averageRating: ratingSummary.averageRating,
+        reviewCount: ratingSummary.reviewCount,
       };
     });
 
@@ -165,6 +178,11 @@ export default function DiscoveryPage() {
     });
 
     return [...filtered].sort((a, b) => {
+      if (sortBy === 'rating') {
+        const ratingDiff = (b.averageRating ?? -1) - (a.averageRating ?? -1);
+        if (ratingDiff !== 0) return ratingDiff;
+        return b.reviewCount - a.reviewCount;
+      }
       if (sortBy === 'price-asc') {
         return (a.displayPrice ?? Number.MAX_SAFE_INTEGER) - (b.displayPrice ?? Number.MAX_SAFE_INTEGER);
       }
@@ -176,7 +194,7 @@ export default function DiscoveryPage() {
       }
       return 0;
     });
-  }, [farms, form.date, form.experience, form.guests, form.location, form.price, form.province, sortBy]);
+  }, [farms, ratingSummaries, form.date, form.experience, form.guests, form.location, form.price, form.province, sortBy]);
 
   useEffect(() => {
     if (sortedFarms.length === 0) return;
@@ -516,9 +534,18 @@ export default function DiscoveryPage() {
                         <div className="farm-result-information__topline">
                           <p className="farm-result-information__category">{farm.displayCategory}</p>
                           <p className="rating">
-                            <Icon className="rating__star" name="leaf-check" />
-                            {farm.experienceCount}{' '}
-                            {farm.experienceCount === 1 ? 'experience' : 'experiences'}
+                            {farm.reviewCount > 0 ? (
+                              <>
+                                <Icon className="rating__star" name="star" />
+                                {farm.averageRating.toFixed(1)} ({farm.reviewCount})
+                              </>
+                            ) : (
+                              <>
+                                <Icon className="rating__star" name="leaf-check" />
+                                New &middot; {farm.experienceCount}{' '}
+                                {farm.experienceCount === 1 ? 'experience' : 'experiences'}
+                              </>
+                            )}
                           </p>
                         </div>
                         <h3 className="farm-result-information__name">{farm.name}</h3>

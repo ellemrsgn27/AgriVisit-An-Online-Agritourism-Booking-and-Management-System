@@ -93,12 +93,22 @@ export default function PendingApprovalPage() {
               </div>
             )}
 
+            {submitted?.uploadWarning && (
+              <div className="auth-alert auth-alert--warning" role="status">
+                <strong>Additional farm setup needed</strong>
+                <span>{submitted.uploadWarning}</span>
+              </div>
+            )}
+
             <div className="reg-pending-card">
               <p className="reg-pending-card__status">Pending administrator approval</p>
               <h2 className="reg-pending-card__name">{farmTitle}</h2>
               <p>Account status: {status || 'pending'} · {submittedDate}</p>
               <p>{ownerName} · {farmLocation}</p>
               {ownerEmail && <p>Decision updates: {ownerEmail}</p>}
+              {submitted?.uploadedDocuments?.length > 0 && (
+                <p>Documents uploaded: {submitted.uploadedDocuments.join(', ')}</p>
+              )}
             </div>
 
             <div className="reg-step">

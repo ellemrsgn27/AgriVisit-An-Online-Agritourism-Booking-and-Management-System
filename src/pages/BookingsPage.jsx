@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import Layout from '../components/Layout.jsx';
+import Icon from '../components/Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { formatPeso } from '../lib/catalog.js';
 import {
@@ -9,6 +10,7 @@ import {
   cancelTouristBooking,
   fetchTouristBookings,
 } from '../lib/bookings.js';
+import { fetchTouristReviews, submitTouristReview } from '../lib/reviews.js';
 
 const TABS = [
   { id: 'all', label: 'All bookings' },
@@ -35,6 +37,7 @@ export default function BookingsPage() {
   const newBookingRef = location.state?.newBookingRef || null;
 
   const [bookings, setBookings] = useState([]);
+  const [reviewsByBookingId, setReviewsByBookingId] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
@@ -44,9 +47,16 @@ export default function BookingsPage() {
   const [selectedId, setSelectedId] = useState(newBookingId);
   const [confirmationRef, setConfirmationRef] = useState(newBookingRef);
 
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState('');
+  const [reviewNotice, setReviewNotice] = useState('');
+
   const loadBookings = useCallback(async () => {
     if (!user?.id) {
       setBookings([]);
+      setReviewsByBookingId({});
       setLoading(false);
       return;
     }
@@ -54,20 +64,26 @@ export default function BookingsPage() {
     setLoading(true);
     setError('');
 
-    const { data, error: fetchError } = await fetchTouristBookings(user.id);
+    const [bookingsRes, reviewsRes] = await Promise.all([
+      fetchTouristBookings(user.id),
+      fetchTouristReviews(user.id),
+    ]);
 
-    if (fetchError) {
+    if (bookingsRes.error) {
       setError('We could not load your bookings right now. Please try again.');
       setBookings([]);
       setLoading(false);
       return;
     }
 
-    setBookings(data);
+    setBookings(bookingsRes.data);
+    setReviewsByBookingId(reviewsRes.data || {});
     setSelectedId((current) => {
-      if (current && data.some((item) => item.id === current)) return current;
-      if (newBookingId && data.some((item) => item.id === newBookingId)) return newBookingId;
-      return data[0]?.id || null;
+      if (current && bookingsRes.data.some((item) => item.id === current)) return current;
+      if (newBookingId && bookingsRes.data.some((item) => item.id === newBookingId)) {
+        return newBookingId;
+      }
+      return bookingsRes.data[0]?.id || null;
     });
     setLoading(false);
   }, [user?.id, newBookingId]);
@@ -78,6 +94,7 @@ export default function BookingsPage() {
     async function run() {
       if (!user?.id) {
         setBookings([]);
+        setReviewsByBookingId({});
         setLoading(false);
         return;
       }
@@ -85,21 +102,27 @@ export default function BookingsPage() {
       setLoading(true);
       setError('');
 
-      const { data, error: fetchError } = await fetchTouristBookings(user.id);
+      const [bookingsRes, reviewsRes] = await Promise.all([
+        fetchTouristBookings(user.id),
+        fetchTouristReviews(user.id),
+      ]);
       if (!active) return;
 
-      if (fetchError) {
+      if (bookingsRes.error) {
         setError('We could not load your bookings right now. Please try again.');
         setBookings([]);
         setLoading(false);
         return;
       }
 
-      setBookings(data);
+      setBookings(bookingsRes.data);
+      setReviewsByBookingId(reviewsRes.data || {});
       setSelectedId((current) => {
-        if (current && data.some((item) => item.id === current)) return current;
-        if (newBookingId && data.some((item) => item.id === newBookingId)) return newBookingId;
-        return data[0]?.id || null;
+        if (current && bookingsRes.data.some((item) => item.id === current)) return current;
+        if (newBookingId && bookingsRes.data.some((item) => item.id === newBookingId)) {
+          return newBookingId;
+        }
+        return bookingsRes.data[0]?.id || null;
       });
       setLoading(false);
     }
@@ -112,6 +135,14 @@ export default function BookingsPage() {
 
   const visible = bookings.filter((booking) => tab === 'all' || booking.tabGroup === tab);
   const selected = visible.find((booking) => booking.id === selectedId) || visible[0] || null;
+  const selectedReview = selected ? reviewsByBookingId[selected.id] || null : null;
+
+  useEffect(() => {
+    setReviewRating(5);
+    setReviewComment('');
+    setReviewError('');
+    setReviewNotice('');
+  }, [selected?.id]);
 
   const upcomingCount = bookings.filter((booking) => booking.tabGroup === 'upcoming').length;
   const completedCount = bookings.filter((booking) => booking.status === 'completed').length;
@@ -155,6 +186,37 @@ export default function BookingsPage() {
       )
     );
     setCancellingId(null);
+  }
+
+  async function handleSubmitReview(event) {
+    event.preventDefault();
+    if (!user?.id || !selected || selected.status !== 'completed' || submittingReview) return;
+
+    setReviewError('');
+    setReviewNotice('');
+    setSubmittingReview(true);
+
+    const { data, error: submitError } = await submitTouristReview({
+      bookingId: selected.id,
+      farmId: selected.farmId,
+      touristId: user.id,
+      rating: reviewRating,
+      comment: reviewComment,
+    });
+
+    if (submitError) {
+      setReviewError(submitError.message || 'Could not submit your review. Please try again.');
+      setSubmittingReview(false);
+      return;
+    }
+
+    setReviewsByBookingId((current) => ({
+      ...current,
+      [selected.id]: data,
+    }));
+    setReviewComment('');
+    setReviewNotice('Thank you! Your verified review has been published.');
+    setSubmittingReview(false);
   }
 
   return (
@@ -407,6 +469,24 @@ export default function BookingsPage() {
                         {cancellingId === booking.id ? 'Cancelling…' : 'Cancel booking'}
                       </button>
                     )}
+                    {booking.status === 'completed' &&
+                      (reviewsByBookingId[booking.id] ? (
+                        <button
+                          type="button"
+                          className="booking-card-action"
+                          onClick={() => setSelectedId(booking.id)}
+                        >
+                          ★ {reviewsByBookingId[booking.id].rating}/5 reviewed
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="booking-card-action"
+                          onClick={() => setSelectedId(booking.id)}
+                        >
+                          Rate visit
+                        </button>
+                      ))}
                     {(booking.status === 'completed' ||
                       booking.status === 'cancelled' ||
                       booking.status === 'declined') && (
@@ -532,16 +612,120 @@ export default function BookingsPage() {
                     )}
 
                     {selected.status === 'completed' && (
-                      <div className="booking-inspector__next-step">
-                        <strong>Visit completed</strong>
-                        <p>Thank you for supporting {selected.farmName}.</p>
-                        <Link
-                          className="booking-card-action"
-                          to={selected.farmId ? `/farm/${selected.farmId}` : '/discovery'}
-                        >
-                          Book again
-                        </Link>
-                      </div>
+                      <>
+                        <div className="booking-inspector__next-step">
+                          <strong>Visit completed</strong>
+                          <p>Thank you for supporting {selected.farmName}.</p>
+                          <Link
+                            className="booking-card-action"
+                            to={selected.farmId ? `/farm/${selected.farmId}` : '/discovery'}
+                          >
+                            Book again
+                          </Link>
+                        </div>
+
+                        <div className="review-card">
+                          {selectedReview ? (
+                            <>
+                              <h3 className="review-card__heading">Your verified review</h3>
+                              <div
+                                className="review-card__rating"
+                                aria-label={`Rated ${selectedReview.rating} out of 5 stars`}
+                              >
+                                {[1, 2, 3, 4, 5].map((starValue) => (
+                                  <span
+                                    key={starValue}
+                                    className={`review-card__star${
+                                      starValue <= selectedReview.rating ? ' is-filled' : ''
+                                    }`}
+                                  >
+                                    <Icon name="star" />
+                                  </span>
+                                ))}
+                              </div>
+                              {selectedReview.comment ? (
+                                <p className="review-entry__text">{selectedReview.comment}</p>
+                              ) : (
+                                <p className="review-card__description">
+                                  Rated {selectedReview.rating} out of 5 stars.
+                                </p>
+                              )}
+                              <p className="review-card__note is-success">
+                                Published {selectedReview.dateLabel || 'on your visit'}
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <h3 className="review-card__heading">Rate your farm visit</h3>
+                              <p className="review-card__description">
+                                Share how your experience went at {selected.farmName}. Only verified
+                                completed visits can be reviewed.
+                              </p>
+                              <form className="review-card__form" onSubmit={handleSubmitReview}>
+                                <div
+                                  className="review-card__rating"
+                                  role="radiogroup"
+                                  aria-label="Star rating"
+                                >
+                                  {[1, 2, 3, 4, 5].map((starValue) => (
+                                    <button
+                                      key={starValue}
+                                      type="button"
+                                      role="radio"
+                                      aria-checked={reviewRating === starValue}
+                                      aria-label={`${starValue} ${starValue === 1 ? 'star' : 'stars'}`}
+                                      className={`review-card__star${
+                                        starValue <= reviewRating ? ' is-filled' : ''
+                                      }`}
+                                      onClick={() => setReviewRating(starValue)}
+                                      disabled={submittingReview}
+                                    >
+                                      <Icon name="star" />
+                                    </button>
+                                  ))}
+                                </div>
+
+                                <label className="review-card__label" htmlFor="booking-review-comment">
+                                  Your review (optional)
+                                </label>
+                                <textarea
+                                  id="booking-review-comment"
+                                  className="review-card__textarea"
+                                  placeholder="What did you enjoy most about the farm, host, or harvest?"
+                                  maxLength={1000}
+                                  value={reviewComment}
+                                  onChange={(event) => setReviewComment(event.target.value)}
+                                  disabled={submittingReview}
+                                />
+
+                                {reviewError && (
+                                  <p className="review-card__note is-error" role="alert">
+                                    {reviewError}
+                                  </p>
+                                )}
+                                {reviewNotice && (
+                                  <p className="review-card__note is-success" role="status">
+                                    {reviewNotice}
+                                  </p>
+                                )}
+
+                                <div className="review-card__footer">
+                                  <span className="review-card__note">
+                                    {reviewRating} of 5 stars selected
+                                  </span>
+                                  <button
+                                    type="submit"
+                                    className="button button--primary"
+                                    disabled={submittingReview}
+                                  >
+                                    {submittingReview ? 'Submitting…' : 'Submit review'}
+                                  </button>
+                                </div>
+                              </form>
+                            </>
+                          )}
+                        </div>
+                      </>
                     )}
 
                     {(selected.status === 'cancelled' || selected.status === 'declined') && (
