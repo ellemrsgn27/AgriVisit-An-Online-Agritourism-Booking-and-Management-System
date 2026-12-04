@@ -61,6 +61,18 @@ export default function Layout({ children }) {
         : 'Approval pending'
       : null;
 
+  const fullName = account
+    ? `${account.first_name || ''} ${account.last_name || ''}`.trim()
+    : '';
+  const roleLabel =
+    role === 'admin'
+      ? 'Administrator account'
+      : role === 'owner'
+        ? 'Farm owner account'
+        : 'Tourist account';
+  const accountDisplayName = fullName || account?.email || user?.email || 'AgriVisit member';
+  const accountMeta = account?.email && fullName ? account.email : roleLabel;
+
   const drawerPrimaryCta = isAdmin
     ? { to: '/admin', label: 'Admin console' }
     : ownerPortalLabel
@@ -153,7 +165,7 @@ export default function Layout({ children }) {
               aria-label={open ? 'Close menu' : 'Open menu'}
               onClick={() => setOpen((value) => !value)}
             >
-              {open ? <X size={21} strokeWidth={2.1} aria-hidden="true" /> : <Menu size={21} strokeWidth={2.1} aria-hidden="true" />}
+              {open ? <X size={20} strokeWidth={2.1} aria-hidden="true" /> : <Menu size={20} strokeWidth={2.1} aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -180,7 +192,7 @@ export default function Layout({ children }) {
                 aria-label="AgriVisit home"
                 onClick={() => setOpen(false)}
               >
-                <BrandLogo size="md" />
+                <BrandLogo size="sm" />
               </Link>
               <div className="mobile-nav-card__controls">
                 <ThemeToggle />
@@ -190,9 +202,47 @@ export default function Layout({ children }) {
                   aria-label="Close menu"
                   onClick={() => setOpen(false)}
                 >
-                  <X size={20} strokeWidth={2.2} aria-hidden="true" />
+                  <X size={18} strokeWidth={2.2} aria-hidden="true" />
                 </button>
               </div>
+            </div>
+
+            <div className="mobile-nav-card__account">
+              {user ? (
+                <>
+                  <Link
+                    className="mobile-nav-card__profile"
+                    to={avatarTarget}
+                    onClick={() => setOpen(false)}
+                  >
+                    <span className="mobile-nav-card__avatar">{initials}</span>
+                    <span className="mobile-nav-card__profile-meta">
+                      <span className="mobile-nav-card__profile-name">{accountDisplayName}</span>
+                      <span className="mobile-nav-card__profile-sub">{accountMeta}</span>
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    className="mobile-nav-card__auth-btn"
+                    onClick={handleSignOut}
+                  >
+                    <LogOut size={14} strokeWidth={2.1} aria-hidden="true" />
+                    <span>Log out</span>
+                  </button>
+                </>
+              ) : (
+                <div className="mobile-nav-card__guest-row">
+                  <span className="mobile-nav-card__guest-label">Manage your farm trips</span>
+                  <Link
+                    className="mobile-nav-card__auth-btn mobile-nav-card__auth-btn--login"
+                    to="/login"
+                    onClick={() => setOpen(false)}
+                  >
+                    <LogIn size={14} strokeWidth={2.1} aria-hidden="true" />
+                    <span>Log in</span>
+                  </Link>
+                </div>
+              )}
             </div>
 
             <nav className="mobile-nav-card__nav" aria-label="Mobile navigation links">
@@ -209,11 +259,11 @@ export default function Layout({ children }) {
                     }
                   >
                     <span className="mobile-nav-card__link-lead">
-                      <RowIcon size={19} strokeWidth={1.85} aria-hidden="true" />
+                      <RowIcon size={17} strokeWidth={1.85} aria-hidden="true" />
                       <span>{item.label}</span>
                     </span>
                     <ChevronRight
-                      size={18}
+                      size={16}
                       strokeWidth={1.9}
                       className="mobile-nav-card__chevron"
                       aria-hidden="true"
@@ -232,40 +282,6 @@ export default function Layout({ children }) {
                 <span>{drawerPrimaryCta.label}</span>
                 <ArrowUpRight size={16} strokeWidth={2.2} aria-hidden="true" />
               </Link>
-
-              <div className="mobile-nav-card__auth">
-                {user ? (
-                  <>
-                    {account && (
-                      <Link
-                        className="mobile-nav-card__avatar"
-                        to={avatarTarget}
-                        aria-label={`${account.first_name} ${account.last_name}`.trim() || 'Account'}
-                        onClick={() => setOpen(false)}
-                      >
-                        {initials}
-                      </Link>
-                    )}
-                    <button
-                      type="button"
-                      className="mobile-nav-card__auth-btn"
-                      onClick={handleSignOut}
-                    >
-                      <LogOut size={16} strokeWidth={2} aria-hidden="true" />
-                      <span>Log out</span>
-                    </button>
-                  </>
-                ) : (
-                  <Link
-                    className="mobile-nav-card__auth-btn"
-                    to="/login"
-                    onClick={() => setOpen(false)}
-                  >
-                    <LogIn size={16} strokeWidth={2} aria-hidden="true" />
-                    <span>Log in</span>
-                  </Link>
-                )}
-              </div>
             </div>
           </div>
         </div>

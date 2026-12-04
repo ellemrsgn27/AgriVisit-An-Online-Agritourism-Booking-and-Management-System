@@ -11543,17 +11543,17 @@ button.agri-time__option.is-selected {
 
   .mobile-nav-card {
     width: 100%;
-    max-width: 440px;
+    max-width: 420px;
     max-height: calc(100dvh - 24px);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    padding: 18px 18px 20px;
-    border-radius: 24px;
+    padding: 16px;
+    border-radius: 20px;
     border: 1px solid var(--color-border);
     background: #fcf9f2;
     color: var(--color-ink);
-    box-shadow: 0 24px 48px rgba(15, 27, 21, 0.26);
+    box-shadow: 0 22px 46px rgba(15, 27, 21, 0.25);
     animation: agriFadeUp 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
@@ -11561,15 +11561,15 @@ button.agri-time__option.is-selected {
     background: #122b1e;
     border-color: rgba(167, 219, 191, 0.18);
     color: #f4efe6;
-    box-shadow: 0 24px 54px rgba(0, 0, 0, 0.56);
+    box-shadow: 0 24px 52px rgba(0, 0, 0, 0.56);
   }
 
   .mobile-nav-card__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    padding-bottom: 14px;
+    gap: 10px;
+    padding-bottom: 12px;
     border-bottom: 1px solid var(--color-border-soft);
   }
 
@@ -11580,7 +11580,7 @@ button.agri-time__option.is-selected {
   .mobile-nav-card__controls {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex: none;
   }
 
@@ -11588,8 +11588,8 @@ button.agri-time__option.is-selected {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     border-radius: 999px;
     border: 1px solid var(--color-border);
     background: var(--color-surface);
@@ -11603,22 +11603,146 @@ button.agri-time__option.is-selected {
     color: #f4efe6;
   }
 
+  .mobile-nav-card__account {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--color-border-soft);
+    background: var(--color-surface);
+  }
+
+  [data-theme="dark"] .mobile-nav-card__account {
+    border-color: rgba(167, 219, 191, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  .mobile-nav-card__profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .mobile-nav-card__avatar {
+    display: inline-grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--color-brand-soft);
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-brand-text);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  [data-theme="dark"] .mobile-nav-card__avatar {
+    background: rgba(138, 211, 171, 0.16);
+    border-color: rgba(138, 211, 171, 0.34);
+    color: #d8f3e5;
+  }
+
+  .mobile-nav-card__profile-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .mobile-nav-card__profile-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--color-ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-theme="dark"] .mobile-nav-card__profile-name {
+    color: #f4efe6;
+  }
+
+  .mobile-nav-card__profile-sub {
+    font-size: 0.76rem;
+    line-height: 1.25;
+    color: var(--color-ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  [data-theme="dark"] .mobile-nav-card__profile-sub {
+    color: rgba(244, 239, 230, 0.7);
+  }
+
+  .mobile-nav-card__guest-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .mobile-nav-card__guest-label {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+
+  [data-theme="dark"] .mobile-nav-card__guest-label {
+    color: rgba(244, 239, 230, 0.76);
+  }
+
+  .mobile-nav-card__auth-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex: none;
+    min-height: 34px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border);
+    background: var(--color-surface-subtle);
+    color: var(--color-ink);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  [data-theme="dark"] .mobile-nav-card__auth-btn {
+    border-color: rgba(167, 219, 191, 0.24);
+    background: rgba(255, 255, 255, 0.08);
+    color: #f4efe6;
+  }
+
+  .mobile-nav-card__auth-btn--login {
+    margin-left: auto;
+  }
+
   .mobile-nav-card__nav {
     display: flex;
     flex-direction: column;
-    margin-top: 4px;
+    margin-top: 8px;
   }
 
   .mobile-nav-card__link {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    min-height: 52px;
-    padding: 12px 6px;
+    gap: 10px;
+    min-height: 44px;
+    padding: 9px 4px;
     border-bottom: 1px solid var(--color-border-soft);
     color: var(--color-ink);
-    font-size: 16px;
+    font-size: 0.94rem;
     font-weight: 600;
     transition: color 160ms ease;
   }
@@ -11635,7 +11759,7 @@ button.agri-time__option.is-selected {
   .mobile-nav-card__link-lead {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
     min-width: 0;
   }
 
@@ -11674,13 +11798,8 @@ button.agri-time__option.is-selected {
   }
 
   .mobile-nav-card__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
     margin-top: 12px;
-    padding-top: 16px;
+    padding-top: 12px;
     border-top: 1px solid var(--color-border);
   }
 
@@ -11689,19 +11808,19 @@ button.agri-time__option.is-selected {
   }
 
   .mobile-nav-card__cta {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
-    min-height: 44px;
-    padding: 10px 18px;
-    border-radius: 999px;
+    width: 100%;
+    padding: 11px 16px;
+    border-radius: 14px;
     background: #d96b27;
     color: #ffffff;
-    font-size: 14px;
+    font-size: 0.9rem;
     font-weight: 700;
     white-space: nowrap;
-    box-shadow: 0 6px 16px rgba(217, 107, 39, 0.28);
+    box-shadow: 0 6px 16px rgba(217, 107, 39, 0.26);
   }
 
   .mobile-nav-card__cta:hover,
@@ -11709,64 +11828,128 @@ button.agri-time__option.is-selected {
     background: #c25c1e;
     color: #ffffff;
   }
-
-  .mobile-nav-card__auth {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    margin-left: auto;
-  }
-
-  .mobile-nav-card__avatar {
-    display: inline-grid;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    border-radius: 999px;
-    background: var(--color-brand-soft);
-    border: 1px solid var(--color-border-strong);
-    color: var(--color-brand-text);
-    font-size: 13px;
-    font-weight: 700;
-  }
-
-  [data-theme="dark"] .mobile-nav-card__avatar {
-    background: rgba(138, 211, 171, 0.16);
-    border-color: rgba(138, 211, 171, 0.34);
-    color: #d8f3e5;
-  }
-
-  .mobile-nav-card__auth-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 40px;
-    padding: 8px 12px;
-    border-radius: 999px;
-    border: 1px solid var(--color-border);
-    background: transparent;
-    color: var(--color-ink);
-    font-size: 14px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  [data-theme="dark"] .mobile-nav-card__auth-btn {
-    border-color: rgba(167, 219, 191, 0.24);
-    color: #f4efe6;
-  }
 }
 
 @media (max-width: 768px) {
+  :root {
+    --page-gutter: 14px;
+    --header-height: 58px;
+    --radius-2xl: 18px;
+  }
+
+  body {
+    font-size: 0.9rem;
+  }
+
+  .site-header__inner {
+    min-height: 58px;
+    padding: 0 14px;
+    gap: 10px;
+  }
+
+  .brand__wordmark {
+    font-size: 20px;
+  }
+
+  .console-topbar {
+    min-height: 58px;
+    padding: 8px 14px;
+  }
+
+  .page-shell {
+    padding: 14px 14px 28px;
+    gap: 24px;
+  }
+
+  .home-page-shell {
+    padding-top: 0;
+    padding-bottom: 84px;
+  }
+
+  .auth-shell {
+    padding: 14px 14px 32px;
+  }
+
+  .service-footer__inner,
+  .site-footer__inner {
+    padding: 20px 16px;
+  }
+
+  h1,
+  .home-hero__heading,
+  .story-hero__heading,
+  .page-introduction__heading,
+  .farm-hero__name,
+  .auth-story__heading,
+  .auth-form-panel__heading,
+  .console-heading__title {
+    font-size: clamp(1.7rem, 6.8vw, 2.15rem);
+    line-height: 1.12;
+  }
+
+  h2,
+  .home-discover__heading,
+  .story-section-heading,
+  .checkout-section__title,
+  .bookings-page__header .page-introduction__heading {
+    font-size: clamp(1.3rem, 5.2vw, 1.65rem);
+    line-height: 1.2;
+  }
+
+  h3,
+  .experience-card__title,
+  .farm-card__title,
+  .showcase-card__title,
+  .console-card__title,
+  .session-card__title {
+    font-size: 1.02rem;
+    line-height: 1.3;
+  }
+
+  .home-hero__description,
+  .page-introduction__description,
+  .farm-hero__tagline,
+  .form-field__label,
+  .form-label,
+  .checkout-label,
+  .farm-results__count {
+    font-size: 0.88rem;
+  }
+
+  .console-card,
+  .experience-card,
+  .farm-card,
+  .showcase-card,
+  .booking-card,
+  .bookings-page .booking-entry,
+  .bookings-page .booking-entry--confirmed,
+  .booking-inspector,
+  .checkout-section,
+  .auth-form-panel,
+  .auth-story,
+  .page-introduction,
+  .bookings-page .page-introduction,
+  .console-heading,
+  .story-panel,
+  .story-guest,
+  .home-promise,
+  .farm-hero,
+  .farm-impact {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
   .home-hero {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 16px;
+    gap: 14px;
     height: auto;
     min-height: unset;
-    padding: 28px 20px 24px;
+    width: calc(100vw - 24px);
+    margin-left: calc(50% - 50vw + 12px);
+    padding: 22px 16px 18px;
+    border-radius: 18px;
   }
 
   .home-hero::before {
@@ -11781,27 +11964,24 @@ button.agri-time__option.is-selected {
   .home-hero__copy {
     width: 100%;
     max-width: none;
-    gap: 16px;
+    gap: 12px;
     transform: none;
   }
 
   .home-hero__heading {
     max-width: none;
-    font-size: clamp(2rem, 8.5vw, 2.75rem);
-    line-height: 1.08;
   }
 
   .home-hero__description {
     margin-bottom: 0;
-    font-size: 16px;
-    line-height: 1.5;
+    line-height: 1.48;
   }
 
   .home-hero__actions {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
   }
 
@@ -11818,20 +11998,56 @@ button.agri-time__option.is-selected {
     left: auto;
     width: 100%;
     max-width: none;
-    margin-top: 8px;
+    margin-top: 4px;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+
+  .home-hero__label-name {
+    font-size: 1rem;
   }
 
   .home-search {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: 10px;
     margin-top: 0;
-    margin-bottom: 8px;
-    padding: 16px;
+    margin-bottom: 4px;
+    padding: 14px;
+    border-radius: 16px;
     transform: none;
   }
 
+  .button,
+  .button--primary,
+  .button--ghost,
+  .home-hero__text-link,
+  .booking-pass__download,
+  .impact-dialog__cta {
+    min-height: 42px;
+    height: auto;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+  }
+
+  .form-field input,
+  .form-field select,
+  .form-field textarea,
+  .console-panel .form-field input.input__control,
+  .console-panel .form-field select.input__control,
+  .console-panel .form-field textarea.input__control,
+  .checkout-section .input__control,
+  .agri-picker .agri-custom-picker__trigger {
+    min-height: 42px;
+    padding: 9px 14px;
+    font-size: 0.88rem;
+  }
+
+  .input {
+    min-height: 42px;
+  }
+
   .service-footer {
-    padding-bottom: 88px;
+    padding-bottom: 80px;
   }
 
   .gate-station {
@@ -11842,8 +12058,8 @@ button.agri-time__option.is-selected {
     flex: none;
     width: 100%;
     aspect-ratio: 1 / 1;
-    max-height: 340px;
-    min-height: 240px;
+    max-height: 320px;
+    min-height: 220px;
   }
 
   .scanner-card__video {
@@ -11860,7 +12076,7 @@ button.agri-time__option.is-selected {
   .gate-lookup > .button,
   .selected-ticket-preview__action {
     width: 100%;
-    min-height: 46px;
+    min-height: 42px;
   }
 
   .recent-arrivals-table {
@@ -11944,21 +12160,17 @@ button.agri-time__option.is-selected {
     height: auto;
   }
 
-  .checkout-section {
-    padding: 18px 16px;
-  }
-
   .impact-dialog__backdrop {
     padding: 12px;
   }
 
   .impact-dialog {
-    padding: 20px 16px;
+    padding: 18px 16px;
     max-height: 90dvh;
   }
 
   .impact-dialog h2 {
-    font-size: 22px;
+    font-size: 1.3rem;
     padding-right: 38px;
   }
 }
@@ -11970,7 +12182,8 @@ button.agri-time__option.is-selected {
   }
 
   .brand__wordmark {
-    font-size: 19px;
+    font-size: 18px;
   }
 }
+
 

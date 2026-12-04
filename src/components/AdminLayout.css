@@ -1049,6 +1049,29 @@
 }
 
 @media (max-width: 768px) {
+  .admin-topbar {
+    height: 58px;
+  }
+
+  .admin-page-title {
+    font-size: clamp(1.7rem, 6.8vw, 2.15rem);
+    line-height: 1.12;
+  }
+
+  .admin-panel,
+  .admin-intro {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .admin-button,
+  .admin-field select,
+  .admin-field input,
+  .admin-field textarea {
+    min-height: 42px;
+    font-size: 0.88rem;
+  }
+
   .table-scroll > .admin-table {
     min-width: 520px;
   }
@@ -1056,11 +1079,8 @@
 
 @media (max-width: 640px) {
   .admin-content {
-    padding: 18px 14px 28px;
-  }
-
-  .admin-page-title {
-    font-size: 28px;
+    padding: 14px 14px 24px;
+    gap: 14px;
   }
 
   .admin-topbar {
