@@ -10467,4 +10467,747 @@ button.agri-select__option.is-disabled {
   cursor: not-allowed;
 }
 
+/* ==========================================================================
+   QA Polish Pass 2: Live QR Gate Scanner, Manage Slots & Steppers,
+   Themed Date/Time Inputs, Viewport-Locked Modals & Upgraded Analytics Charts
+   ========================================================================== */
 
+/* 1. QR Gate Scanner — Dark-Mode-Safe Viewfinder, Reticle, Beam & Actions */
+.scanner-card__viewport {
+  background: radial-gradient(circle at 50% 42%, #193225 0%, #0e1b15 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+[data-theme="dark"] .scanner-card__viewport {
+  background: radial-gradient(circle at 50% 42%, #152b20 0%, #0a140f 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.scanner-card__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+.scanner-card__viewport.is-live .scanner-card__video {
+  opacity: 1;
+}
+
+.scanner-card__canvas {
+  display: none;
+}
+
+.scanner-card__reticle {
+  position: relative;
+  z-index: 2;
+  width: 58%;
+  max-width: 210px;
+  aspect-ratio: 1;
+  pointer-events: none;
+}
+
+.scanner-card__corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: rgba(246, 242, 234, 0.86);
+  border-style: solid;
+  border-width: 0;
+}
+
+.scanner-card__viewport.is-live .scanner-card__corner {
+  border-color: #6ee7a8;
+}
+
+.scanner-card__corner--tl {
+  top: 0;
+  left: 0;
+  border-top-width: 3px;
+  border-left-width: 3px;
+  border-top-left-radius: 8px;
+}
+
+.scanner-card__corner--tr {
+  top: 0;
+  right: 0;
+  border-top-width: 3px;
+  border-right-width: 3px;
+  border-top-right-radius: 8px;
+}
+
+.scanner-card__corner--bl {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: 3px;
+  border-left-width: 3px;
+  border-bottom-left-radius: 8px;
+}
+
+.scanner-card__corner--br {
+  bottom: 0;
+  right: 0;
+  border-bottom-width: 3px;
+  border-right-width: 3px;
+  border-bottom-right-radius: 8px;
+}
+
+@keyframes scannerBeamSweep {
+  0%,
+  100% {
+    top: 10%;
+    opacity: 0.72;
+  }
+  50% {
+    top: 86%;
+    opacity: 1;
+  }
+}
+
+.scanner-card__beam {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent 0%, #6ee7a8 50%, transparent 100%);
+  box-shadow: 0 0 12px rgba(110, 231, 168, 0.85);
+  animation: scannerBeamSweep 2.1s ease-in-out infinite;
+}
+
+.scanner-card__standby {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.scanner-card__standby .scanner-card__icon {
+  color: rgba(246, 242, 234, 0.85);
+}
+
+.scanner-card__standby-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(246, 242, 234, 0.78);
+  letter-spacing: 0.01em;
+}
+
+.scanner-card__live-pill {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 27, 21, 0.82);
+  border: 1px solid rgba(110, 231, 168, 0.42);
+  color: #e6faef;
+  font-size: 12px;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
+.scanner-card__live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.28);
+}
+
+.scanner-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.scanner-card__actions .button {
+  flex: 1 1 150px;
+}
+
+.scanner-card__status {
+  width: 100%;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.scanner-card__status--warning {
+  border: 1px solid rgba(217, 107, 39, 0.34);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-ink);
+}
+
+.scanner-card__status--success {
+  border: 1px solid rgba(45, 122, 79, 0.34);
+  background: rgba(45, 122, 79, 0.12);
+  color: #1c5e3a;
+  align-items: center;
+}
+
+[data-theme="dark"] .scanner-card__status--success {
+  background: rgba(45, 122, 79, 0.22);
+  color: #8ad3ab;
+}
+
+/* Muted green disabled state for Already checked in button */
+.selected-ticket-preview__action--checked,
+.selected-ticket-preview__action--checked:disabled {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(45, 122, 79, 0.36);
+  background: rgba(45, 122, 79, 0.14);
+  color: #1c5e3a;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.94;
+}
+
+[data-theme="dark"] .selected-ticket-preview__action--checked,
+[data-theme="dark"] .selected-ticket-preview__action--checked:disabled {
+  border-color: rgba(110, 231, 168, 0.32);
+  background: rgba(45, 122, 79, 0.24);
+  color: #8ad3ab;
+}
+
+/* 2. Owner Experiences — Selected Row Highlight, Inline Steppers & Remove Slot */
+.experience-admin-row.is-selected {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 2px rgba(23, 56, 40, 0.14), var(--shadow-card);
+}
+
+[data-theme="dark"] .experience-admin-row.is-selected {
+  border-color: #4ea876;
+  box-shadow: 0 0 0 2px rgba(78, 168, 118, 0.22), var(--shadow-card);
+}
+
+.session-slot-item__stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.session-slot-item__step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  cursor: pointer;
+  flex: none;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.session-slot-item__step-btn:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+}
+
+.session-slot-item__step-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.session-slot-item__stepper .input__control {
+  width: 56px;
+  min-width: 56px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 6px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.session-slot-item__remove {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.session-slot-item__remove:hover:not(:disabled) {
+  border-color: rgba(185, 56, 44, 0.42);
+  color: #b9382c;
+}
+
+[data-theme="dark"] .session-slot-item__remove:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, 0.42);
+  color: #fca5a5;
+}
+
+.session-slot-item__remove:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 3. Theme-Integrated Native Date & Time Inputs */
+input[type="date"],
+input[type="time"] {
+  color-scheme: light;
+  min-height: 40px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] input[type="date"],
+[data-theme="dark"] input[type="time"] {
+  color-scheme: dark;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.72;
+  border-radius: 6px;
+  padding: 3px;
+  transition: opacity 150ms ease, background-color 150ms ease;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator:hover,
+input[type="time"]::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+  background-color: var(--color-brand-soft);
+}
+
+/* 4. Strictly Viewport-Locked Modals (Portaled to document.body) */
+.avi-modal__backdrop,
+.guest-msg-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: 24px 20px;
+  background-color: rgba(15, 27, 21, 0.58);
+  backdrop-filter: blur(4px);
+}
+
+.avi-modal {
+  margin: 0;
+  max-height: min(calc(100dvh - 48px), 800px);
+}
+
+.guest-msg-modal {
+  margin: 0;
+  max-height: calc(100dvh - 48px);
+}
+
+/* 5. Upgraded Analytics Charts — MonthlyBarChart & PaymentDonutChart */
+:root {
+  --chart-seg-gcash: #173828;
+  --chart-seg-maya: #d96b27;
+  --chart-seg-cash: #d49b2a;
+}
+
+[data-theme="dark"] {
+  --chart-seg-gcash: #3c9c6b;
+  --chart-seg-maya: #e88446;
+  --chart-seg-cash: #e4b54a;
+}
+
+.agri-bar-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding-top: 10px;
+}
+
+.agri-bar-chart__canvas {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+  align-items: stretch;
+  height: 224px;
+}
+
+.agri-bar-chart__y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 2px 2px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.agri-bar-chart__y-tick {
+  line-height: 1;
+}
+
+.agri-bar-chart__plot {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+}
+
+.agri-bar-chart__gridlines {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.agri-bar-chart__gridline {
+  width: 100%;
+  border-top: 1px dashed var(--color-border);
+}
+
+.agri-bar-chart__gridline--base {
+  border-top-style: solid;
+  border-top-color: var(--color-border-strong);
+}
+
+.agri-bar-chart__bars {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--bar-cols, 6), minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  width: 100%;
+  height: 100%;
+  padding: 0 6px;
+}
+
+.agri-bar-chart__col {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  height: 100%;
+  outline: none;
+  cursor: pointer;
+}
+
+.agri-bar-chart__bar-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+}
+
+.agri-bar-chart__value-pill {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--color-brand-soft);
+  border: 1px solid rgba(23, 56, 40, 0.14);
+  color: var(--color-brand-text);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1.3;
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+[data-theme="dark"] .agri-bar-chart__value-pill {
+  border-color: rgba(110, 231, 168, 0.2);
+}
+
+.agri-bar-chart__col.is-hovered .agri-bar-chart__value-pill {
+  transform: translateY(-2px);
+}
+
+.agri-bar-chart__bar {
+  width: min(46px, 76%);
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(180deg, #2d7a4f 0%, #173828 100%);
+  box-shadow: 0 4px 12px rgba(23, 56, 40, 0.16);
+  transition: height 280ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease, transform 150ms ease;
+}
+
+[data-theme="dark"] .agri-bar-chart__bar {
+  background: linear-gradient(180deg, #56c289 0%, #266a47 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+}
+
+.agri-bar-chart__col.is-zero .agri-bar-chart__bar {
+  border-radius: 3px 3px 0 0;
+  background: var(--color-border-strong);
+  box-shadow: none;
+  opacity: 0.55;
+}
+
+.agri-bar-chart__col.is-filled.is-hovered .agri-bar-chart__bar {
+  filter: brightness(1.08);
+}
+
+.agri-bar-chart__tooltip {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translate(-50%, -100%);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: #13281d;
+  color: #f6f2ea;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 24px rgba(15, 27, 21, 0.28);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.agri-bar-chart__tooltip strong {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f6f2ea;
+}
+
+.agri-bar-chart__tooltip span {
+  font-size: 11.5px;
+  color: #b7d7c5;
+  font-variant-numeric: tabular-nums;
+}
+
+.agri-bar-chart__x-row {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.agri-bar-chart__x-labels {
+  display: grid;
+  grid-template-columns: repeat(var(--bar-cols, 6), minmax(0, 1fr));
+  gap: 12px;
+  padding: 0 6px;
+}
+
+.agri-bar-chart__x-label {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.agri-bar-chart__x-label.is-active {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+/* PaymentDonutChart */
+.agri-donut {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding-top: 4px;
+}
+
+.agri-donut__visual {
+  position: relative;
+  width: 168px;
+  height: 168px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto;
+}
+
+.agri-donut__svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.agri-donut__track {
+  stroke: var(--color-border-soft);
+}
+
+.agri-donut__segment {
+  cursor: pointer;
+  transition: stroke-width 180ms ease, opacity 180ms ease;
+}
+
+.agri-donut__segment.is-dimmed {
+  opacity: 0.35;
+}
+
+.agri-donut__seg--gcash {
+  stroke: var(--chart-seg-gcash);
+  background-color: var(--chart-seg-gcash);
+}
+
+.agri-donut__seg--maya {
+  stroke: var(--chart-seg-maya);
+  background-color: var(--chart-seg-maya);
+}
+
+.agri-donut__seg--cash {
+  stroke: var(--chart-seg-cash);
+  background-color: var(--chart-seg-cash);
+}
+
+.agri-donut__center {
+  position: absolute;
+  inset: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+  gap: 1px;
+}
+
+.agri-donut__center-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-ink-muted);
+}
+
+.agri-donut__center-value {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.agri-donut__center-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+.agri-donut__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agri-donut__legend-item {
+  display: grid;
+  grid-template-columns: 11px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.agri-donut__legend-item.is-active {
+  border-color: var(--color-brand);
+  background: var(--color-surface);
+}
+
+.agri-donut__swatch {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.agri-donut__legend-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.agri-donut__legend-main strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.agri-donut__legend-main small {
+  font-size: 11.5px;
+  color: var(--color-ink-muted);
+}
+
+.agri-donut__legend-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agri-donut__legend-stats strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.agri-donut__legend-stats span {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-brand-text);
+}
+
+@media (max-width: 640px) {
+  .agri-donut {
+    grid-template-columns: 1fr;
+  }
+
+  .agri-bar-chart__canvas {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .agri-bar-chart__x-row {
+    grid-template-columns: 44px minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .agri-bar-chart__bars,
+  .agri-bar-chart__x-labels {
+    gap: 6px;
+  }
+
+  .agri-bar-chart__value-pill {
+    font-size: 10px;
+    padding: 2px 5px;
+  }
+}

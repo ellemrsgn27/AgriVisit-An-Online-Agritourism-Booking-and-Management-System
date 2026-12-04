@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
+import {
+  buildSixMonthSeries,
+  MonthlyBarChart,
+  PaymentDonutChart,
+} from '../../components/AnalyticsCharts.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchOwnerWorkspace } from '../../lib/owner.js';
@@ -136,11 +141,7 @@ export default function OwnerRevenuePage() {
         target.count += 1;
       }
     });
-    const maxAmount = Math.max(...groups.map((group) => group.amount), 1);
-    return groups.map((group) => ({
-      ...group,
-      height: group.amount > 0 ? Math.max(12, Math.round((group.amount / maxAmount) * 100)) : 4,
-    }));
+    return groups;
   }, [revenueBookings]);
 
   const bestSelling = useMemo(() => {
@@ -155,25 +156,14 @@ export default function OwnerRevenuePage() {
       .slice(0, 5);
   }, [revenueBookings]);
 
-  const monthlyIncome = useMemo(() => {
-    const byMonth = new Map();
-    revenueBookings.forEach((booking) => {
-      const sourceDate = booking.slotDate || booking.createdAt;
-      const date = new Date(sourceDate);
-      if (Number.isNaN(date.getTime())) return;
-      const sortKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      const label = date.toLocaleDateString('en-PH', { month: 'short', year: '2-digit' });
-      const current = byMonth.get(sortKey) || { sortKey, month: label, amount: 0 };
-      current.amount += booking.total;
-      byMonth.set(sortKey, current);
-    });
-    const entries = Array.from(byMonth.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
-    const maxAmount = Math.max(...entries.map((entry) => entry.amount), 1);
-    return entries.map((entry) => ({
-      ...entry,
-      height: Math.max(12, Math.round((entry.amount / maxAmount) * 100)),
-    }));
-  }, [revenueBookings]);
+  const monthlyIncome = useMemo(
+    () =>
+      buildSixMonthSeries(revenueBookings, {
+        getDate: (booking) => booking.slotDate || booking.createdAt,
+        getAmount: (booking) => booking.total,
+      }),
+    [revenueBookings]
+  );
 
   function handleExportCsv() {
     if (filteredBookings.length === 0) return;
@@ -304,22 +294,11 @@ export default function OwnerRevenuePage() {
           <div className="console-columns console-columns--wide">
             <article className="console-card">
               <h2 className="console-card__title">Revenue by payment method</h2>
-              {revenueBookings.length === 0 ? (
-                <p className="console-card__text">No confirmed or completed payments in this range yet.</p>
-              ) : (
-                <div className="chart" role="img" aria-label="Revenue by payment method">
-                  {paymentMethodBreakdown.map((item) => (
-                    <div key={item.key} className="chart-bar">
-                      <span style={{ '--bar-height': `${item.height}%` }}></span>
-                      <p>
-                        {item.label}
-                        <br />
-                        <small>{formatPeso(item.amount)}</small>
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <PaymentDonutChart
+                items={paymentMethodBreakdown}
+                ariaLabel="Revenue by payment method"
+                emptyText="No confirmed or completed payments in this range yet."
+              />
             </article>
 
             <article className="console-card">
@@ -344,22 +323,11 @@ export default function OwnerRevenuePage() {
 
           <article className="console-card">
             <h2 className="console-card__title">Bookings and income by month</h2>
-            {monthlyIncome.length === 0 ? (
-              <p className="console-card__text">No monthly income records for this period yet.</p>
-            ) : (
-              <div className="chart chart--monthly" role="img" aria-label="Monthly income">
-                {monthlyIncome.map((entry) => (
-                  <div key={entry.sortKey} className="chart-bar">
-                    <span style={{ '--bar-height': `${entry.height}%` }}></span>
-                    <p>
-                      {entry.month}
-                      <br />
-                      <small>{formatPeso(entry.amount)}</small>
-                    </p>
-                  </div>
-                ))}
-              </div>
-            )}
+            <MonthlyBarChart
+              series={monthlyIncome}
+              ariaLabel="Bookings and income by month"
+              emptyText="No monthly income records for this period yet."
+            />
           </article>
 
           <section className="console-card recent-arrivals-card">

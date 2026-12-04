@@ -672,6 +672,42 @@ export async function toggleSlotOpen(slotId, isOpen) {
   return { data: normalizeOwnerSlot(data), error: null };
 }
 
+export async function deleteExperienceSlot(slotId) {
+  if (!slotId) {
+    return { error: new Error('Missing slot ID.') };
+  }
+
+  const { data: existing, error: fetchError } = await supabase
+    .from('experience_slots')
+    .select('id, booked_count')
+    .eq('id', slotId)
+    .maybeSingle();
+
+  if (fetchError) return { error: fetchError };
+  if (!existing) return { error: new Error('Session slot not found.') };
+  if ((existing.booked_count ?? 0) > 0) {
+    return {
+      error: new Error(
+        'This slot already has booked guests. Close it to new bookings instead of removing it.'
+      ),
+    };
+  }
+
+  const { error } = await supabase.from('experience_slots').delete().eq('id', slotId);
+  if (error) {
+    if (error.code === '23503') {
+      return {
+        error: new Error(
+          'This slot is linked to an existing booking record. Close it to new bookings instead.'
+        ),
+      };
+    }
+    return { error };
+  }
+
+  return { error: null };
+}
+
 export async function confirmOwnerBooking(bookingId, { markCashPaid = true } = {}) {
   const { data: existing, error: fetchError } = await supabase
     .from('bookings')

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import Icon from '../../components/Icon.jsx';
+import { buildSixMonthSeries, MonthlyBarChart } from '../../components/AnalyticsCharts.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import {
@@ -108,26 +109,14 @@ export default function AdminOverviewPage() {
     .filter((payment) => payment.status === 'paid')
     .reduce((sum, payment) => sum + payment.amount, 0);
 
-  const bookingBars = useMemo(() => {
-    const byMonth = new Map();
-    activeBookings.forEach((booking) => {
-      const source = booking.slotDate || booking.createdAt;
-      const date = new Date(source);
-      if (Number.isNaN(date.getTime())) return;
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      const label = date.toLocaleDateString('en-PH', { month: 'short' });
-      const entry = byMonth.get(key) || { key, label, amount: 0 };
-      entry.amount += booking.total;
-      byMonth.set(key, entry);
-    });
-    const list = Array.from(byMonth.values()).sort((a, b) => a.key.localeCompare(b.key));
-    const maxAmount = Math.max(...list.map((item) => item.amount), 1);
-    return list.map((item) => ({
-      ...item,
-      formatted: formatPeso(item.amount),
-      value: Math.max(14, Math.round((item.amount / maxAmount) * 100)),
-    }));
-  }, [activeBookings]);
+  const bookingBars = useMemo(
+    () =>
+      buildSixMonthSeries(activeBookings, {
+        getDate: (booking) => booking.slotDate || booking.createdAt,
+        getAmount: (booking) => booking.total,
+      }),
+    [activeBookings]
+  );
 
   const recentActivity = useMemo(() => {
     const events = [];
@@ -328,19 +317,11 @@ export default function AdminOverviewPage() {
                   <h2 className="admin-panel__title">Booking value by month</h2>
                   <span className="admin-pill admin-pill--valid">Live report</span>
                 </div>
-                {bookingBars.length === 0 ? (
-                  <p className="admin-note">No active booking value recorded yet.</p>
-                ) : (
-                  <div className="admin-bars">
-                    {bookingBars.map((bar) => (
-                      <div key={bar.key} className="admin-bars__col">
-                        <span className="admin-bars__value">{bar.formatted}</span>
-                        <span className="admin-bars__bar" style={{ height: `${bar.value}%` }} />
-                        <span className="admin-bars__label">{bar.label}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <MonthlyBarChart
+                  series={bookingBars}
+                  ariaLabel="Booking value by month"
+                  emptyText="No active booking value recorded yet."
+                />
               </section>
 
               <section className="admin-overview-section">

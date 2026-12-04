@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Check, Copy, Mail, MessageSquare, Phone, X } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
@@ -100,13 +101,18 @@ export default function OwnerBookingsPage() {
 
   useEffect(() => {
     if (!messageBooking) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function handleKeyDown(event) {
       if (event.key === 'Escape') {
         setMessageBooking(null);
       }
     }
     document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, [messageBooking]);
 
   const loadWorkspace = useCallback(async () => {
@@ -542,130 +548,133 @@ export default function OwnerBookingsPage() {
         </>
       )}
 
-      {messageBooking && (
-        <div
-          className="guest-msg-backdrop"
-          role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setMessageBooking(null);
-            }
-          }}
-        >
-          <section
-            className="guest-msg-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="guest-msg-title"
+      {messageBooking &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="guest-msg-backdrop"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) {
+                setMessageBooking(null);
+              }
+            }}
           >
-            <header className="guest-msg-modal__head">
-              <div>
-                <p className="guest-msg-modal__eyebrow">Guest messaging</p>
-                <h2 className="guest-msg-modal__title" id="guest-msg-title">
-                  Message {messageBooking.guestName}
-                </h2>
-              </div>
-              <button
-                type="button"
-                className="guest-msg-modal__close"
-                aria-label="Close message composer"
-                onClick={() => setMessageBooking(null)}
-              >
-                <X size={18} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </header>
+            <section
+              className="guest-msg-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="guest-msg-title"
+            >
+              <header className="guest-msg-modal__head">
+                <div>
+                  <p className="guest-msg-modal__eyebrow">Guest messaging</p>
+                  <h2 className="guest-msg-modal__title" id="guest-msg-title">
+                    Message {messageBooking.guestName}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  className="guest-msg-modal__close"
+                  aria-label="Close message composer"
+                  onClick={() => setMessageBooking(null)}
+                >
+                  <X size={18} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </header>
 
-            <div className="guest-msg-modal__meta">
-              <span className="guest-msg-chip guest-msg-chip--ref">{messageBooking.ref}</span>
-              {messageBooking.guestEmail && (
-                <span className="guest-msg-chip">
-                  <Mail size={13} strokeWidth={2} aria-hidden="true" />
-                  {messageBooking.guestEmail}
-                </span>
-              )}
-              {messageBooking.guestPhone && (
-                <span className="guest-msg-chip">
-                  <Phone size={13} strokeWidth={2} aria-hidden="true" />
-                  {messageBooking.guestPhone}
-                </span>
-              )}
-            </div>
-
-            <div className="guest-msg-templates">
-              <span className="guest-msg-templates__label">Quick templates</span>
-              <div className="guest-msg-templates__list">
-                {activeTemplates.map((template) => (
-                  <button
-                    key={template.id}
-                    type="button"
-                    className={`guest-msg-template${
-                      activeTemplateId === template.id ? ' is-active' : ''
-                    }`}
-                    onClick={() => applyTemplate(template)}
-                  >
-                    {template.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="guest-msg-modal__fields">
-              <div className="form-field">
-                <label className="form-field__label" htmlFor="guest-msg-subject">
-                  Subject
-                </label>
-                <input
-                  id="guest-msg-subject"
-                  className="input__control"
-                  type="text"
-                  value={messageSubject}
-                  onChange={(event) => setMessageSubject(event.target.value)}
-                />
+              <div className="guest-msg-modal__meta">
+                <span className="guest-msg-chip guest-msg-chip--ref">{messageBooking.ref}</span>
+                {messageBooking.guestEmail && (
+                  <span className="guest-msg-chip">
+                    <Mail size={13} strokeWidth={2} aria-hidden="true" />
+                    {messageBooking.guestEmail}
+                  </span>
+                )}
+                {messageBooking.guestPhone && (
+                  <span className="guest-msg-chip">
+                    <Phone size={13} strokeWidth={2} aria-hidden="true" />
+                    {messageBooking.guestPhone}
+                  </span>
+                )}
               </div>
 
-              <div className="form-field">
-                <label className="form-field__label" htmlFor="guest-msg-body">
-                  Message
-                </label>
-                <textarea
-                  id="guest-msg-body"
-                  className="input__control guest-msg-modal__textarea"
-                  rows={7}
-                  value={messageBody}
-                  onChange={(event) => setMessageBody(event.target.value)}
-                />
+              <div className="guest-msg-templates">
+                <span className="guest-msg-templates__label">Quick templates</span>
+                <div className="guest-msg-templates__list">
+                  {activeTemplates.map((template) => (
+                    <button
+                      key={template.id}
+                      type="button"
+                      className={`guest-msg-template${
+                        activeTemplateId === template.id ? ' is-active' : ''
+                      }`}
+                      onClick={() => applyTemplate(template)}
+                    >
+                      {template.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <footer className="guest-msg-modal__actions">
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={handleSendEmail}
-                disabled={!messageBooking.guestEmail}
-              >
-                <Mail size={15} strokeWidth={2} aria-hidden="true" />
-                Send via Email
-              </button>
-              <button
-                type="button"
-                className="button button--ghost"
-                onClick={handleCopyMessageAndPhone}
-              >
-                <Copy size={15} strokeWidth={2} aria-hidden="true" />
-                Copy message &amp; phone
-              </button>
-              <button
-                type="button"
-                className="button button--ghost guest-msg-modal__cancel"
-                onClick={() => setMessageBooking(null)}
-              >
-                Close
-              </button>
-            </footer>
-          </section>
-        </div>
-      )}
+              <div className="guest-msg-modal__fields">
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="guest-msg-subject">
+                    Subject
+                  </label>
+                  <input
+                    id="guest-msg-subject"
+                    className="input__control"
+                    type="text"
+                    value={messageSubject}
+                    onChange={(event) => setMessageSubject(event.target.value)}
+                  />
+                </div>
+
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="guest-msg-body">
+                    Message
+                  </label>
+                  <textarea
+                    id="guest-msg-body"
+                    className="input__control guest-msg-modal__textarea"
+                    rows={7}
+                    value={messageBody}
+                    onChange={(event) => setMessageBody(event.target.value)}
+                  />
+                </div>
+              </div>
+
+              <footer className="guest-msg-modal__actions">
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={handleSendEmail}
+                  disabled={!messageBooking.guestEmail}
+                >
+                  <Mail size={15} strokeWidth={2} aria-hidden="true" />
+                  Send via Email
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={handleCopyMessageAndPhone}
+                >
+                  <Copy size={15} strokeWidth={2} aria-hidden="true" />
+                  Copy message &amp; phone
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost guest-msg-modal__cancel"
+                  onClick={() => setMessageBooking(null)}
+                >
+                  Close
+                </button>
+              </footer>
+            </section>
+          </div>,
+          document.body
+        )}
 
       {toast && (
         <div className="owner-toast" role="status" aria-live="polite">

@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import jsQR from 'jsqr';
+import { Camera, CameraOff, Check, Upload } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -10,18 +12,35 @@ import {
   fetchOwnerWorkspace,
 } from '../../lib/owner.js';
 
+const CAMERA_UNAVAILABLE_MSG =
+  'Camera unavailable — upload a QR pass image or enter the ticket code on the right';
+
 function normalizeLookupInput(rawValue = '') {
   const trimmed = String(rawValue).trim();
   if (!trimmed) return '';
+
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed);
-      if (parsed?.code) return String(parsed.code).trim().toUpperCase();
-      if (parsed?.ref) return String(parsed.ref).trim().toUpperCase();
+      const candidate =
+        parsed?.code ||
+        parsed?.ticketCode ||
+        parsed?.ticket_code ||
+        parsed?.ref ||
+        parsed?.bookingRef ||
+        parsed?.booking_ref;
+      if (candidate) return String(candidate).trim().toUpperCase();
     } catch {
-      return trimmed.toUpperCase();
+      // Fall through to pattern matching
     }
   }
+
+  const ticketMatch = trimmed.match(/TKT-AGV-[A-Z0-9-]+/i);
+  if (ticketMatch) return ticketMatch[0].toUpperCase();
+
+  const refMatch = trimmed.match(/AGV-[A-Z0-9-]+/i);
+  if (refMatch) return refMatch[0].toUpperCase();
+
   return trimmed.toUpperCase();
 }
 
@@ -37,6 +56,61 @@ function formatCheckedInTime(isoValue) {
   });
 }
 
+function decodeImageFileWithJsQr(file) {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+
+    img.onload = () => {
+      try {
+        const naturalWidth = img.naturalWidth || img.width;
+        const naturalHeight = img.naturalHeight || img.height;
+        if (!naturalWidth || !naturalHeight) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(null);
+          return;
+        }
+
+        const attempts = [1600, 960, 560];
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        for (const maxDim of attempts) {
+          const scale = Math.min(1, maxDim / Math.max(naturalWidth, naturalHeight));
+          const width = Math.max(1, Math.round(naturalWidth * scale));
+          const height = Math.max(1, Math.round(naturalHeight * scale));
+          canvas.width = width;
+          canvas.height = height;
+          ctx.clearRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          const imageData = ctx.getImageData(0, 0, width, height);
+          const decoded = jsQR(imageData.data, width, height, {
+            inversionAttempts: 'attemptBoth',
+          });
+          if (decoded?.data) {
+            URL.revokeObjectURL(objectUrl);
+            resolve(decoded.data);
+            return;
+          }
+        }
+
+        URL.revokeObjectURL(objectUrl);
+        resolve(null);
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Could not read that image file.'));
+    };
+
+    img.src = objectUrl;
+  });
+}
+
 export default function OwnerQrCheckinPage() {
   const { account } = useAuth();
   const [farm, setFarm] = useState(null);
@@ -48,6 +122,46 @@ export default function OwnerQrCheckinPage() {
   const [note, setNote] = useState('');
   const [noteTone, setNoteTone] = useState('info');
   const [checkingIn, setCheckingIn] = useState(false);
+
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraStarting, setCameraStarting] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [decodingImage, setDecodingImage] = useState(false);
+  const [scanSuccessLabel, setScanSuccessLabel] = useState('');
+
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const streamRef = useRef(null);
+  const scanTimerRef = useRef(null);
+  const fileInputRef = useRef(null);
+  const rowsRef = useRef([]);
+  const lastScanRef = useRef({ value: '', at: 0 });
+
+  useEffect(() => {
+    rowsRef.current = rows;
+  }, [rows]);
+
+  const stopCamera = useCallback(() => {
+    if (scanTimerRef.current) {
+      window.clearInterval(scanTimerRef.current);
+      scanTimerRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    setCameraActive(false);
+    setCameraStarting(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    };
+  }, [stopCamera]);
 
   const loadWorkspace = useCallback(async () => {
     if (!account?.id) return;
@@ -107,6 +221,162 @@ export default function OwnerQrCheckinPage() {
     };
   }, [account?.id]);
 
+  const verifyCode = useCallback((rawInput, sourceLabel = '') => {
+    const query = normalizeLookupInput(rawInput);
+    if (!query) {
+      setNote('Enter a ticket code (TKT-AGV-*) or booking reference (AGV-*).');
+      setNoteTone('error');
+      return false;
+    }
+
+    setCode(query);
+
+    const found = rowsRef.current.find(
+      (booking) =>
+        booking.ref.toUpperCase() === query ||
+        (booking.ticket?.code && booking.ticket.code.toUpperCase() === query)
+    );
+
+    if (!found) {
+      setSelectedId(null);
+      setNote(`No booking or ticket pass matched "${query}".`);
+      setNoteTone('error');
+      return false;
+    }
+
+    setSelectedId(found.id);
+    const prefix = sourceLabel ? `${sourceLabel}: ` : '';
+    if (found.status === 'completed' || found.ticket?.usedAt) {
+      setNote(
+        `${prefix}Already checked in${
+          found.checkedInAt || found.ticket?.usedAt
+            ? ` on ${formatCheckedInTime(found.checkedInAt || found.ticket?.usedAt)}`
+            : ''
+        }.`
+      );
+      setNoteTone('warning');
+    } else if (found.status === 'confirmed' && found.ticket) {
+      setNote(`${prefix}Valid pass found. Ready for gate check-in.`);
+      setNoteTone('success');
+    } else if (found.status === 'pending') {
+      setNote(
+        `${prefix}This booking is still awaiting host confirmation. Confirm it in Bookings first.`
+      );
+      setNoteTone('warning');
+    } else {
+      setNote(`${prefix}Pass is not valid (${found.status}).`);
+      setNoteTone('error');
+    }
+    return true;
+  }, []);
+
+  const startCamera = useCallback(async () => {
+    if (cameraStarting || cameraActive) return;
+    setCameraError('');
+    setScanSuccessLabel('');
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setCameraError(CAMERA_UNAVAILABLE_MSG);
+      return;
+    }
+
+    setCameraStarting(true);
+    let stream = null;
+    try {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false,
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      }
+
+      streamRef.current = stream;
+      setCameraActive(true);
+      setCameraStarting(false);
+
+      window.requestAnimationFrame(() => {
+        const video = videoRef.current;
+        if (!video || !streamRef.current) return;
+        video.srcObject = streamRef.current;
+        video.play().catch(() => {});
+
+        if (scanTimerRef.current) {
+          window.clearInterval(scanTimerRef.current);
+        }
+
+        scanTimerRef.current = window.setInterval(() => {
+          const activeVideo = videoRef.current;
+          const canvas = canvasRef.current;
+          if (!activeVideo || !canvas || activeVideo.readyState < 2) return;
+          const width = activeVideo.videoWidth;
+          const height = activeVideo.videoHeight;
+          if (!width || !height) return;
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (!ctx) return;
+
+          ctx.drawImage(activeVideo, 0, 0, width, height);
+          const imageData = ctx.getImageData(0, 0, width, height);
+          const decoded = jsQR(imageData.data, width, height, {
+            inversionAttempts: 'dontInvert',
+          });
+
+          if (decoded?.data) {
+            const normalized = normalizeLookupInput(decoded.data);
+            const now = Date.now();
+            if (
+              normalized &&
+              (lastScanRef.current.value !== normalized || now - lastScanRef.current.at > 2500)
+            ) {
+              lastScanRef.current = { value: normalized, at: now };
+              setScanSuccessLabel(`Scanned ${normalized}`);
+              verifyCode(decoded.data, 'Camera scan');
+              stopCamera();
+            }
+          }
+        }, 250);
+      });
+    } catch {
+      stopCamera();
+      setCameraError(CAMERA_UNAVAILABLE_MSG);
+    }
+  }, [cameraActive, cameraStarting, stopCamera, verifyCode]);
+
+  async function handleUploadQrImage(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setCameraError('');
+    setScanSuccessLabel('');
+    setDecodingImage(true);
+    try {
+      const decoded = await decodeImageFileWithJsQr(file);
+      if (!decoded) {
+        setCameraError(
+          'No QR code detected in that image — try a clearer pass screenshot or enter the code on the right.'
+        );
+        return;
+      }
+      const normalized = normalizeLookupInput(decoded);
+      setScanSuccessLabel(`Decoded ${normalized}`);
+      verifyCode(decoded, 'Image scan');
+    } catch {
+      setCameraError(
+        'Could not read that image file — try a PNG or JPG screenshot of the QR pass.'
+      );
+    } finally {
+      setDecodingImage(false);
+    }
+  }
+
   const selected = rows.find((booking) => booking.id === selectedId) || null;
   const gateBookings = rows.filter(
     (booking) => booking.status === 'confirmed' || booking.status === 'completed'
@@ -117,46 +387,8 @@ export default function OwnerQrCheckinPage() {
 
   function handleLookup(event) {
     event.preventDefault();
-    const query = normalizeLookupInput(code);
-    if (!query) {
-      setNote('Enter a ticket code (TKT-AGV-*) or booking reference (AGV-*).');
-      setNoteTone('error');
-      return;
-    }
-
-    const found = rows.find(
-      (booking) =>
-        booking.ref.toUpperCase() === query ||
-        (booking.ticket?.code && booking.ticket.code.toUpperCase() === query)
-    );
-
-    if (!found) {
-      setSelectedId(null);
-      setNote(`No booking or ticket pass matched "${query}".`);
-      setNoteTone('error');
-      return;
-    }
-
-    setSelectedId(found.id);
-    if (found.status === 'completed' || found.ticket?.usedAt) {
-      setNote(
-        `Already checked in${
-          found.checkedInAt || found.ticket?.usedAt
-            ? ` on ${formatCheckedInTime(found.checkedInAt || found.ticket?.usedAt)}`
-            : ''
-        }.`
-      );
-      setNoteTone('warning');
-    } else if (found.status === 'confirmed' && found.ticket) {
-      setNote('Valid pass found. Ready for gate check-in.');
-      setNoteTone('success');
-    } else if (found.status === 'pending') {
-      setNote('This booking is still awaiting host confirmation. Confirm it in Bookings first.');
-      setNoteTone('warning');
-    } else {
-      setNote(`Pass is not valid (${found.status}).`);
-      setNoteTone('error');
-    }
+    setScanSuccessLabel('');
+    verifyCode(code);
   }
 
   async function handleCheckIn() {
@@ -193,8 +425,13 @@ export default function OwnerQrCheckinPage() {
     setCheckingIn(false);
   }
 
-  const isCheckedIn = Boolean(selected && (selected.status === 'completed' || selected.ticket?.usedAt));
+  const isCheckedIn = Boolean(
+    selected && (selected.status === 'completed' || selected.ticket?.usedAt)
+  );
   const isValidReady = Boolean(selected && selected.status === 'confirmed' && !isCheckedIn);
+  const checkedInTimestamp = selected
+    ? formatCheckedInTime(selected.checkedInAt || selected.ticket?.usedAt)
+    : '';
 
   return (
     <OwnerLayout title="QR check-in">
@@ -244,13 +481,100 @@ export default function OwnerQrCheckinPage() {
                 <p className="gate-panel__eyebrow">Gate scanner</p>
                 <h2 className="console-card__title">Verify QR gate pass</h2>
               </div>
-              <div className="scanner-card__viewport" aria-hidden="true">
-                <span className="scanner-card__frame"></span>
-                <Icon name="scan" className="scanner-card__icon" />
+
+              <div
+                className={`scanner-card__viewport${cameraActive ? ' is-live' : ''}`}
+                aria-label="QR code camera viewfinder"
+              >
+                <video
+                  ref={videoRef}
+                  className="scanner-card__video"
+                  playsInline
+                  muted
+                  aria-hidden={!cameraActive}
+                />
+                <canvas ref={canvasRef} className="scanner-card__canvas" aria-hidden="true" />
+
+                <span className="scanner-card__reticle" aria-hidden="true">
+                  <i className="scanner-card__corner scanner-card__corner--tl" />
+                  <i className="scanner-card__corner scanner-card__corner--tr" />
+                  <i className="scanner-card__corner scanner-card__corner--bl" />
+                  <i className="scanner-card__corner scanner-card__corner--br" />
+                  {cameraActive && <span className="scanner-card__beam" />}
+                </span>
+
+                {!cameraActive && (
+                  <div className="scanner-card__standby" aria-hidden="true">
+                    <Icon name="scan" className="scanner-card__icon" />
+                    <span className="scanner-card__standby-label">
+                      {cameraStarting ? 'Starting camera…' : 'Ready to scan gate pass'}
+                    </span>
+                  </div>
+                )}
+
+                {cameraActive && (
+                  <span className="scanner-card__live-pill" role="status">
+                    <span className="scanner-card__live-dot" aria-hidden="true" />
+                    Scanning live…
+                  </span>
+                )}
               </div>
+
+              <div className="scanner-card__actions">
+                <button
+                  type="button"
+                  className={`button ${cameraActive ? 'button--ghost' : 'button--primary'}`}
+                  onClick={cameraActive ? stopCamera : startCamera}
+                  disabled={cameraStarting || decodingImage}
+                >
+                  {cameraActive ? (
+                    <>
+                      <CameraOff size={15} strokeWidth={2} aria-hidden="true" />
+                      Stop camera
+                    </>
+                  ) : (
+                    <>
+                      <Camera size={15} strokeWidth={2} aria-hidden="true" />
+                      {cameraStarting ? 'Starting…' : 'Start camera'}
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={decodingImage}
+                >
+                  <Upload size={15} strokeWidth={2} aria-hidden="true" />
+                  {decodingImage ? 'Decoding…' : 'Upload QR image'}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={handleUploadQrImage}
+                  aria-label="Upload QR gate pass image"
+                />
+              </div>
+
+              {cameraError && (
+                <p className="scanner-card__status scanner-card__status--warning" role="status">
+                  {cameraError}
+                </p>
+              )}
+
+              {scanSuccessLabel && !cameraError && (
+                <p className="scanner-card__status scanner-card__status--success" role="status">
+                  <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                  <span>{scanSuccessLabel}</span>
+                </p>
+              )}
+
               <p className="console-card__text">
-                Paste a scanned QR payload or enter the ticket code (`TKT-AGV-*`) or booking
-                reference (`AGV-*`) on the right.
+                Scan a guest&rsquo;s QR pass with your camera, upload a saved QR pass screenshot, or
+                enter the ticket code (<code>TKT-AGV-*</code>) on the right.
               </p>
             </section>
 
@@ -348,20 +672,32 @@ export default function OwnerQrCheckinPage() {
                     </div>
                   </dl>
 
-                  <button
-                    className="button button--primary selected-ticket-preview__action"
-                    type="button"
-                    onClick={handleCheckIn}
-                    disabled={checkingIn || !isValidReady}
-                  >
-                    {checkingIn
-                      ? 'Checking in…'
-                      : isCheckedIn
-                        ? 'Already checked in'
+                  {isCheckedIn ? (
+                    <button
+                      className="button selected-ticket-preview__action selected-ticket-preview__action--checked"
+                      type="button"
+                      disabled
+                      aria-disabled="true"
+                    >
+                      <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                      <span>
+                        Checked in{checkedInTimestamp ? ` · ${checkedInTimestamp}` : ''}
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      className="button button--primary selected-ticket-preview__action"
+                      type="button"
+                      onClick={handleCheckIn}
+                      disabled={checkingIn || !isValidReady}
+                    >
+                      {checkingIn
+                        ? 'Checking in…'
                         : isValidReady
                           ? 'Confirm check-in'
                           : 'Not ready for check-in'}
-                  </button>
+                    </button>
+                  )}
 
                   {note && (
                     <p className="ticket-result__note" role="status">
@@ -412,6 +748,7 @@ export default function OwnerQrCheckinPage() {
                             setSelectedId(arrival.id);
                             setCode(arrival.ticket?.code || arrival.ref);
                             setNote('');
+                            setScanSuccessLabel('');
                           }}
                         >
                           <td>

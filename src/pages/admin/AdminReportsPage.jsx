@@ -3,6 +3,11 @@ import { Link } from 'react-router-dom';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
+import {
+  buildSixMonthSeries,
+  MonthlyBarChart,
+  PaymentDonutChart,
+} from '../../components/AnalyticsCharts.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchAdminWorkspace } from '../../lib/admin.js';
 
@@ -121,27 +126,14 @@ export default function AdminReportsPage() {
       ? Math.round((cancelledOrDeclined.length / filteredBookings.length) * 100)
       : 0;
 
-  const monthlyBars = useMemo(() => {
-    const byMonth = new Map();
-    activeBookings.forEach((booking) => {
-      const source = booking.slotDate || booking.createdAt;
-      const date = new Date(source);
-      if (Number.isNaN(date.getTime())) return;
-      const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-      const label = date.toLocaleDateString('en-PH', { month: 'short', year: '2-digit' });
-      const entry = byMonth.get(key) || { key, label, amount: 0, count: 0 };
-      entry.amount += booking.total;
-      entry.count += 1;
-      byMonth.set(key, entry);
-    });
-    const list = Array.from(byMonth.values()).sort((a, b) => a.key.localeCompare(b.key));
-    const maxAmount = Math.max(...list.map((item) => item.amount), 1);
-    return list.map((item) => ({
-      ...item,
-      formatted: formatPeso(item.amount),
-      value: Math.max(14, Math.round((item.amount / maxAmount) * 100)),
-    }));
-  }, [activeBookings]);
+  const monthlyBars = useMemo(
+    () =>
+      buildSixMonthSeries(activeBookings, {
+        getDate: (booking) => booking.slotDate || booking.createdAt,
+        getAmount: (booking) => booking.total,
+      }),
+    [activeBookings]
+  );
 
   const topFarms = useMemo(() => {
     const byFarm = new Map();
@@ -207,6 +199,7 @@ export default function AdminReportsPage() {
       return {
         ...method,
         count: matched.length,
+        amount,
         amountLabel: formatPeso(amount),
       };
     });
@@ -383,21 +376,11 @@ export default function AdminReportsPage() {
           <section className="admin-grid">
             <div className="admin-panel">
               <h2 className="admin-panel__title">Booking value by month</h2>
-              {monthlyBars.length === 0 ? (
-                <p className="admin-note">No booking volume for the selected filters.</p>
-              ) : (
-                <div className="admin-bars">
-                  {monthlyBars.map((bar) => (
-                    <div key={bar.key} className="admin-bars__col">
-                      <span className="admin-bars__value">{bar.formatted}</span>
-                      <span className="admin-bars__track">
-                        <span className="admin-bars__bar" style={{ height: `${bar.value}%` }} />
-                      </span>
-                      <span className="admin-bars__label">{bar.label}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <MonthlyBarChart
+                series={monthlyBars}
+                ariaLabel="Booking value by month"
+                emptyText="No booking volume for the selected filters."
+              />
             </div>
 
             <div className="admin-panel">
@@ -454,27 +437,11 @@ export default function AdminReportsPage() {
 
             <div className="admin-panel">
               <h2 className="admin-panel__title">Payment method breakdown</h2>
-              <div className="admin-table">
-                <div
-                  className="admin-table__head"
-                  style={{ gridTemplateColumns: '1.3fr 0.6fr 0.8fr' }}
-                >
-                  <span>Method</span>
-                  <span>Bookings</span>
-                  <span>Volume</span>
-                </div>
-                {paymentBreakdown.map((row) => (
-                  <div
-                    key={row.key}
-                    className="admin-table__row"
-                    style={{ gridTemplateColumns: '1.3fr 0.6fr 0.8fr' }}
-                  >
-                    <strong>{row.label}</strong>
-                    <span>{row.count}</span>
-                    <span>{row.amountLabel}</span>
-                  </div>
-                ))}
-              </div>
+              <PaymentDonutChart
+                items={paymentBreakdown}
+                ariaLabel="Payment method breakdown"
+                emptyText="No active payments recorded for the selected filters."
+              />
             </div>
           </section>
 

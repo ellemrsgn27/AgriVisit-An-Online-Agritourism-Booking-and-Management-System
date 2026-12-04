@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
+import { buildSixMonthSeries, MonthlyBarChart } from '../../components/AnalyticsCharts.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchOwnerWorkspace } from '../../lib/owner.js';
@@ -104,6 +105,20 @@ export default function OwnerOverviewPage() {
   const paidRevenue = bookings
     .filter((booking) => booking.payment?.status === 'paid')
     .reduce((sum, booking) => sum + booking.payment.amount, 0);
+
+  const monthlyRevenueSeries = useMemo(
+    () =>
+      buildSixMonthSeries(
+        bookings.filter(
+          (booking) => booking.status === 'confirmed' || booking.status === 'completed'
+        ),
+        {
+          getDate: (booking) => booking.slotDate || booking.createdAt,
+          getAmount: (booking) => booking.total,
+        }
+      ),
+    [bookings]
+  );
 
   const publishedExperiences = experiences.filter((exp) => exp.status === 'published');
   const draftExperiences = experiences.filter((exp) => exp.status === 'draft');
@@ -305,6 +320,23 @@ export default function OwnerOverviewPage() {
               </ul>
             </article>
           </div>
+
+          <article className="console-card">
+            <div className="recent-arrivals-card__heading">
+              <div>
+                <p className="gate-panel__eyebrow">6-month trend</p>
+                <h2 className="console-card__title">Monthly bookings &amp; revenue</h2>
+              </div>
+              <Link className="link-button" to="/owner/revenue">
+                Open revenue dashboard <Icon name="arrow" className="link-button__icon" />
+              </Link>
+            </div>
+            <MonthlyBarChart
+              series={monthlyRevenueSeries}
+              ariaLabel="Monthly bookings and revenue"
+              emptyText="Monthly revenue trends will appear once guest bookings are confirmed."
+            />
+          </article>
         </>
       )}
     </OwnerLayout>

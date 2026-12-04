@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
-import { Loader2, X } from 'lucide-react';
+import { Loader2, Minus, Plus, Trash2, X } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
 import { AviEmblem } from '../../components/AviOwnerDrawer.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import {
+  deleteExperienceSlot,
   fetchOwnerWorkspace,
   saveExperienceSlot,
   saveOwnerExperience,
@@ -79,6 +81,7 @@ export default function OwnerExperiencesPage() {
 
   const [actionNotice, setActionNotice] = useState('');
   const [actionError, setActionError] = useState('');
+  const slotsPanelRef = useRef(null);
 
   useEffect(() => {
     return () => {
@@ -155,11 +158,16 @@ export default function OwnerExperiencesPage() {
 
   useEffect(() => {
     if (!createOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') setCreateOpen(false);
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
   }, [createOpen]);
 
   function openCreateModal() {
@@ -431,6 +439,48 @@ export default function OwnerExperiencesPage() {
     setBusySlotId(null);
   }
 
+  function handleStepSlotCapacity(slot, delta) {
+    const minSeats = Math.max(1, slot.bookedCount || 0);
+    setSlotCapacities((current) => {
+      const base = Number(current[slot.id] ?? slot.capacity) || minSeats;
+      const next = Math.max(minSeats, base + delta);
+      return { ...current, [slot.id]: String(next) };
+    });
+  }
+
+  async function handleDeleteSlot(slot) {
+    if (busySlotId) return;
+    if (slot.bookedCount > 0) {
+      setActionError(
+        'Slots with existing bookings cannot be removed. Close the slot to stop new bookings instead.'
+      );
+      return;
+    }
+    setBusySlotId(slot.id);
+    setActionError('');
+    setActionNotice('');
+
+    const { error } = await deleteExperienceSlot(slot.id);
+    if (error) {
+      setActionError(error.message || 'Could not remove this time slot.');
+      setBusySlotId(null);
+      return;
+    }
+
+    await loadWorkspace();
+    setActionNotice(`Removed ${slot.dateLabel} (${slot.timeLabel}) slot.`);
+    setBusySlotId(null);
+  }
+
+  function handleManageSlots(experience) {
+    setSelectedId(experience.id);
+    setActionError('');
+    setActionNotice('');
+    window.requestAnimationFrame(() => {
+      slotsPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }
+
   return (
     <OwnerLayout title="Experiences">
       <div className="console-heading">
@@ -504,72 +554,72 @@ export default function OwnerExperiencesPage() {
       {!loading && !loadError && farm && experiences.length > 0 && (
         <div className="owner-experience-workspace">
           <div className="experience-admin-list">
-            {experiences.map((experience) => (
-              <article
-                key={experience.id}
-                className={`experience-admin-row${selected?.id === experience.id ? ' is-selected' : ''}`}
-              >
-                <img src={experience.photoUrl} alt="" width="96" height="72" loading="lazy" />
-                <div className="experience-admin-row__body">
-                  <p className="experience-admin-row__title">{experience.name}</p>
-                  <p className="experience-admin-row__meta">
-                    {experience.categoryName} &middot; {experience.durationLabel} &middot;{' '}
-                    {experience.priceLabel} per guest
-                  </p>
-                </div>
-                <div className="experience-admin-row__slots">
-                  <p>
-                    {experience.openSlots.length > 0
-                      ? `${experience.totalSlotsLeft} open slots`
-                      : 'No open slots'}
-                  </p>
-                  <p className="experience-admin-row__sub">
-                    {experience.nextSlot
-                      ? `${experience.nextSlot.dateLabel} · ${experience.nextSlot.timeLabel}`
-                      : 'Add a time slot'}
-                  </p>
-                </div>
-                <span
-                  className={`booking-status booking-status--${
-                    experience.status === 'draft' ? 'pending' : 'valid'
-                  }`}
+            {experiences.map((experience) => {
+              const isSelected = selected?.id === experience.id;
+              return (
+                <article
+                  key={experience.id}
+                  className={`experience-admin-row${isSelected ? ' is-selected' : ''}`}
                 >
-                  {experience.status === 'draft' ? 'Draft' : 'Published'}
-                </span>
-                <div className="owner-inspector-actions">
-                  <button
-                    className="button button--ghost"
-                    type="button"
-                    disabled={togglingExpId === experience.id}
-                    onClick={() => handleTogglePublish(experience)}
+                  <img src={experience.photoUrl} alt="" width="96" height="72" loading="lazy" />
+                  <div className="experience-admin-row__body">
+                    <p className="experience-admin-row__title">{experience.name}</p>
+                    <p className="experience-admin-row__meta">
+                      {experience.categoryName} &middot; {experience.durationLabel} &middot;{' '}
+                      {experience.priceLabel} per guest
+                    </p>
+                  </div>
+                  <div className="experience-admin-row__slots">
+                    <p>
+                      {experience.openSlots.length > 0
+                        ? `${experience.totalSlotsLeft} open slots`
+                        : 'No open slots'}
+                    </p>
+                    <p className="experience-admin-row__sub">
+                      {experience.nextSlot
+                        ? `${experience.nextSlot.dateLabel} · ${experience.nextSlot.timeLabel}`
+                        : 'Add a time slot'}
+                    </p>
+                  </div>
+                  <span
+                    className={`booking-status booking-status--${
+                      experience.status === 'draft' ? 'pending' : 'valid'
+                    }`}
                   >
-                    {experience.status === 'published' ? 'Unpublish' : 'Publish'}
-                  </button>
-                  <button
-                    className="button button--ghost"
-                    type="button"
-                    onClick={() => openEditModal(experience)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="button button--ghost"
-                    type="button"
-                    onClick={() => {
-                      setSelectedId(experience.id);
-                      setActionError('');
-                      setActionNotice('');
-                    }}
-                  >
-                    Manage slots
-                  </button>
-                </div>
-              </article>
-            ))}
+                    {experience.status === 'draft' ? 'Draft' : 'Published'}
+                  </span>
+                  <div className="owner-inspector-actions">
+                    <button
+                      className="button button--ghost"
+                      type="button"
+                      disabled={togglingExpId === experience.id}
+                      onClick={() => handleTogglePublish(experience)}
+                    >
+                      {experience.status === 'published' ? 'Unpublish' : 'Publish'}
+                    </button>
+                    <button
+                      className="button button--ghost"
+                      type="button"
+                      onClick={() => openEditModal(experience)}
+                    >
+                      Edit details
+                    </button>
+                    <button
+                      className={`button ${isSelected ? 'button--primary' : 'button--ghost'}`}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => handleManageSlots(experience)}
+                    >
+                      Manage slots ({experience.slots.length})
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
 
           {selected && (
-            <aside className="owner-experience-side">
+            <aside ref={slotsPanelRef} className="owner-experience-side">
               <form className="console-card" onSubmit={handleAddSlot}>
                 <p className="gate-panel__eyebrow">Add session slot</p>
                 <h2 className="console-card__title">{selected.name}</h2>
@@ -669,6 +719,10 @@ export default function OwnerExperiencesPage() {
                       const fillPercent = slot.capacity
                         ? Math.min(100, (slot.bookedCount / slot.capacity) * 100)
                         : 0;
+                      const minSeats = Math.max(1, slot.bookedCount);
+                      const currentSeats = Number(slotCapacities[slot.id] ?? slot.capacity) || minSeats;
+                      const isSlotBusy = busySlotId === slot.id;
+                      const hasBookings = slot.bookedCount > 0;
                       return (
                         <div key={slot.id} className="session-slot-item session-slot-item--owner">
                           <div className="session-slot-item__info">
@@ -691,28 +745,48 @@ export default function OwnerExperiencesPage() {
                             </div>
                           </div>
                           <div className="session-slot-item__controls">
-                            <label className="session-slot-item__seats">
+                            <div className="session-slot-item__seats">
                               <span>Seats</span>
-                              <input
-                                className="input__control"
-                                type="number"
-                                min={Math.max(1, slot.bookedCount)}
-                                aria-label={`Capacity for ${slot.dateLabel}`}
-                                value={slotCapacities[slot.id] ?? String(slot.capacity)}
-                                onChange={(event) =>
-                                  setSlotCapacities((current) => ({
-                                    ...current,
-                                    [slot.id]: event.target.value,
-                                  }))
-                                }
-                                disabled={busySlotId === slot.id}
-                              />
-                            </label>
+                              <div className="session-slot-item__stepper">
+                                <button
+                                  type="button"
+                                  className="session-slot-item__step-btn"
+                                  aria-label={`Decrease capacity for ${slot.dateLabel}`}
+                                  disabled={isSlotBusy || currentSeats <= minSeats}
+                                  onClick={() => handleStepSlotCapacity(slot, -1)}
+                                >
+                                  <Minus size={13} strokeWidth={2.3} aria-hidden="true" />
+                                </button>
+                                <input
+                                  className="input__control"
+                                  type="number"
+                                  min={minSeats}
+                                  aria-label={`Capacity for ${slot.dateLabel}`}
+                                  value={slotCapacities[slot.id] ?? String(slot.capacity)}
+                                  onChange={(event) =>
+                                    setSlotCapacities((current) => ({
+                                      ...current,
+                                      [slot.id]: event.target.value,
+                                    }))
+                                  }
+                                  disabled={isSlotBusy}
+                                />
+                                <button
+                                  type="button"
+                                  className="session-slot-item__step-btn"
+                                  aria-label={`Increase capacity for ${slot.dateLabel}`}
+                                  disabled={isSlotBusy}
+                                  onClick={() => handleStepSlotCapacity(slot, 1)}
+                                >
+                                  <Plus size={13} strokeWidth={2.3} aria-hidden="true" />
+                                </button>
+                              </div>
+                            </div>
                             <div className="session-slot-item__buttons">
                               <button
                                 className="button button--ghost"
                                 type="button"
-                                disabled={busySlotId === slot.id}
+                                disabled={isSlotBusy}
                                 onClick={() => handleUpdateSlotCapacity(slot)}
                               >
                                 Save
@@ -720,10 +794,24 @@ export default function OwnerExperiencesPage() {
                               <button
                                 className="button button--ghost"
                                 type="button"
-                                disabled={busySlotId === slot.id}
+                                disabled={isSlotBusy}
                                 onClick={() => handleToggleSlot(slot)}
                               >
                                 {slot.isOpen ? 'Close' : 'Open'}
+                              </button>
+                              <button
+                                className="button button--ghost session-slot-item__remove"
+                                type="button"
+                                disabled={isSlotBusy || hasBookings}
+                                title={
+                                  hasBookings
+                                    ? 'Close this slot instead — booked guests are assigned to it'
+                                    : 'Remove this session slot'
+                                }
+                                onClick={() => handleDeleteSlot(slot)}
+                              >
+                                <Trash2 size={13} strokeWidth={2} aria-hidden="true" />
+                                Remove
                               </button>
                             </div>
                           </div>
@@ -738,310 +826,313 @@ export default function OwnerExperiencesPage() {
         </div>
       )}
 
-      {createOpen && (
-        <div
-          className="avi-modal__backdrop"
-          role="presentation"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) setCreateOpen(false);
-          }}
-        >
+      {createOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="avi-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="add-experience-title"
+            className="avi-modal__backdrop"
+            role="presentation"
+            onClick={(event) => {
+              if (event.target === event.currentTarget) setCreateOpen(false);
+            }}
           >
-            <header className="avi-modal__header">
-              <div>
-                <p className="avi-modal__eyebrow">{farm?.name || 'Your farm'}</p>
-                <h2 id="add-experience-title" className="avi-modal__title">
-                  {draft.id ? 'Edit experience' : 'Add an experience'}
-                </h2>
-              </div>
-              <button
-                className="avi-drawer__close"
-                type="button"
-                aria-label="Close experience modal"
-                onClick={() => setCreateOpen(false)}
-              >
-                <X size={18} strokeWidth={2} aria-hidden="true" />
-              </button>
-            </header>
-
-            <div className="avi-drafter-box">
-              <label className="avi-drafter-box__label" htmlFor="avi-exp-keywords">
-                Need a head start? Describe a few keywords for AVI
-              </label>
-              <div className="avi-drafter-box__row">
-                <input
-                  id="avi-exp-keywords"
-                  className="input__control"
-                  type="text"
-                  value={keywords}
-                  onChange={(event) => setKeywords(event.target.value)}
-                  placeholder="e.g., Kapeng Barako tasting, kids herb potting, calamansi harvest"
-                  disabled={drafting || savingExperience}
-                />
-                <button
-                  className={`avi-action-button${drafting ? ' is-drafting' : ''}`}
-                  type="button"
-                  disabled={drafting || savingExperience}
-                  onClick={handleDraftWithAvi}
-                >
-                  {drafting ? (
-                    <>
-                      <Loader2
-                        className="avi-spinner"
-                        size={16}
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
-                      Drafting…
-                    </>
-                  ) : (
-                    <>
-                      <AviEmblem className="avi-sparkle-icon" size={16} />
-                      Draft with AVI
-                    </>
-                  )}
-                </button>
-              </div>
-              {draftNotice && (
-                <p className="avi-drafter-box__notice" role="status">
-                  {draftNotice}
-                </p>
-              )}
-            </div>
-
-            <form className="avi-modal__form" onSubmit={handleSaveExperience}>
-              <div className="form-field">
-                <label className="form-field__label" htmlFor="exp-title">
-                  Experience title
-                </label>
-                <input
-                  id="exp-title"
-                  className="input__control"
-                  type="text"
-                  required
-                  value={draft.name}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, name: event.target.value }))
-                  }
-                  placeholder="e.g., Orchard walk & calamansi picking"
-                  disabled={savingExperience}
-                />
-              </div>
-
-              <div className="avi-modal__grid">
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-category">
-                    Category
-                  </label>
-                  <CustomSelect
-                    id="exp-category"
-                    value={draft.categoryId}
-                    options={categories.map((category) => ({
-                      value: category.id,
-                      label: category.name,
-                    }))}
-                    onChange={(value) =>
-                      setDraft((current) => ({ ...current, categoryId: value }))
-                    }
-                    disabled={savingExperience}
-                    ariaLabel="Experience category"
-                  />
+            <div
+              className="avi-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="add-experience-title"
+            >
+              <header className="avi-modal__header">
+                <div>
+                  <p className="avi-modal__eyebrow">{farm?.name || 'Your farm'}</p>
+                  <h2 id="add-experience-title" className="avi-modal__title">
+                    {draft.id ? 'Edit experience' : 'Add an experience'}
+                  </h2>
                 </div>
+                <button
+                  className="avi-drawer__close"
+                  type="button"
+                  aria-label="Close experience modal"
+                  onClick={() => setCreateOpen(false)}
+                >
+                  <X size={18} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </header>
 
+              <div className="avi-drafter-box">
+                <label className="avi-drafter-box__label" htmlFor="avi-exp-keywords">
+                  Need a head start? Describe a few keywords for AVI
+                </label>
+                <div className="avi-drafter-box__row">
+                  <input
+                    id="avi-exp-keywords"
+                    className="input__control"
+                    type="text"
+                    value={keywords}
+                    onChange={(event) => setKeywords(event.target.value)}
+                    placeholder="e.g., Kapeng Barako tasting, kids herb potting, calamansi harvest"
+                    disabled={drafting || savingExperience}
+                  />
+                  <button
+                    className={`avi-action-button${drafting ? ' is-drafting' : ''}`}
+                    type="button"
+                    disabled={drafting || savingExperience}
+                    onClick={handleDraftWithAvi}
+                  >
+                    {drafting ? (
+                      <>
+                        <Loader2
+                          className="avi-spinner"
+                          size={16}
+                          strokeWidth={2}
+                          aria-hidden="true"
+                        />
+                        Drafting…
+                      </>
+                    ) : (
+                      <>
+                        <AviEmblem className="avi-sparkle-icon" size={16} />
+                        Draft with AVI
+                      </>
+                    )}
+                  </button>
+                </div>
+                {draftNotice && (
+                  <p className="avi-drafter-box__notice" role="status">
+                    {draftNotice}
+                  </p>
+                )}
+              </div>
+
+              <form className="avi-modal__form" onSubmit={handleSaveExperience}>
                 <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-duration">
-                    Duration (minutes)
+                  <label className="form-field__label" htmlFor="exp-title">
+                    Experience title
                   </label>
                   <input
-                    id="exp-duration"
+                    id="exp-title"
                     className="input__control"
-                    type="number"
-                    min="15"
-                    step="15"
-                    value={draft.durationMinutes}
-                    onChange={(event) =>
-                      setDraft((current) => ({ ...current, durationMinutes: event.target.value }))
-                    }
-                    disabled={savingExperience}
+                    type="text"
                     required
+                    value={draft.name}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, name: event.target.value }))
+                    }
+                    placeholder="e.g., Orchard walk & calamansi picking"
+                    disabled={savingExperience}
                   />
                 </div>
 
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-price">
-                    Price per guest (₱)
-                  </label>
-                  <div className="avi-peso-field">
-                    <span className="avi-peso-field__symbol" aria-hidden="true">
-                      ₱
-                    </span>
+                <div className="avi-modal__grid">
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="exp-category">
+                      Category
+                    </label>
+                    <CustomSelect
+                      id="exp-category"
+                      value={draft.categoryId}
+                      options={categories.map((category) => ({
+                        value: category.id,
+                        label: category.name,
+                      }))}
+                      onChange={(value) =>
+                        setDraft((current) => ({ ...current, categoryId: value }))
+                      }
+                      disabled={savingExperience}
+                      ariaLabel="Experience category"
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="exp-duration">
+                      Duration (minutes)
+                    </label>
                     <input
-                      id="exp-price"
+                      id="exp-duration"
                       className="input__control"
                       type="number"
-                      min="0"
-                      step="10"
-                      value={draft.pricePerGuest}
+                      min="15"
+                      step="15"
+                      value={draft.durationMinutes}
                       onChange={(event) =>
-                        setDraft((current) => ({ ...current, pricePerGuest: event.target.value }))
+                        setDraft((current) => ({ ...current, durationMinutes: event.target.value }))
                       }
-                      placeholder="650"
                       disabled={savingExperience}
                       required
                     />
                   </div>
-                </div>
-              </div>
 
-              <div className="avi-modal__grid">
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-max-guests">
-                    Max guests per session
-                  </label>
-                  <input
-                    id="exp-max-guests"
-                    className="input__control"
-                    type="number"
-                    min="1"
-                    value={draft.maxGuests}
-                    onChange={(event) =>
-                      setDraft((current) => ({ ...current, maxGuests: event.target.value }))
-                    }
-                    disabled={savingExperience}
-                    required
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-status">
-                    Status
-                  </label>
-                  <CustomSelect
-                    id="exp-status"
-                    value={draft.status}
-                    options={[
-                      { value: 'draft', label: 'Draft' },
-                      { value: 'published', label: 'Published' },
-                    ]}
-                    onChange={(value) =>
-                      setDraft((current) => ({ ...current, status: value }))
-                    }
-                    disabled={savingExperience}
-                    ariaLabel="Experience status"
-                  />
-                </div>
-
-                <div className="form-field">
-                  <label className="form-field__label" htmlFor="exp-photo">
-                    Photo URL (optional)
-                  </label>
-                  <input
-                    id="exp-photo"
-                    className="input__control"
-                    type="text"
-                    value={draft.photoUrl}
-                    onChange={(event) =>
-                      setDraft((current) => ({ ...current, photoUrl: event.target.value }))
-                    }
-                    placeholder="/images/story/farm-landscape.jpg"
-                    disabled={savingExperience}
-                  />
-                </div>
-              </div>
-
-              <div className="form-field">
-                <label className="form-field__label" htmlFor="exp-photo-file">
-                  Experience photo upload
-                </label>
-                <div className="upload-preview-row">
-                  <img
-                    className="upload-preview-row__thumb"
-                    src={photoPreview || draft.photoUrl || '/images/story/farm-landscape.jpg'}
-                    alt={draft.name ? `${draft.name} preview` : 'Experience photo preview'}
-                  />
-                  <div className="upload-preview-row__meta">
-                    <input
-                      id="exp-photo-file"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-                      onChange={handlePhotoFileChange}
-                      disabled={savingExperience}
-                    />
-                    <span className="form-hint">
-                      {photoFile
-                        ? `Selected: ${photoFile.name} (${formatFileSize(photoFile.size)})`
-                        : 'JPG, PNG, or WebP · max 5 MB. Uploaded to experience-photos on save.'}
-                    </span>
-                    {photoFile && (
-                      <button
-                        type="button"
-                        className="link-button"
-                        onClick={() => {
-                          setPhotoFile(null);
-                          setPhotoPreview('');
-                          setPhotoError('');
-                        }}
-                        disabled={savingExperience}
-                      >
-                        Remove selected photo
-                      </button>
-                    )}
-                    {photoError && (
-                      <span className="form-message is-error" role="alert">
-                        {photoError}
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="exp-price">
+                      Price per guest (₱)
+                    </label>
+                    <div className="avi-peso-field">
+                      <span className="avi-peso-field__symbol" aria-hidden="true">
+                        ₱
                       </span>
-                    )}
+                      <input
+                        id="exp-price"
+                        className="input__control"
+                        type="number"
+                        min="0"
+                        step="10"
+                        value={draft.pricePerGuest}
+                        onChange={(event) =>
+                          setDraft((current) => ({ ...current, pricePerGuest: event.target.value }))
+                        }
+                        placeholder="650"
+                        disabled={savingExperience}
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="form-field">
-                <label className="form-field__label" htmlFor="exp-description">
-                  Description
-                </label>
-                <textarea
-                  id="exp-description"
-                  className="input__control"
-                  rows="4"
-                  value={draft.description}
-                  onChange={(event) =>
-                    setDraft((current) => ({ ...current, description: event.target.value }))
-                  }
-                  placeholder="Share what guests will experience, harvest, or taste during their visit…"
-                  disabled={savingExperience}
-                />
-              </div>
+                <div className="avi-modal__grid">
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="exp-max-guests">
+                      Max guests per session
+                    </label>
+                    <input
+                      id="exp-max-guests"
+                      className="input__control"
+                      type="number"
+                      min="1"
+                      value={draft.maxGuests}
+                      onChange={(event) =>
+                        setDraft((current) => ({ ...current, maxGuests: event.target.value }))
+                      }
+                      disabled={savingExperience}
+                      required
+                    />
+                  </div>
 
-              <div className="avi-modal__actions">
-                <button
-                  className="button button--ghost"
-                  type="button"
-                  onClick={() => setCreateOpen(false)}
-                  disabled={savingExperience}
-                >
-                  Cancel
-                </button>
-                <button
-                  className="button button--primary"
-                  type="submit"
-                  disabled={savingExperience || !draft.name.trim()}
-                >
-                  {savingExperience
-                    ? 'Saving…'
-                    : draft.id
-                      ? 'Save changes'
-                      : 'Save experience'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="exp-status">
+                      Status
+                    </label>
+                    <CustomSelect
+                      id="exp-status"
+                      value={draft.status}
+                      options={[
+                        { value: 'draft', label: 'Draft' },
+                        { value: 'published', label: 'Published' },
+                      ]}
+                      onChange={(value) =>
+                        setDraft((current) => ({ ...current, status: value }))
+                      }
+                      disabled={savingExperience}
+                      ariaLabel="Experience status"
+                    />
+                  </div>
+
+                  <div className="form-field">
+                    <label className="form-field__label" htmlFor="exp-photo">
+                      Photo URL (optional)
+                    </label>
+                    <input
+                      id="exp-photo"
+                      className="input__control"
+                      type="text"
+                      value={draft.photoUrl}
+                      onChange={(event) =>
+                        setDraft((current) => ({ ...current, photoUrl: event.target.value }))
+                      }
+                      placeholder="/images/story/farm-landscape.jpg"
+                      disabled={savingExperience}
+                    />
+                  </div>
+                </div>
+
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="exp-photo-file">
+                    Experience photo upload
+                  </label>
+                  <div className="upload-preview-row">
+                    <img
+                      className="upload-preview-row__thumb"
+                      src={photoPreview || draft.photoUrl || '/images/story/farm-landscape.jpg'}
+                      alt={draft.name ? `${draft.name} preview` : 'Experience photo preview'}
+                    />
+                    <div className="upload-preview-row__meta">
+                      <input
+                        id="exp-photo-file"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+                        onChange={handlePhotoFileChange}
+                        disabled={savingExperience}
+                      />
+                      <span className="form-hint">
+                        {photoFile
+                          ? `Selected: ${photoFile.name} (${formatFileSize(photoFile.size)})`
+                          : 'JPG, PNG, or WebP · max 5 MB. Uploaded to experience-photos on save.'}
+                      </span>
+                      {photoFile && (
+                        <button
+                          type="button"
+                          className="link-button"
+                          onClick={() => {
+                            setPhotoFile(null);
+                            setPhotoPreview('');
+                            setPhotoError('');
+                          }}
+                          disabled={savingExperience}
+                        >
+                          Remove selected photo
+                        </button>
+                      )}
+                      {photoError && (
+                        <span className="form-message is-error" role="alert">
+                          {photoError}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="form-field">
+                  <label className="form-field__label" htmlFor="exp-description">
+                    Description
+                  </label>
+                  <textarea
+                    id="exp-description"
+                    className="input__control"
+                    rows="4"
+                    value={draft.description}
+                    onChange={(event) =>
+                      setDraft((current) => ({ ...current, description: event.target.value }))
+                    }
+                    placeholder="Share what guests will experience, harvest, or taste during their visit…"
+                    disabled={savingExperience}
+                  />
+                </div>
+
+                <div className="avi-modal__actions">
+                  <button
+                    className="button button--ghost"
+                    type="button"
+                    onClick={() => setCreateOpen(false)}
+                    disabled={savingExperience}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className="button button--primary"
+                    type="submit"
+                    disabled={savingExperience || !draft.name.trim()}
+                  >
+                    {savingExperience
+                      ? 'Saving…'
+                      : draft.id
+                        ? 'Save changes'
+                        : 'Save experience'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
     </OwnerLayout>
   );
 }
