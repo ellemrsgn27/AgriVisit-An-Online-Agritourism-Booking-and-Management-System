@@ -238,6 +238,8 @@ export default function OwnerExperiencesPage() {
         description: generated.description || current.description,
       }));
       setDraftNotice('Draft filled by AVI. Review and adjust any field before saving.');
+    } catch (err) {
+      setDraftNotice(err?.message || 'Unable to draft experience right now. Please try again.');
     } finally {
       setDrafting(false);
     }

@@ -108,13 +108,16 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
           suggestedCopy: response.suggestedCopy,
         },
       ]);
-    } catch {
+    } catch (err) {
+      const isSafety = err?.code === 'SAFETY_BLOCK' || err?.code === 'EMPTY_CANDIDATE';
       setMessages((prev) => [
         ...prev,
         {
           id: `avi-err-${Date.now()}`,
           role: 'assistant',
-          text: 'Unable to reach AVI right now. Please try your prompt again in a moment.',
+          text: isSafety
+            ? err.message
+            : 'Unable to reach AVI right now. Please try your prompt again in a moment.',
         },
       ]);
     } finally {
