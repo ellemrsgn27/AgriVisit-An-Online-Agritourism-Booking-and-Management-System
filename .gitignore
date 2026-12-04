@@ -9,3 +9,5 @@ dist
 docs/demo-script.md
 *.pdf
 .vercel
+.env*
+!.env.example
