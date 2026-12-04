@@ -2237,7 +2237,7 @@ select.input__control {
 .owner-bookings-workspace, .owner-profile-workspace, .owner-experience-workspace,
 .owner-reviews-workspace, .revenue-bottom-grid, .gate-station { gap: 12px; }
 .admin .admin-intro__copy p, .admin-intro__copy p { font-size: 15px; color: var(--color-ink-soft); }
-.admin-identity__eyebrow, .admin-topbar__crumb, .admin-help, .admin-actions,
+.admin-topbar__crumb, .admin-actions,
 .admin-field label, .admin-metric__label, .admin-table__head, .admin-panel__head .admin-pill { color: var(--color-ink-soft); }
 .admin-identity__eyebrow, .admin-eyebrow, .admin-pill, .booking-status, .status-pill { font-weight: 600; letter-spacing: .04em; }
 .admin-list__row small, .admin-metric__note, .admin-note { color: var(--color-ink-soft); }
