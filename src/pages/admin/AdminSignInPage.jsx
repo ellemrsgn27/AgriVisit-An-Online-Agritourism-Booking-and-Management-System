@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
 import BrandLogo from '../../components/BrandLogo.jsx';
+import PasswordInput from '../../components/PasswordInput.jsx';
 import { formatAuthError, useAuth } from '../../context/AuthContext.jsx';
 import '../../components/AdminLayout.css';
 import './AdminSignIn.css';
@@ -111,9 +112,8 @@ export default function AdminSignInPage() {
             </div>
             <div className="admin-field">
               <label htmlFor="admin-password">Password</label>
-              <input
+              <PasswordInput
                 id="admin-password"
-                type="password"
                 autoComplete="current-password"
                 placeholder="Enter your password"
                 value={password}

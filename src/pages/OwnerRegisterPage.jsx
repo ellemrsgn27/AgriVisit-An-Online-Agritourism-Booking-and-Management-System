@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
 import MapPinPicker from '../components/MapPinPicker.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
@@ -355,9 +356,8 @@ export default function OwnerRegisterPage() {
               <div className="reg-row">
                 <div className="reg-field">
                   <label htmlFor="owner-password">Password</label>
-                  <input
+                  <PasswordInput
                     id="owner-password"
-                    type="password"
                     placeholder="Create a password"
                     autoComplete="new-password"
                     minLength={12}
@@ -369,9 +369,8 @@ export default function OwnerRegisterPage() {
                 </div>
                 <div className="reg-field">
                   <label htmlFor="owner-confirm">Confirm password</label>
-                  <input
+                  <PasswordInput
                     id="owner-confirm"
-                    type="password"
                     placeholder="Re-enter password"
                     autoComplete="new-password"
                     minLength={12}

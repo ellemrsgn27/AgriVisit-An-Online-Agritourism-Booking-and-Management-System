@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import {
   formatAuthError,
   getDefaultRouteForAccount,
@@ -251,9 +252,8 @@ export default function LoginPage() {
                 <label className="form-field__label" htmlFor="login-password">
                   Password
                 </label>
-                <input
+                <PasswordInput
                   id="login-password"
-                  type="password"
                   autoComplete="current-password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}

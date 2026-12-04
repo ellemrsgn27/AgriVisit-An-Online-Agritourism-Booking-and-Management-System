@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
 import '../register.css';
 
@@ -174,9 +175,8 @@ export default function TouristRegisterPage() {
 
               <div className="reg-field">
                 <label htmlFor="reg-password">Password</label>
-                <input
+                <PasswordInput
                   id="reg-password"
-                  type="password"
                   placeholder="Create a password"
                   autoComplete="new-password"
                   minLength={12}
@@ -190,9 +190,8 @@ export default function TouristRegisterPage() {
 
               <div className="reg-field">
                 <label htmlFor="reg-confirm">Confirm password</label>
-                <input
+                <PasswordInput
                   id="reg-confirm"
-                  type="password"
                   placeholder="Re-enter your password"
                   autoComplete="new-password"
                   minLength={12}
