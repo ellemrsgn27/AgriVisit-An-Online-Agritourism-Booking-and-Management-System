@@ -155,6 +155,11 @@ export default function Layout({ children }) {
           </nav>
 
           <div className="site-header__utilities">
+            {!user && (
+              <Link className="header-mobile-login" to="/login">
+                Log in
+              </Link>
+            )}
             <ThemeToggle />
 
             <button

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
@@ -20,11 +20,17 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(location.state?.notice || '');
+  const roleGuardActiveRef = useRef(false);
 
-  const isPendingOwner = !loading && Boolean(user) && account?.role === 'owner' && account?.status === 'pending';
+  const isPendingOwner =
+    !submitting &&
+    !loading &&
+    Boolean(user) &&
+    account?.role === 'owner' &&
+    account?.status === 'pending';
 
   useEffect(() => {
-    if (loading || !user || !account) return;
+    if (loading || submitting || roleGuardActiveRef.current || !user || !account) return;
     if (account.role === 'owner' && account.status === 'pending') return;
     if (account.status !== 'active') return;
 
@@ -47,17 +53,24 @@ export default function LoginPage() {
     }
 
     navigate(getDefaultRouteForAccount(account), { replace: true });
-  }, [loading, user, account, location.state, navigate]);
+  }, [loading, submitting, user, account, location.state, navigate]);
+
+  function handleRoleSelect(nextRole) {
+    setRole(nextRole);
+    setError('');
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
     setError('');
     setNotice('');
+    roleGuardActiveRef.current = true;
     setSubmitting(true);
 
     const { account: profile, error: signInError } = await signIn({ email, password });
 
     if (signInError) {
+      roleGuardActiveRef.current = false;
       setError(formatAuthError(signInError));
       setSubmitting(false);
       return;
@@ -65,20 +78,42 @@ export default function LoginPage() {
 
     if (!profile) {
       await signOut();
+      roleGuardActiveRef.current = false;
       setError('Your account profile could not be loaded. Please contact AgriVisit support.');
+      setSubmitting(false);
+      return;
+    }
+
+    if (profile.role !== role) {
+      await signOut();
+      roleGuardActiveRef.current = false;
+      if (role === 'tourist' && profile.role === 'owner') {
+        setError(
+          'This account is registered as a Farm Owner. Switch to the Farm Owner tab above to sign in to your farm workspace.'
+        );
+      } else if (role === 'owner' && profile.role === 'tourist') {
+        setError(
+          "This account is registered as a Tourist. Switch to the Tourist tab above (or click 'Register your farm' to apply as a grower)."
+        );
+      } else if (profile.role === 'admin') {
+        setError('This account is registered as an Administrator. Please sign in through the admin portal.');
+      } else {
+        setError('This account role does not match the selected login tab. Please switch tabs and try again.');
+      }
       setSubmitting(false);
       return;
     }
 
     if (profile.status === 'suspended') {
       await signOut();
+      roleGuardActiveRef.current = false;
       setError('This account has been suspended. Please contact an administrator.');
       setSubmitting(false);
       return;
     }
 
     if (profile.role === 'owner' && profile.status === 'pending') {
-      setRole('owner');
+      roleGuardActiveRef.current = false;
       setNotice('Your farm owner account is pending administrator approval. Access to the owner workspace unlocks once approved.');
       setSubmitting(false);
       return;
@@ -86,10 +121,13 @@ export default function LoginPage() {
 
     if (profile.status !== 'active') {
       await signOut();
+      roleGuardActiveRef.current = false;
       setError('This account is not active yet. Please contact AgriVisit support.');
       setSubmitting(false);
       return;
     }
+
+    roleGuardActiveRef.current = false;
 
     const from = location.state?.from;
     const fromPath = from?.pathname;
@@ -151,7 +189,7 @@ export default function LoginPage() {
                 role="tab"
                 aria-selected={role === 'tourist'}
                 className={`auth-role-switch__option${role === 'tourist' ? ' is-active' : ''}`}
-                onClick={() => setRole('tourist')}
+                onClick={() => handleRoleSelect('tourist')}
               >
                 <Icon name="sprout" /> Tourist
               </button>
@@ -160,7 +198,7 @@ export default function LoginPage() {
                 role="tab"
                 aria-selected={role === 'owner'}
                 className={`auth-role-switch__option${role === 'owner' ? ' is-active' : ''}`}
-                onClick={() => setRole('owner')}
+                onClick={() => handleRoleSelect('owner')}
               >
                 <Icon name="leaf-check" /> Farm owner
               </button>

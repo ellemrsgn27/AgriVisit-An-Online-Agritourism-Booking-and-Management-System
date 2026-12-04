@@ -246,6 +246,7 @@ export default function BookingsPage() {
   const [cancellingId, setCancellingId] = useState(null);
   const [tab, setTab] = useState('all');
   const [impactOpen, setImpactOpen] = useState(false);
+  const [impactMobileOpen, setImpactMobileOpen] = useState(false);
   const [tiersGuideOpen, setTiersGuideOpen] = useState(true);
   const [selectedId, setSelectedId] = useState(newBookingId);
   const [confirmationRef, setConfirmationRef] = useState(newBookingRef);
@@ -507,7 +508,43 @@ export default function BookingsPage() {
           </div>
         )}
 
-        <section className="farm-impact" aria-labelledby="farm-impact-title">
+        <section
+          className={`farm-impact${impactMobileOpen ? ' is-mobile-expanded' : ''}`}
+          aria-labelledby="farm-impact-title"
+        >
+          <div className="farm-impact__mobile-bar">
+            <div className="farm-impact__mobile-summary">
+              <div className="farm-impact__mobile-title-row">
+                <span className="farm-impact__mobile-eyebrow">Your farm impact</span>
+                <span className={`farm-impact__mobile-tier farm-impact__tier-badge--${currentTier.id}`}>
+                  Level {currentTier.level} {currentTier.name}
+                </span>
+              </div>
+              <p className="farm-impact__mobile-stats">
+                {activeVisitCount} {activeVisitCount === 1 ? 'visit' : 'visits'} ·{' '}
+                {formatPeso(supportedTotal)}
+              </p>
+            </div>
+            <div className="farm-impact__mobile-actions">
+              <button
+                type="button"
+                className="farm-impact__mobile-link"
+                onClick={() => setImpactOpen(true)}
+              >
+                Tier guide
+              </button>
+              <button
+                type="button"
+                className="farm-impact__mobile-toggle"
+                aria-expanded={impactMobileOpen}
+                aria-controls="farm-impact-grid"
+                onClick={() => setImpactMobileOpen((current) => !current)}
+              >
+                {impactMobileOpen ? 'Hide ▴' : 'Details ▾'}
+              </button>
+            </div>
+          </div>
+
           <div className="farm-impact__heading">
             <div>
               <h2 id="farm-impact-title">Your farm impact</h2>
@@ -523,7 +560,7 @@ export default function BookingsPage() {
               View impact &amp; tier guide
             </button>
           </div>
-          <div className="farm-impact__grid">
+          <div id="farm-impact-grid" className="farm-impact__grid">
             <article className="farm-impact__card">
               <h3>Farms supported</h3>
               <strong className="farm-impact__hero">
