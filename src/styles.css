@@ -6376,7 +6376,7 @@ button:not(.booking-status):not(.status-pill):not(.admin-pill), .link-button, a.
 .admin-note, .admin-metric__note { color: var(--color-ink-soft); }
 .console-navigation__link, .admin-nav__link { font-size: 15px; }
 .page-shell { gap: 16px; padding: 24px var(--page-gutter) 28px; }
-.auth-shell { padding-top: 24px; padding-bottom: 28px; }
+.auth-shell { padding-top: 24px; padding-bottom: 48px; }
 .console-panel { gap: 14px; padding: 18px; }
 .console-card, .stat-card, .review-card { padding: 18px; }
 .admin-content { gap: 14px; padding: 24px; }
