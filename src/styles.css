@@ -491,6 +491,29 @@ select.input__control {
   white-space: nowrap;
 }
 
+.account-actions__admin-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 5px 13px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background-color: var(--color-brand-soft);
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--color-brand-text);
+  white-space: nowrap;
+  transition: background-color var(--duration) var(--ease),
+    border-color var(--duration) var(--ease),
+    transform 150ms ease-out;
+}
+
+.account-actions__admin-pill:hover {
+  background-color: var(--color-brand-soft-hover);
+  border-color: var(--color-brand);
+  transform: translateY(-1px);
+}
+
 .account-actions__divider {
   width: 1px;
   height: 24px;

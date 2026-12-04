@@ -30,10 +30,11 @@ export default function LoginPage() {
 
     const from = location.state?.from;
     const fromPath = from?.pathname;
-    if (fromPath && fromPath !== '/login') {
+    if (fromPath && fromPath !== '/login' && !fromPath.startsWith('/register')) {
       const canReturn =
         (account.role === 'tourist' &&
-          (fromPath.startsWith('/bookings') || fromPath.startsWith('/checkout'))) ||
+          !fromPath.startsWith('/admin') &&
+          !fromPath.startsWith('/owner')) ||
         (account.role === 'owner' && fromPath.startsWith('/owner')) ||
         (account.role === 'admin' && fromPath.startsWith('/admin'));
       if (canReturn) {
@@ -83,18 +84,22 @@ export default function LoginPage() {
       return;
     }
 
-    if (profile.role === 'admin') {
-      navigate('/admin/overview', { replace: true });
+    if (profile.status !== 'active') {
+      await signOut();
+      setError('This account is not active yet. Please contact AgriVisit support.');
+      setSubmitting(false);
       return;
     }
 
     const from = location.state?.from;
     const fromPath = from?.pathname;
-    if (fromPath && fromPath !== '/login') {
+    if (fromPath && fromPath !== '/login' && !fromPath.startsWith('/register')) {
       const canReturn =
         (profile.role === 'tourist' &&
-          (fromPath.startsWith('/bookings') || fromPath.startsWith('/checkout'))) ||
-        (profile.role === 'owner' && fromPath.startsWith('/owner'));
+          !fromPath.startsWith('/admin') &&
+          !fromPath.startsWith('/owner')) ||
+        (profile.role === 'owner' && fromPath.startsWith('/owner')) ||
+        (profile.role === 'admin' && fromPath.startsWith('/admin'));
       if (canReturn) {
         navigate(`${fromPath}${from?.search || ''}`, {
           replace: true,

@@ -19,14 +19,14 @@ export default function Layout({ children }) {
 
   const initials = getAccountInitials(account, user);
   const portalTarget = getDefaultRouteForAccount(account);
-  const portalLabel =
-    role === 'admin'
-      ? 'Admin console'
-      : role === 'owner'
-        ? status === 'active'
-          ? 'Owner workspace'
-          : 'Approval pending'
-        : null;
+  const avatarTarget = role === 'tourist' ? '/bookings' : portalTarget;
+  const isAdmin = Boolean(user && account?.role === 'admin');
+  const ownerPortalLabel =
+    role === 'owner'
+      ? status === 'active'
+        ? 'Owner workspace'
+        : 'Approval pending'
+      : null;
 
   async function handleSignOut() {
     setOpen(false);
@@ -74,9 +74,13 @@ export default function Layout({ children }) {
             <div className="account-actions">
               {user ? (
                 <>
-                  {portalLabel ? (
+                  {isAdmin ? (
+                    <Link className="account-actions__admin-pill" to="/admin" onClick={() => setOpen(false)}>
+                      Admin console
+                    </Link>
+                  ) : ownerPortalLabel ? (
                     <Link className="account-actions__host" to={portalTarget} onClick={() => setOpen(false)}>
-                      {portalLabel}
+                      {ownerPortalLabel}
                     </Link>
                   ) : (
                     <Link className="account-actions__host" to="/register/owner" onClick={() => setOpen(false)}>
@@ -89,7 +93,7 @@ export default function Layout({ children }) {
                   </button>
                   <Link
                     className="visitor-avatar"
-                    to={portalTarget}
+                    to={avatarTarget}
                     aria-label={account ? `${account.first_name} ${account.last_name}` : 'Account'}
                     onClick={() => setOpen(false)}
                   >

@@ -40,7 +40,7 @@ const OwnerOnly = ({ children }) => (
 );
 
 const AdminOnly = ({ children }) => (
-  <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/sign-in">
+  <ProtectedRoute allowedRoles={['admin']} redirectTo="/login">
     {children}
   </ProtectedRoute>
 );
@@ -60,7 +60,7 @@ export default function App() {
       <Route path="/register/tourist" element={<TouristRegisterPage />} />
       <Route path="/register/owner" element={<OwnerRegisterPage />} />
       <Route path="/pending" element={<PendingApprovalPage />} />
-      <Route path="/owner" element={<Navigate to="/owner/overview" replace />} />
+      <Route path="/owner" element={<OwnerOnly><Navigate to="/owner/overview" replace /></OwnerOnly>} />
       <Route path="/owner/overview" element={<OwnerOnly><OwnerOverviewPage /></OwnerOnly>} />
       <Route path="/owner/farm-profile" element={<OwnerOnly><OwnerFarmProfilePage /></OwnerOnly>} />
       <Route path="/owner/experiences" element={<OwnerOnly><OwnerExperiencesPage /></OwnerOnly>} />
@@ -68,7 +68,7 @@ export default function App() {
       <Route path="/owner/qr-checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
       <Route path="/owner/reviews" element={<OwnerOnly><OwnerReviewsPage /></OwnerOnly>} />
       <Route path="/owner/revenue" element={<OwnerOnly><OwnerRevenuePage /></OwnerOnly>} />
-      <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
+      <Route path="/admin" element={<AdminOnly><Navigate to="/admin/overview" replace /></AdminOnly>} />
       <Route path="/admin/sign-in" element={<AdminSignInPage />} />
       <Route path="/admin/overview" element={<AdminOnly><AdminOverviewPage /></AdminOnly>} />
       <Route path="/admin/approvals" element={<AdminOnly><AdminApprovalsPage /></AdminOnly>} />

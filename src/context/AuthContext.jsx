@@ -20,11 +20,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function getDefaultRouteForAccount(account) {
   if (!account) return '/login';
-  if (account.role === 'admin') return '/admin/overview';
+  if (account.role === 'admin') return '/admin';
   if (account.role === 'owner') {
-    return account.status === 'active' ? '/owner/overview' : '/pending';
+    return account.status === 'active' ? '/owner' : '/pending';
   }
-  return '/bookings';
+  return '/';
 }
 
 export function getAccountInitials(account, user) {
