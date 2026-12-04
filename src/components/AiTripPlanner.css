@@ -376,26 +376,50 @@
 
 @media (max-width: 768px) {
   .aitp-launcher {
-    right: 14px;
-    bottom: 14px;
-    padding: 8px 13px;
-    gap: 7px;
-    font-size: 0.82rem;
+    right: 16px;
+    bottom: 16px;
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    border-radius: 999px;
+  }
+
+  .aitp-launcher__label {
+    display: none;
   }
 
   .aitp-launcher__badge {
-    width: 24px;
-    height: 24px;
+    width: auto;
+    height: auto;
+    background: transparent;
+    line-height: 1;
   }
 
   .aitp-launcher__badge svg {
-    width: 14px;
-    height: 14px;
+    display: block;
+    width: 16px;
+    height: 16px;
   }
 
   .aitp-launcher__tag {
-    padding: 3px 7px;
-    font-size: 0.68rem;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #173828;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1;
+  }
+
+  [data-theme='dark'] .aitp-launcher__tag {
+    border: 0;
+    background: transparent;
+    color: #f6b285;
   }
 
   .aitp-input {
