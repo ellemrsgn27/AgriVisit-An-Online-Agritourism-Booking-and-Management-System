@@ -42,10 +42,10 @@ npm run preview
 
 ## Setup: Connecting the Database (Supabase)
 
-1. Copy `.env.example` from the repository root and rename the copy to `.env` inside `src/` (`src/.env`, where Vite loads environment variables).
-2. Open `src/.env` and paste your own Supabase Project URL and anon (public) key after the `=` signs.
+1. Copy `.env.example` from the repository root to `.env` in the repository root. Vite is configured to load environment variables from this directory.
+2. Open `.env` and paste your Supabase Project URL and anon (public) key after the `=` signs.
 3. Never commit `.env` to git. It is listed in `.gitignore` to keep your keys private.
-4. Until the database is connected, the app shows sample data from `src/services/agriData.js`.
+4. Restart the dev server after changing `.env`. The app requires these values to initialize Supabase; some screens also use sample data from `src/services/agriData.js`.
 
 ---
 

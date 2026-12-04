@@ -1,14 +1,42 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import {
-  fetchApprovedFarms,
-  fetchPublishedExperiences,
-  fetchCategories,
-  formatPeso,
-  formatDuration,
-} from '../lib/catalog';
-import { useAuth } from '../context/AuthContext';
+import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useInRouterContext, useLocation } from 'react-router-dom';
+import * as catalogApi from '../lib/catalog';
+import * as authApi from '../context/AuthContext';
 import './AiTripPlanner.css';
+
+/* ------------------------------------------------------------------ */
+/* Crash-proof wrappers (a mismatch here can never blank the site)     */
+/* ------------------------------------------------------------------ */
+
+async function safeCall(fn) {
+  if (typeof fn !== 'function') return { data: [], error: new Error('catalog function missing') };
+  try {
+    const res = await fn();
+    if (Array.isArray(res)) return { data: res, error: null };
+    return { data: res?.data ?? [], error: res?.error ?? null };
+  } catch (error) {
+    return { data: [], error };
+  }
+}
+const fetchApprovedFarms = () => safeCall(catalogApi.fetchApprovedFarms);
+const fetchPublishedExperiences = () => safeCall(catalogApi.fetchPublishedExperiences);
+const fetchCategories = () => safeCall(catalogApi.fetchCategories);
+const formatPeso = (v) =>
+  typeof catalogApi.formatPeso === 'function'
+    ? catalogApi.formatPeso(v)
+    : `₱${Number(v || 0).toLocaleString('en-PH')}`;
+const formatDuration = (m) =>
+  typeof catalogApi.formatDuration === 'function'
+    ? catalogApi.formatDuration(m)
+    : `${Math.round(Number(m || 0))} min`;
+
+function useSafeAuth() {
+  try {
+    return (typeof authApi.useAuth === 'function' && authApi.useAuth()) || {};
+  } catch {
+    return {};
+  }
+}
 
 const GEMINI_URL =
   'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
@@ -261,9 +289,10 @@ async function askGemini(history, catalog, firstName) {
 /* Component                                                           */
 /* ------------------------------------------------------------------ */
 
-export default function AiTripPlanner() {
+function PlannerInner() {
   const { pathname } = useLocation();
-  const { user, account } = useAuth() || {};
+  const { user, account } = useSafeAuth();
+
   const [open, setOpen] = useState(false);
   const [catalogState, setCatalogState] = useState({ status: 'idle', items: [], loadedAt: 0 });
   const [messages, setMessages] = useState([]);
@@ -511,5 +540,38 @@ export default function AiTripPlanner() {
         </section>
       )}
     </>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Safety shell: error boundary + router check                         */
+/* ------------------------------------------------------------------ */
+
+class PlannerBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { failed: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(error) {
+    console.error('AiTripPlanner crashed (the rest of the site is unaffected):', error);
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+export default function AiTripPlanner() {
+  const inRouter = useInRouterContext();
+  if (!inRouter) return null;
+  return (
+    <PlannerBoundary>
+      <PlannerInner />
+    </PlannerBoundary>
   );
 }
