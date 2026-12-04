@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
+import { CustomTimePicker } from '../../components/CustomPickers.jsx';
 import MapPinPicker from '../../components/MapPinPicker.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
@@ -377,26 +378,29 @@ export default function OwnerFarmProfilePage() {
                       <span className="day-list__hours">Closed</span>
                     ) : (
                       <span className="day-list__hours">
-                        <input
-                          className="day-list__time-input"
-                          type="time"
-                          aria-label={`${day.dayName} opening time`}
+                        <CustomTimePicker
+                          id={`day-open-${day.weekday}`}
+                          variant="compact"
+                          stepMinutes={30}
+                          ariaLabel={`${day.dayName} opening time`}
                           value={day.opensAt}
-                          onChange={(event) =>
-                            updateOpeningDay(day.weekday, { opensAt: event.target.value })
+                          onChange={(nextTime) =>
+                            updateOpeningDay(day.weekday, { opensAt: nextTime })
                           }
                           disabled={saving}
                         />
                         <span className="day-list__separator" aria-hidden="true">
                           –
                         </span>
-                        <input
-                          className="day-list__time-input"
-                          type="time"
-                          aria-label={`${day.dayName} closing time`}
+                        <CustomTimePicker
+                          id={`day-close-${day.weekday}`}
+                          variant="compact"
+                          align="right"
+                          stepMinutes={30}
+                          ariaLabel={`${day.dayName} closing time`}
                           value={day.closesAt}
-                          onChange={(event) =>
-                            updateOpeningDay(day.weekday, { closesAt: event.target.value })
+                          onChange={(nextTime) =>
+                            updateOpeningDay(day.weekday, { closesAt: nextTime })
                           }
                           disabled={saving}
                         />

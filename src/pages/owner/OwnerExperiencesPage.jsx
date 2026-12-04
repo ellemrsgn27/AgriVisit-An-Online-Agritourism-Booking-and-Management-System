@@ -4,9 +4,10 @@ import { Link } from 'react-router-dom';
 import { Loader2, Minus, Plus, Trash2, X } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
+import { CustomDatePicker, CustomTimePicker } from '../../components/CustomPickers.jsx';
 import { AviEmblem } from '../../components/AviOwnerDrawer.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { formatPeso } from '../../lib/catalog.js';
+import { formatPeso, toIsoDateString } from '../../lib/catalog.js';
 import {
   deleteExperienceSlot,
   fetchOwnerWorkspace,
@@ -627,56 +628,52 @@ export default function OwnerExperiencesPage() {
                   <label className="form-field__label" htmlFor="slot-date">
                     Date
                   </label>
-                  <div className="input">
-                    <input
-                      className="input__control"
-                      id="slot-date"
-                      type="date"
-                      value={slotForm.slotDate}
-                      onChange={(event) =>
-                        setSlotForm((current) => ({ ...current, slotDate: event.target.value }))
-                      }
-                      disabled={savingSlot}
-                      required
-                    />
-                  </div>
+                  <CustomDatePicker
+                    id="slot-date"
+                    name="slotDate"
+                    value={slotForm.slotDate}
+                    min={toIsoDateString(new Date())}
+                    placeholder="Select date"
+                    ariaLabel="Session date"
+                    onChange={(nextDate) =>
+                      setSlotForm((current) => ({ ...current, slotDate: nextDate }))
+                    }
+                    disabled={savingSlot}
+                  />
                 </div>
                 <div className="form-row">
                   <div className="form-field">
                     <label className="form-field__label" htmlFor="slot-start">
                       Starts at
                     </label>
-                    <div className="input">
-                      <input
-                        className="input__control"
-                        id="slot-start"
-                        type="time"
-                        value={slotForm.startsAt}
-                        onChange={(event) =>
-                          setSlotForm((current) => ({ ...current, startsAt: event.target.value }))
-                        }
-                        disabled={savingSlot}
-                        required
-                      />
-                    </div>
+                    <CustomTimePicker
+                      id="slot-start"
+                      name="startsAt"
+                      stepMinutes={30}
+                      ariaLabel="Session start time"
+                      value={slotForm.startsAt}
+                      onChange={(nextTime) =>
+                        setSlotForm((current) => ({ ...current, startsAt: nextTime }))
+                      }
+                      disabled={savingSlot}
+                    />
                   </div>
                   <div className="form-field">
                     <label className="form-field__label" htmlFor="slot-end">
                       Ends at
                     </label>
-                    <div className="input">
-                      <input
-                        className="input__control"
-                        id="slot-end"
-                        type="time"
-                        value={slotForm.endsAt}
-                        onChange={(event) =>
-                          setSlotForm((current) => ({ ...current, endsAt: event.target.value }))
-                        }
-                        disabled={savingSlot}
-                        required
-                      />
-                    </div>
+                    <CustomTimePicker
+                      id="slot-end"
+                      name="endsAt"
+                      align="right"
+                      stepMinutes={30}
+                      ariaLabel="Session end time"
+                      value={slotForm.endsAt}
+                      onChange={(nextTime) =>
+                        setSlotForm((current) => ({ ...current, endsAt: nextTime }))
+                      }
+                      disabled={savingSlot}
+                    />
                   </div>
                 </div>
                 <div className="form-field">
