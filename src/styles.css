@@ -6695,16 +6695,19 @@ textarea,
   position: fixed;
   inset: 0;
   z-index: 1050;
-  display: grid;
-  place-items: center;
-  padding: 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 24px 20px;
   background-color: rgba(15, 27, 21, 0.58);
   animation: impact-backdrop-in 200ms ease-out both;
 }
 
 .avi-modal {
   width: min(100%, 620px);
-  max-height: min(90vh, 760px);
+  max-height: min(calc(100dvh - 48px), 760px);
+  margin: auto 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -6719,6 +6722,7 @@ textarea,
 }
 
 .avi-modal__header {
+  flex-shrink: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -6741,6 +6745,7 @@ textarea,
 }
 
 .avi-drafter-box {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -6819,6 +6824,7 @@ textarea,
 }
 
 .avi-modal__form {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 14px;

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { X, Send, Copy } from 'lucide-react';
-import { askAviAssistant } from '../services/aviService.js';
+import { askAviAssistant, buildLocationLabel } from '../services/aviService.js';
 
 export function AviEmblem({ size = 18, className = '' }) {
   return (
@@ -167,8 +167,8 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
               <h2 className="avi-drawer__title">AVI Co-Pilot</h2>
               <p className="avi-drawer__subtitle">
                 {farmContext?.name || 'Farm workspace'}
-                {farmContext?.city || farmContext?.province
-                  ? ` · ${[farmContext.city, farmContext.province].filter(Boolean).join(', ')}`
+                {buildLocationLabel(farmContext)
+                  ? ` · ${buildLocationLabel(farmContext)}`
                   : ''}
               </p>
             </div>

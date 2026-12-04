@@ -223,8 +223,17 @@ async function callGeminiJson({ systemInstruction, contents }) {
   throw lastError || new Error('gemini-unavailable');
 }
 
-function buildLocationLabel(farm) {
-  return [farm.city, farm.province].filter(Boolean).join(', ');
+export function buildLocationLabel(farm) {
+  const city = String(farm?.city || '').trim();
+  const province = String(farm?.province || '').trim();
+  if (!city) return province;
+  if (!province) return city;
+  const normalizedCity = city.toLowerCase();
+  const normalizedProvince = province.toLowerCase();
+  if (normalizedCity === normalizedProvince || normalizedCity.endsWith(normalizedProvince)) {
+    return city;
+  }
+  return `${city}, ${province}`;
 }
 
 function localAskFallback(prompt, ctx) {
