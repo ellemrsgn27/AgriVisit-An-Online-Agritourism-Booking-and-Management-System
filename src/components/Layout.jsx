@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext.jsx';
+import AiTripPlanner from './AiTripPlanner';
 import {
   getAccountInitials,
   getDefaultRouteForAccount,
@@ -138,6 +139,7 @@ export default function Layout({ children }) {
       </header>
 
       <main id="main">{children}</main>
-    </>
+      <AiTripPlanner /> 
+</>
   );
 }
