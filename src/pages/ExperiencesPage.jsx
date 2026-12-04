@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
+import Icon from '../components/Icon.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
 import {
   fetchCategories,
   fetchPublishedExperiences,
   formatFarmLocation,
+  getCategoryIcon,
 } from '../lib/catalog.js';
 
 const sortOptions = [
@@ -73,10 +75,11 @@ export default function ExperiencesPage() {
 
   const tabs = useMemo(
     () => [
-      { id: 'all', label: 'All' },
+      { id: 'all', label: 'All', icon: getCategoryIcon('all') },
       ...categories.map((category) => ({
         id: category.slug,
         label: category.name,
+        icon: category.icon || getCategoryIcon(category.slug || category.name),
       })),
     ],
     [categories]
@@ -122,6 +125,7 @@ export default function ExperiencesPage() {
                 className={`booking-tabs__tab${activeTab === tab.id ? ' is-active' : ''}`}
                 onClick={() => setActiveTab(tab.id)}
               >
+                <Icon className="booking-tabs__icon" name={tab.icon} />
                 {tab.label} <span className="booking-tabs__count">{countFor(tab.id)}</span>
               </button>
             ))}

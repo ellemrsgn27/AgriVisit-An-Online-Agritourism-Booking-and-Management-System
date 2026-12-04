@@ -19,11 +19,69 @@ export function slugifyCategory(name = '') {
     .replace(/^-+|-+$/g, '');
 }
 
-export function getCategoryIcon(slug) {
-  if (slug === 'fruit-picking') return 'leaf-check';
-  if (slug === 'farm-tours') return 'photo';
-  if (slug === 'workshops') return 'ticket';
-  return 'sprout';
+const FALLBACK_CATEGORY_ICONS = ['sprout', 'sun', 'tractor', 'leaf-check', 'tags'];
+
+export function getCategoryIcon(slugOrName = '') {
+  const normalized = slugifyCategory(slugOrName);
+
+  if (
+    !normalized ||
+    normalized === 'all' ||
+    normalized === 'all-experiences' ||
+    normalized === 'all-categories'
+  ) {
+    return 'layout-grid';
+  }
+  if (
+    normalized === 'farm-tours' ||
+    normalized === 'tours' ||
+    normalized.includes('tour') ||
+    normalized.includes('walk') ||
+    normalized.includes('trail')
+  ) {
+    return 'compass';
+  }
+  if (
+    normalized === 'farm-to-table' ||
+    normalized === 'dining' ||
+    normalized.includes('table') ||
+    normalized.includes('dining') ||
+    normalized.includes('meal') ||
+    normalized.includes('food') ||
+    normalized.includes('culinary') ||
+    normalized.includes('tasting')
+  ) {
+    return 'utensils';
+  }
+  if (
+    normalized === 'fruit-picking' ||
+    normalized === 'harvest' ||
+    normalized.includes('fruit') ||
+    normalized.includes('pick') ||
+    normalized.includes('harvest') ||
+    normalized.includes('orchard') ||
+    normalized.includes('berry')
+  ) {
+    return 'fruit';
+  }
+  if (
+    normalized === 'workshops' ||
+    normalized === 'workshop' ||
+    normalized === 'craft' ||
+    normalized.includes('workshop') ||
+    normalized.includes('craft') ||
+    normalized.includes('class') ||
+    normalized.includes('cooking') ||
+    normalized.includes('herb')
+  ) {
+    return 'mortar';
+  }
+
+  let hash = 0;
+  for (let i = 0; i < normalized.length; i += 1) {
+    hash = (hash * 31 + normalized.charCodeAt(i)) >>> 0;
+  }
+  return FALLBACK_CATEGORY_ICONS[hash % FALLBACK_CATEGORY_ICONS.length];
 }
 
 export function formatPeso(value) {

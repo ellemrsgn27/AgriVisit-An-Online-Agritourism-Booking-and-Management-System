@@ -134,7 +134,12 @@ export default function CustomSelect({
         onClick={() => setOpen((current) => !current)}
         onKeyDown={handleTriggerKeyDown}
       >
-        {icon && <Icon className="input__icon agri-picker__left-icon" name={icon} />}
+        {(selectedOption?.icon || icon) && (
+          <Icon
+            className="input__icon agri-picker__left-icon"
+            name={selectedOption?.icon || icon}
+          />
+        )}
         <span className="agri-picker__value">{displayLabel}</span>
         <Icon className="input__icon agri-select__chevron" name="chevron" />
       </button>
@@ -166,7 +171,12 @@ export default function CustomSelect({
               onMouseEnter={() => setHighlightedIndex(index)}
               onClick={() => commitSelection(option)}
             >
-              <span>{option.label}</span>
+              <span className="agri-select__option-label">
+                {option.icon && (
+                  <Icon className="agri-select__option-icon" name={option.icon} />
+                )}
+                <span>{option.label}</span>
+              </span>
               {isSelected && <Icon className="agri-select__check" name="check" />}
             </button>
           );

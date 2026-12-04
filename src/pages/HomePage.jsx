@@ -10,6 +10,7 @@ import {
   fetchCategories,
   fetchPublishedExperiences,
   formatFarmLocation,
+  getCategoryIcon,
 } from '../lib/catalog.js';
 
 export default function HomePage() {
@@ -80,11 +81,11 @@ export default function HomePage() {
 
   const categoryChips = useMemo(
     () => [
-      { key: 'all', label: 'All experiences', icon: 'sprout' },
+      { key: 'all', label: 'All experiences', icon: getCategoryIcon('all') },
       ...categories.map((category) => ({
         key: category.slug,
         label: category.name,
-        icon: category.icon,
+        icon: category.icon || getCategoryIcon(category.slug || category.name),
       })),
     ],
     [categories]
@@ -92,10 +93,11 @@ export default function HomePage() {
 
   const searchCategoryOptions = useMemo(
     () => [
-      { value: 'all', label: 'All categories' },
+      { value: 'all', label: 'All categories', icon: getCategoryIcon('all') },
       ...categories.map((category) => ({
         value: category.slug,
         label: category.name,
+        icon: category.icon || getCategoryIcon(category.slug || category.name),
       })),
     ],
     [categories]

@@ -8275,3 +8275,31 @@ button.agri-guests__pill.is-active {
   }
 }
 
+.booking-tabs__icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: currentColor;
+  opacity: 0.85;
+}
+
+.booking-tabs__tab.is-active .booking-tabs__icon {
+  color: var(--color-brand-text);
+  opacity: 1;
+}
+
+.agri-select__option-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.agri-select__option-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  opacity: 0.85;
+}
+
+

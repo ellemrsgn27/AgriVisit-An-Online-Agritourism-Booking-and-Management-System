@@ -11,6 +11,7 @@ import {
   fetchApprovedFarms,
   fetchCategories,
   formatFarmLocation,
+  getCategoryIcon,
   matchesDateFilter,
 } from '../lib/catalog.js';
 import { fetchFarmRatingSummaries } from '../lib/reviews.js';
@@ -120,10 +121,11 @@ export default function DiscoveryPage() {
 
   const experienceOptions = useMemo(
     () => [
-      { value: 'all', label: 'All categories' },
+      { value: 'all', label: 'All categories', icon: getCategoryIcon('all') },
       ...categories.map((category) => ({
         value: category.slug,
         label: category.name,
+        icon: category.icon || getCategoryIcon(category.slug || category.name),
       })),
     ],
     [categories]
