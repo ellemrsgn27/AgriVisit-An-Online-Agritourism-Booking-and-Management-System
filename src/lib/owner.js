@@ -10,7 +10,9 @@ import {
 } from './catalog.js';
 import { getPaymentMethodLabel } from './bookings.js';
 import {
+  createDocumentSignedUrl,
   FARM_DOCUMENTS_BUCKET,
+  removeFarmVerificationMetadata,
   saveFarmVerificationMetadata,
   uploadFarmDocument,
 } from './storage.js';
@@ -722,6 +724,69 @@ export async function uploadVerificationDocument({
   }
 
   return { data: uploadedDoc, error: null };
+}
+
+export async function getVerificationDocumentUrl(doc, options = {}) {
+  const path = typeof doc === 'string' ? doc : doc?.path;
+  if (!path) {
+    return { data: null, error: new Error('Missing verification document path.') };
+  }
+  if (doc?.signedUrl) {
+    return { data: { signedUrl: doc.signedUrl }, error: null };
+  }
+  return createDocumentSignedUrl(path, 3600, options);
+}
+
+export async function removeVerificationDocument(farmId, doc, { ownerId = null } = {}) {
+  const path = typeof doc === 'string' ? doc : String(doc?.path || '').trim();
+  const bucket = doc?.bucket || FARM_DOCUMENTS_BUCKET;
+
+  if (!farmId && !path) {
+    return { data: null, error: new Error('Missing farm ID and verification document path.') };
+  }
+
+  let activeOwnerId = ownerId;
+  if (!activeOwnerId) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    activeOwnerId = user?.id || null;
+  }
+
+  if (path) {
+    const { error: storageError } = await supabase.storage.from(bucket).remove([path]);
+    if (storageError) {
+      console.error(
+        `[VerificationRemove] step="storage.remove" bucket="${bucket}" path="${path}" error:`,
+        storageError
+      );
+      return {
+        data: null,
+        error: new Error(`[storage.remove · bucket "${bucket}"] ${storageError.message}`),
+      };
+    }
+  }
+
+  if (farmId) {
+    const { data: remainingDocs, error: metaError } = await removeFarmVerificationMetadata(
+      farmId,
+      doc || path,
+      { ownerId: activeOwnerId }
+    );
+    if (metaError) {
+      console.error(
+        `[VerificationRemove] step="db.update" table="public.farms" column="verification_documents" farmId="${farmId}" error:`,
+        metaError
+      );
+      return {
+        data: remainingDocs || [],
+        error: new Error(`[db.update · table "public.farms"] ${metaError.message}`),
+      };
+    }
+    return { data: remainingDocs || [], error: null };
+  }
+
+  return { data: [], error: null };
 }
 
 export async function saveOwnerExperience(farmId, experiencePayload) {

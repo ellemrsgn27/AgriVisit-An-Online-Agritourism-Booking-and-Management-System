@@ -139,3 +139,24 @@ create policy "admin_storage_select_farm_documents"
     bucket_id = 'farm-documents'
     and public.is_admin()
   );
+
+-- 10. Explicit DELETE policy for owner-uploaded verification documents in 'farm-documents'
+drop policy if exists "owner_delete_verification_documents" on storage.objects;
+create policy "owner_delete_verification_documents"
+  on storage.objects
+  for delete
+  to authenticated
+  using (
+    bucket_id = 'farm-documents'
+    and (
+      public.is_admin()
+      or (storage.foldername(name))[1] = auth.uid()::text
+      or exists (
+        select 1
+        from public.farms f
+        where f.id::text = (storage.foldername(name))[1]
+          and f.owner_id = auth.uid()
+      )
+    )
+  );
+

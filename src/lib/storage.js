@@ -340,6 +340,59 @@ export async function saveFarmVerificationMetadata(
   }
 }
 
+export async function removeFarmVerificationMetadata(
+  farmId,
+  targetDoc,
+  { ownerId = null } = {}
+) {
+  if (!farmId) return { data: [], error: null };
+
+  const targetPath = typeof targetDoc === 'string' ? targetDoc : String(targetDoc?.path || '').trim();
+  const targetId = typeof targetDoc === 'object' ? targetDoc?.id : null;
+  const existing = await fetchFarmVerificationMetadata(farmId);
+
+  const remaining = existing.filter((entry) => {
+    if (targetPath && entry.path === targetPath) return false;
+    if (targetId && entry.id === targetId) return false;
+    return true;
+  });
+
+  try {
+    let query = supabase
+      .from('farms')
+      .update({
+        verification_documents: remaining.map((doc) => ({
+          name: doc.name,
+          path: doc.path,
+          type: doc.type || null,
+          label: doc.label,
+          size: doc.size ?? null,
+          mimeType: doc.mimeType || null,
+          uploaded_at: doc.createdAt || new Date().toISOString(),
+        })),
+      })
+      .eq('id', farmId);
+
+    if (ownerId) {
+      query = query.eq('owner_id', ownerId);
+    }
+
+    const { error } = await query;
+
+    if (error) {
+      const msg = String(error.message || '').toLowerCase();
+      if (error.code === '42703' || msg.includes('verification_documents')) {
+        return { data: remaining, error: null };
+      }
+      return { data: remaining, error };
+    }
+
+    return { data: remaining, error: null };
+  } catch (err) {
+    return { data: remaining, error: err };
+  }
+}
+
 export async function listSubmittedFarmDocuments({
   ownerId,
   farmId,

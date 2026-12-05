@@ -12787,3 +12787,102 @@ button.agri-time__option.is-selected {
     border-radius: 14px;
   }
 }
+
+/* Owner verification document list & actions */
+.owner-doc-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--color-border);
+}
+
+.owner-doc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.owner-doc-row__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.owner-doc-row__label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.owner-doc-row__meta {
+  font-size: 13px;
+  color: var(--color-ink-muted);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.owner-doc-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.owner-doc-action,
+a.owner-doc-action,
+button.owner-doc-action {
+  min-height: 36px;
+  height: auto;
+  padding: 6px 12px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+
+.owner-doc-action--danger,
+button.owner-doc-action--danger {
+  color: var(--color-danger, #b42318);
+  border-color: rgba(180, 35, 24, 0.28);
+}
+
+.owner-doc-action--danger:hover:not(:disabled),
+button.owner-doc-action--danger:hover:not(:disabled) {
+  background-color: rgba(180, 35, 24, 0.08);
+  border-color: rgba(180, 35, 24, 0.5);
+  color: var(--color-danger, #b42318);
+}
+
+.owner-doc-action:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+  .owner-doc-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .owner-doc-row__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+  }
+
+  .owner-doc-action,
+  a.owner-doc-action,
+  button.owner-doc-action {
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+  }
+}
+

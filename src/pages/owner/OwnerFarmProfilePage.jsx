@@ -9,6 +9,8 @@ import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
 import {
   buildDefaultOpeningDays,
   fetchOwnerWorkspace,
+  getVerificationDocumentUrl,
+  removeVerificationDocument,
   saveOwnerFarm,
   uploadVerificationDocument,
 } from '../../lib/owner.js';
@@ -61,6 +63,8 @@ export default function OwnerFarmProfilePage() {
   const [submittedDocs, setSubmittedDocs] = useState([]);
   const [docsLoading, setDocsLoading] = useState(false);
   const [uploadingDocType, setUploadingDocType] = useState('');
+  const [viewingDocPath, setViewingDocPath] = useState('');
+  const [removingDocPath, setRemovingDocPath] = useState('');
   const [docError, setDocError] = useState('');
   const [docNotice, setDocNotice] = useState('');
 
@@ -100,7 +104,17 @@ export default function OwnerFarmProfilePage() {
       setDocError(error.message || 'Could not load uploaded verification documents.');
       setSubmittedDocs([]);
     } else {
-      setSubmittedDocs(data || []);
+      const withSignedUrls = await Promise.all(
+        (data || []).map(async (doc) => {
+          if (doc.signedUrl) return doc;
+          const { data: urlData } = await getVerificationDocumentUrl(doc);
+          return {
+            ...doc,
+            signedUrl: urlData?.signedUrl || '',
+          };
+        })
+      );
+      setSubmittedDocs(withSignedUrls);
     }
     setDocsLoading(false);
   }, []);
@@ -183,6 +197,48 @@ export default function OwnerFarmProfilePage() {
     await loadFarmDocuments(farm.id, account.id);
     setDocNotice(`Uploaded ${uploadedDoc.label || file.name} for administrator review.`);
     setUploadingDocType('');
+  }
+
+  async function handleViewDocument(doc) {
+    if (!doc?.path || viewingDocPath || removingDocPath) return;
+    setDocError('');
+    setViewingDocPath(doc.path);
+
+    const { data, error } = await getVerificationDocumentUrl(doc);
+    setViewingDocPath('');
+
+    if (error || !data?.signedUrl) {
+      setDocError(error?.message || 'Could not open this verification document right now.');
+      return;
+    }
+
+    setSubmittedDocs((current) =>
+      current.map((item) =>
+        item.path === doc.path ? { ...item, signedUrl: data.signedUrl } : item
+      )
+    );
+    window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  async function handleRemoveDocument(doc) {
+    if (!farm?.id || !doc?.path || removingDocPath) return;
+    setDocError('');
+    setDocNotice('');
+    setRemovingDocPath(doc.path);
+
+    const { error: removeError } = await removeVerificationDocument(farm.id, doc, {
+      ownerId: account?.id,
+    });
+
+    if (removeError) {
+      setDocError(removeError.message || 'Could not remove verification document.');
+      setRemovingDocPath('');
+      return;
+    }
+
+    setSubmittedDocs((current) => current.filter((item) => item.path !== doc.path));
+    setDocNotice(`Removed ${doc.name || doc.label || 'document'} from verification documents.`);
+    setRemovingDocPath('');
   }
 
   function updateField(field, value) {
@@ -530,16 +586,52 @@ export default function OwnerFarmProfilePage() {
                   </p>
 
                   {!docsLoading && submittedDocs.length > 0 && (
-                    <ul className="day-list">
-                      {submittedDocs.map((doc) => (
-                        <li key={doc.path}>
-                          <span>{doc.label}</span>
-                          <span className="day-list__hours">
-                            {doc.name}
-                            {doc.size ? ` · ${formatFileSize(doc.size)}` : ''}
-                          </span>
-                        </li>
-                      ))}
+                    <ul className="owner-doc-list">
+                      {submittedDocs.map((doc) => {
+                        const isRemoving = removingDocPath === doc.path;
+                        const isViewing = viewingDocPath === doc.path;
+                        const isBusy = isRemoving || isViewing || Boolean(removingDocPath);
+                        return (
+                          <li key={doc.path} className="owner-doc-row">
+                            <div className="owner-doc-row__info">
+                              <strong className="owner-doc-row__label">{doc.label}</strong>
+                              <span className="owner-doc-row__meta">
+                                {doc.name}
+                                {doc.size ? ` · ${formatFileSize(doc.size)}` : ''}
+                              </span>
+                            </div>
+                            <div className="owner-doc-row__actions">
+                              {doc.signedUrl && !isBusy ? (
+                                <a
+                                  className="button button--ghost owner-doc-action"
+                                  href={doc.signedUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  View
+                                </a>
+                              ) : (
+                                <button
+                                  className="button button--ghost owner-doc-action"
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleViewDocument(doc)}
+                                >
+                                  {isViewing ? 'Opening…' : 'View'}
+                                </button>
+                              )}
+                              <button
+                                className="button button--ghost owner-doc-action owner-doc-action--danger"
+                                type="button"
+                                disabled={Boolean(removingDocPath) || isViewing || Boolean(uploadingDocType)}
+                                onClick={() => handleRemoveDocument(doc)}
+                              >
+                                {isRemoving ? 'Removing…' : 'Remove'}
+                              </button>
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
 
