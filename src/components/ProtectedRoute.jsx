@@ -1,5 +1,9 @@
 import { Navigate, useLocation } from 'react-router-dom';
-import { getDefaultRouteForAccount, useAuth } from '../context/AuthContext.jsx';
+import {
+  getDefaultRouteForAccount,
+  normalizeAccountRole,
+  useAuth,
+} from '../context/AuthContext.jsx';
 
 export default function ProtectedRoute({
   allowedRoles = [],
@@ -9,6 +13,9 @@ export default function ProtectedRoute({
 }) {
   const { user, account, role, status, loading } = useAuth();
   const location = useLocation();
+  const normalizedRole = normalizeAccountRole(role || account?.role);
+  const normalizedAllowedRoles = allowedRoles.map((entry) => normalizeAccountRole(entry));
+  const isOwnerRoute = normalizedAllowedRoles.includes('owner') && !normalizedAllowedRoles.includes('tourist');
 
   if (loading) {
     return (
@@ -19,7 +26,10 @@ export default function ProtectedRoute({
   }
 
   if (!user) {
-    const preferredRole = allowedRoles.length === 1 && allowedRoles[0] === 'owner' ? 'owner' : undefined;
+    const preferredRole =
+      normalizedAllowedRoles.length === 1 && normalizedAllowedRoles[0] === 'owner'
+        ? 'owner'
+        : undefined;
     return (
       <Navigate
         to={redirectTo}
@@ -42,11 +52,17 @@ export default function ProtectedRoute({
     );
   }
 
-  if (allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+  const isAuthorizedRole =
+    normalizedAllowedRoles.length === 0 ||
+    normalizedAllowedRoles.includes(normalizedRole) ||
+    (normalizedAllowedRoles.includes('tourist') && normalizedRole === 'owner') ||
+    (isOwnerRoute && normalizedRole === 'admin');
+
+  if (!isAuthorizedRole) {
     return <Navigate to={getDefaultRouteForAccount(account)} replace />;
   }
 
-  if (role === 'owner' && status === 'pending') {
+  if (isOwnerRoute && normalizedRole === 'owner' && status === 'pending') {
     return <Navigate to="/pending" replace />;
   }
 

@@ -13429,3 +13429,9 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   margin-top: 4px;
 }
 
+.auth-recovery-actions .button--ghost {
+  height: 46px;
+  font-size: var(--text-body);
+}
+
+

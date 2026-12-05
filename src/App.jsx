@@ -29,13 +29,13 @@ import BookingsPage from './pages/BookingsPage.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
 const TouristOnly = ({ children }) => (
-  <ProtectedRoute allowedRoles={['tourist']} redirectTo="/login">
+  <ProtectedRoute allowedRoles={['tourist', 'owner']} redirectTo="/login">
     {children}
   </ProtectedRoute>
 );
 
 const OwnerOnly = ({ children }) => (
-  <ProtectedRoute allowedRoles={['owner']} redirectTo="/login">
+  <ProtectedRoute allowedRoles={['owner', 'admin']} redirectTo="/login">
     {children}
   </ProtectedRoute>
 );

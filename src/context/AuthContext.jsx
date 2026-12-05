@@ -22,10 +22,17 @@ const AuthContext = createContext({
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export function normalizeAccountRole(role) {
+  const value = String(role || '').trim().toLowerCase();
+  if (value === 'farm_owner') return 'owner';
+  return value || null;
+}
+
 export function getDefaultRouteForAccount(account) {
   if (!account) return '/login';
-  if (account.role === 'admin') return '/admin';
-  if (account.role === 'owner') {
+  const role = normalizeAccountRole(account.role);
+  if (role === 'admin') return '/admin';
+  if (role === 'owner') {
     return account.status === 'active' ? '/owner' : '/pending';
   }
   return '/';
@@ -401,7 +408,7 @@ export function AuthProvider({ children }) {
   }, [userId, loadAccount]);
 
   const user = session?.user ?? null;
-  const role = account?.role ?? null;
+  const role = normalizeAccountRole(account?.role);
   const status = account?.status ?? null;
   const loading = !sessionReady || (!initialHydrationDoneRef.current && accountLoading);
 

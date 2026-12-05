@@ -7,6 +7,7 @@ import PasswordInput from '../components/PasswordInput.jsx';
 import {
   formatAuthError,
   getDefaultRouteForAccount,
+  normalizeAccountRole,
   useAuth,
 } from '../context/AuthContext.jsx';
 
@@ -26,13 +27,16 @@ export default function LoginPage() {
   const [resetSending, setResetSending] = useState(false);
   const [resetError, setResetError] = useState('');
   const [resetSuccess, setResetSuccess] = useState('');
+  const [ownerWorkspaceChoice, setOwnerWorkspaceChoice] = useState(null);
   const roleGuardActiveRef = useRef(false);
+
+  const accountRole = normalizeAccountRole(account?.role);
 
   const isPendingOwner =
     !submitting &&
     !loading &&
     Boolean(user) &&
-    account?.role === 'owner' &&
+    accountRole === 'owner' &&
     account?.status === 'pending';
 
   useEffect(() => {
@@ -51,20 +55,20 @@ export default function LoginPage() {
   }, [location.state]);
 
   useEffect(() => {
-    if (mode === 'forgot' || passwordRecovery) return;
+    if (mode === 'forgot' || passwordRecovery || ownerWorkspaceChoice) return;
     if (loading || submitting || roleGuardActiveRef.current || !user || !account) return;
-    if (account.role === 'owner' && account.status === 'pending') return;
+    if (accountRole === 'owner' && account.status === 'pending') return;
     if (account.status !== 'active') return;
 
     const from = location.state?.from;
     const fromPath = from?.pathname;
     if (fromPath && fromPath !== '/login' && !fromPath.startsWith('/register')) {
       const canReturn =
-        (account.role === 'tourist' &&
+        (accountRole === 'tourist' &&
           !fromPath.startsWith('/admin') &&
           !fromPath.startsWith('/owner')) ||
-        (account.role === 'owner' && fromPath.startsWith('/owner')) ||
-        (account.role === 'admin' && fromPath.startsWith('/admin'));
+        (accountRole === 'owner' && !fromPath.startsWith('/admin')) ||
+        (accountRole === 'admin' && fromPath.startsWith('/admin'));
       if (canReturn) {
         navigate(`${fromPath}${from?.search || ''}`, {
           replace: true,
@@ -75,7 +79,18 @@ export default function LoginPage() {
     }
 
     navigate(getDefaultRouteForAccount(account), { replace: true });
-  }, [mode, passwordRecovery, loading, submitting, user, account, location.state, navigate]);
+  }, [
+    mode,
+    passwordRecovery,
+    ownerWorkspaceChoice,
+    loading,
+    submitting,
+    user,
+    account,
+    accountRole,
+    location.state,
+    navigate,
+  ]);
 
   function handleRoleSelect(nextRole) {
     setRole(nextRole);
@@ -126,6 +141,7 @@ export default function LoginPage() {
     event.preventDefault();
     setError('');
     setNotice('');
+    setOwnerWorkspaceChoice(null);
     roleGuardActiveRef.current = true;
     setSubmitting(true);
 
@@ -146,23 +162,7 @@ export default function LoginPage() {
       return;
     }
 
-    if (profile.role !== 'admin' && profile.role !== role) {
-      await signOut();
-      roleGuardActiveRef.current = false;
-      if (role === 'tourist' && profile.role === 'owner') {
-        setError(
-          'This account is registered as a Farm Owner. Switch to the Farm Owner tab above to sign in to your farm workspace.'
-        );
-      } else if (role === 'owner' && profile.role === 'tourist') {
-        setError(
-          "This account is registered as a Tourist. Switch to the Tourist tab above (or click 'Register your farm' to apply as a grower)."
-        );
-      } else {
-        setError('This account role does not match the selected login tab. Please switch tabs and try again.');
-      }
-      setSubmitting(false);
-      return;
-    }
+    const actualRole = normalizeAccountRole(profile.role);
 
     if (profile.status === 'suspended') {
       await signOut();
@@ -172,10 +172,12 @@ export default function LoginPage() {
       return;
     }
 
-    if (profile.role === 'owner' && profile.status === 'pending') {
+    if (actualRole === 'owner' && profile.status === 'pending') {
       roleGuardActiveRef.current = false;
       setNoticeTone('warning');
-      setNotice('Your farm owner account is pending administrator approval. Access to the owner workspace unlocks once approved.');
+      setNotice(
+        'Your farm owner account is pending administrator approval. Access to the owner workspace unlocks once approved.'
+      );
       setSubmitting(false);
       return;
     }
@@ -188,18 +190,17 @@ export default function LoginPage() {
       return;
     }
 
-    roleGuardActiveRef.current = false;
-
     const from = location.state?.from;
     const fromPath = from?.pathname;
     if (fromPath && fromPath !== '/login' && !fromPath.startsWith('/register')) {
       const canReturn =
-        (profile.role === 'tourist' &&
+        (actualRole === 'tourist' &&
           !fromPath.startsWith('/admin') &&
           !fromPath.startsWith('/owner')) ||
-        (profile.role === 'owner' && fromPath.startsWith('/owner')) ||
-        (profile.role === 'admin' && fromPath.startsWith('/admin'));
+        (actualRole === 'owner' && !fromPath.startsWith('/admin')) ||
+        (actualRole === 'admin' && fromPath.startsWith('/admin') && fromPath !== '/admin/sign-in');
       if (canReturn) {
+        roleGuardActiveRef.current = false;
         navigate(`${fromPath}${from?.search || ''}`, {
           replace: true,
           state: from?.state,
@@ -208,12 +209,24 @@ export default function LoginPage() {
       }
     }
 
+    if (actualRole === 'owner' && role === 'tourist') {
+      setOwnerWorkspaceChoice({
+        name: [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email,
+        email: profile.email,
+      });
+      setSubmitting(false);
+      return;
+    }
+
+    roleGuardActiveRef.current = false;
     navigate(getDefaultRouteForAccount(profile), { replace: true });
   }
 
   async function handleSignOut() {
     setError('');
     setNotice('');
+    setOwnerWorkspaceChoice(null);
+    roleGuardActiveRef.current = false;
     await signOut();
   }
 
@@ -289,6 +302,39 @@ export default function LoginPage() {
                   </button>
                 </form>
               </>
+            ) : ownerWorkspaceChoice ? (
+              <>
+                <h1 className="auth-form-panel__heading">Choose where to continue.</h1>
+                <p className="auth-form-panel__text">
+                  Signed in as <strong>{ownerWorkspaceChoice.name}</strong>. Your email is registered
+                  with a Farm owner account.
+                </p>
+
+                <div className="auth-alert auth-alert--success" role="status">
+                  <strong>Account verified</strong>
+                  <span>
+                    You can open your Farm owner workspace or browse and book other local farms as a
+                    tourist.
+                  </span>
+                </div>
+
+                <div className="auth-recovery-actions">
+                  <Link className="button button--primary" to="/owner/overview">
+                    Open Owner workspace →
+                  </Link>
+                  <Link className="button button--ghost" to="/discovery">
+                    Browse &amp; book as tourist
+                  </Link>
+                  <div className="auth-alert__actions">
+                    <Link className="auth-alert__action" to="/bookings">
+                      View My bookings
+                    </Link>
+                    <button className="auth-alert__action" type="button" onClick={handleSignOut}>
+                      Log out
+                    </button>
+                  </div>
+                </div>
+              </>
             ) : (
               <>
                 <h1 className="auth-form-panel__heading">Welcome back.</h1>
@@ -325,6 +371,9 @@ export default function LoginPage() {
                     <div className="auth-alert__actions">
                       <Link className="auth-alert__action" to="/pending">
                         View approval status →
+                      </Link>
+                      <Link className="auth-alert__action" to="/discovery">
+                        Browse farms
                       </Link>
                       <button className="auth-alert__action" type="button" onClick={handleSignOut}>
                         Log out

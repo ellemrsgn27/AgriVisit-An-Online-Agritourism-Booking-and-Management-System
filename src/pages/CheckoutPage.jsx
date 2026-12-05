@@ -419,8 +419,7 @@ export default function CheckoutPage() {
               },
             },
           },
-          preferredRole: 'tourist',
-          notice: 'Please log in with your tourist account to complete your booking.',
+          notice: 'Please log in with your AgriVisit account to complete your booking.',
         },
       });
       return;
@@ -439,8 +438,14 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (account.role !== 'tourist') {
-      setSubmitError('Bookings can only be submitted from a tourist account.');
+    const accountRole = account.role === 'farm_owner' ? 'owner' : account.role;
+    if (accountRole !== 'tourist' && accountRole !== 'owner') {
+      setSubmitError('Bookings can only be submitted from a tourist or farm owner account.');
+      return;
+    }
+
+    if (farm?.ownerId && farm.ownerId === account.id) {
+      setSubmitError('You cannot book a visit to your own farm listing.');
       return;
     }
 
@@ -565,8 +570,8 @@ export default function CheckoutPage() {
               {!authLoading && !user && (
                 <div className="auth-alert auth-alert--warning" role="status">
                   <span>
-                    Sign in to a tourist account to confirm your booking. Your selected slot and
-                    guest details will be kept when you return.
+                    Sign in with your AgriVisit account to confirm your booking. Your selected slot
+                    and guest details will be kept when you return.
                   </span>
                 </div>
               )}
