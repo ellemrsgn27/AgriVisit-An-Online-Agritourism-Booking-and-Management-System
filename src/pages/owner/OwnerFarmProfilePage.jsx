@@ -535,12 +535,12 @@ export default function OwnerFarmProfilePage() {
               <h2 className="console-card__title">Opening days</h2>
               <ul className="day-list">
                 {openingDays.map((day) => (
-                  <li key={day.weekday}>
-                    <span>{day.dayName}</span>
+                  <li key={day.weekday} className={day.isClosed ? 'is-closed' : ''}>
+                    <span className="day-list__day">{day.dayName}</span>
                     {day.isClosed ? (
-                      <span className="day-list__hours">Closed</span>
+                      <span className="day-list__hours day-list__hours--closed">Closed</span>
                     ) : (
-                      <span className="day-list__hours">
+                      <div className="day-list__hours">
                         <CustomTimePicker
                           id={`day-open-${day.weekday}`}
                           variant="compact"
@@ -567,10 +567,10 @@ export default function OwnerFarmProfilePage() {
                           }
                           disabled={saving}
                         />
-                      </span>
+                      </div>
                     )}
                     <button
-                      className="link-button"
+                      className="link-button day-list__toggle"
                       type="button"
                       disabled={saving}
                       onClick={() => updateOpeningDay(day.weekday, { isClosed: !day.isClosed })}

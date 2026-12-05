@@ -398,27 +398,31 @@ export default function OwnerLayout({ title, children }) {
             </p>
           </div>
           <div className="console-topbar__actions">
-            <span className={farmBadge.className}>{farmBadge.label}</span>
-            <button
-              className="avi-trigger"
-              type="button"
-              aria-expanded={aviOpen}
-              onClick={() => setAviOpen(true)}
-            >
-              <AviEmblem className="avi-sparkle-icon" size={17} />
-              Ask AVI
-            </button>
-            <NotificationBell
-              title="Farm notifications"
-              subtitle="Incoming bookings & check-ins"
-              items={ownerNotifications.items}
-              totalCount={ownerNotifications.unreadCount}
-              loading={workspaceLoading}
-              emptyTitle="No pending visits"
-              emptyText="New booking requests and upcoming guest check-ins will appear here."
-              footerLink={{ to: '/owner/bookings', label: 'View all bookings →' }}
-            />
-            <ThemeToggle />
+            <span className={`${farmBadge.className} console-topbar__status`}>
+              {farmBadge.label}
+            </span>
+            <div className="console-topbar__tools">
+              <button
+                className="avi-trigger"
+                type="button"
+                aria-expanded={aviOpen}
+                onClick={() => setAviOpen(true)}
+              >
+                <AviEmblem className="avi-sparkle-icon" size={17} />
+                Ask AVI
+              </button>
+              <NotificationBell
+                title="Farm notifications"
+                subtitle="Incoming bookings & check-ins"
+                items={ownerNotifications.items}
+                totalCount={ownerNotifications.unreadCount}
+                loading={workspaceLoading}
+                emptyTitle="No pending visits"
+                emptyText="New booking requests and upcoming guest check-ins will appear here."
+                footerLink={{ to: '/owner/bookings', label: 'View all bookings →' }}
+              />
+              <ThemeToggle />
+            </div>
           </div>
         </header>
 

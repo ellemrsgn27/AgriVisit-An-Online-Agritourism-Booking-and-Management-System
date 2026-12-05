@@ -3802,6 +3802,14 @@ fieldset.checkout-section {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
+}
+
+.console-topbar__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-shrink: 0;
 }
 
 .console-topbar__icon {
@@ -11395,6 +11403,9 @@ button.agri-time__option.is-selected {
   width: 40px;
   height: 40px;
   flex: none;
+  flex-shrink: 0;
+  position: relative;
+  z-index: 2;
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: var(--color-surface);
@@ -11487,7 +11498,12 @@ button.agri-time__option.is-selected {
   }
 
   .console-topbar__actions {
-    flex: none;
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .console-topbar__tools {
     gap: 8px;
   }
 }
@@ -12174,8 +12190,39 @@ button.agri-time__option.is-selected {
 }
 
 @media (max-width: 640px) {
-  .console-topbar__actions .badge {
-    display: none;
+  .console-topbar__lead {
+    min-width: 40px;
+    flex: 1 1 auto;
+  }
+
+  .console-topbar__menu {
+    flex-shrink: 0;
+    position: relative;
+    z-index: 2;
+  }
+
+  .console-topbar__actions {
+    min-width: 0;
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    gap: 6px;
+  }
+
+  .console-topbar__tools {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .console-topbar__actions .badge,
+  .console-topbar__status {
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.72rem;
+    padding: 4px 8px;
+    flex-shrink: 1;
+    min-width: 0;
   }
 
   .console-topbar__actions .avi-trigger {
@@ -12203,9 +12250,76 @@ button.agri-time__option.is-selected {
     flex-wrap: wrap;
   }
 
-  .day-list li,
+  .day-list {
+    gap: 10px;
+  }
+
+  .day-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'day toggle'
+      'hours hours';
+    align-items: center;
+    gap: 10px 12px;
+    padding: 12px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 12px;
+    background-color: var(--color-surface-subtle);
+  }
+
+  .day-list__day {
+    grid-area: day;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+
+  .day-list__toggle {
+    grid-area: toggle;
+    justify-self: end;
+    font-size: 0.85rem;
+    white-space: nowrap;
+  }
+
   .day-list__hours {
-    flex-wrap: wrap;
+    grid-area: hours;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .day-list__hours--closed {
+    display: flex;
+    align-items: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+
+  .day-list__hours .day-list__separator {
+    text-align: center;
+    padding-inline: 2px;
+  }
+
+  .day-list__hours .agri-custom-time--compact {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .day-list__hours button.agri-custom-time__trigger--compact {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 9px;
+    gap: 5px;
+    font-size: 0.85rem;
+  }
+
+  .day-list__hours .agri-picker__value {
+    text-overflow: clip;
   }
 
   .agri-popover {
@@ -12223,6 +12337,32 @@ button.agri-time__option.is-selected {
 }
 
 @media (max-width: 480px) {
+  .console-topbar {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 14px;
+  }
+
+  .console-topbar__lead {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .console-topbar__actions {
+    flex: 1 1 100%;
+    min-width: 0;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .console-topbar__actions .badge,
+  .console-topbar__status {
+    max-width: calc(100% - 172px);
+    font-size: 0.72rem;
+    padding: 4px 9px;
+  }
+
   .booking-list-card__actions {
     flex-wrap: wrap;
     padding-left: 0;
