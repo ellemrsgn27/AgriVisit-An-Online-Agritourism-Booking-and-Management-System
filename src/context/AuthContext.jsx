@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
+import { ensureOwnerFarmSynced } from '../lib/owner.js';
 
 const ACCOUNT_COLUMNS = 'id, first_name, last_name, email, phone, role, status, created_at';
 
@@ -91,10 +92,11 @@ export function AuthProvider({ children }) {
   const fetchIdRef = useRef(0);
   const activeUserIdRef = useRef(null);
   const accountRef = useRef(null);
+  const sessionUserRef = useRef(null);
   const initialHydrationDoneRef = useRef(false);
 
   const loadAccount = useCallback(
-    async (userId, { retries = 4, delayMs = 250, silent = false } = {}) => {
+    async (userId, { retries = 4, delayMs = 250, silent = false, sessionUser = null } = {}) => {
       const requestId = ++fetchIdRef.current;
 
       if (!userId) {
@@ -116,6 +118,13 @@ export function AuthProvider({ children }) {
           if (profile || accountRef.current?.id !== userId) {
             accountRef.current = profile;
             setAccount(profile);
+          }
+        }
+
+        if (profile?.role === 'owner') {
+          const authUser = sessionUser || sessionUserRef.current;
+          if (authUser?.id === userId) {
+            ensureOwnerFarmSynced(authUser, profile).catch(() => {});
           }
         }
 
@@ -148,6 +157,7 @@ export function AuthProvider({ children }) {
         const initialSession = data?.session ?? null;
         const initialUserId = initialSession?.user?.id ?? null;
         activeUserIdRef.current = initialUserId;
+        sessionUserRef.current = initialSession?.user ?? null;
         setSession(initialSession);
         if (initialUserId && !initialHydrationDoneRef.current) {
           setAccountLoading(true);
@@ -170,6 +180,7 @@ export function AuthProvider({ children }) {
       const nextUserId = nextSession?.user?.id ?? null;
       const previousUserId = activeUserIdRef.current;
       activeUserIdRef.current = nextUserId;
+      sessionUserRef.current = nextSession?.user ?? null;
       setSession(nextSession ?? null);
 
       if (!nextUserId) {
@@ -184,7 +195,12 @@ export function AuthProvider({ children }) {
 
       if (event === 'TOKEN_REFRESHED' || nextUserId === previousUserId) {
         setSessionReady(true);
-        loadAccount(nextUserId, { retries: 2, delayMs: 200, silent: true });
+        loadAccount(nextUserId, {
+          retries: 2,
+          delayMs: 200,
+          silent: true,
+          sessionUser: nextSession?.user ?? null,
+        });
         return;
       }
 
@@ -215,8 +231,9 @@ export function AuthProvider({ children }) {
       retries: 4,
       delayMs: 250,
       silent: initialHydrationDoneRef.current,
+      sessionUser: session?.user ?? null,
     });
-  }, [sessionReady, userId, loadAccount]);
+  }, [sessionReady, userId, session?.user, loadAccount]);
 
   const signIn = useCallback(
     async ({ email, password }) => {
@@ -232,10 +249,16 @@ export function AuthProvider({ children }) {
       const nextSession = data?.session ?? null;
       const nextUserId = data?.user?.id ?? nextSession?.user?.id ?? null;
       activeUserIdRef.current = nextUserId;
+      sessionUserRef.current = nextSession?.user ?? data?.user ?? null;
       setSession(nextSession);
 
       const profile = nextUserId
-        ? await loadAccount(nextUserId, { retries: 4, delayMs: 250, silent: true })
+        ? await loadAccount(nextUserId, {
+            retries: 4,
+            delayMs: 250,
+            silent: true,
+            sessionUser: nextSession?.user ?? data?.user ?? null,
+          })
         : null;
 
       return { data, account: profile, error: null };
@@ -244,13 +267,31 @@ export function AuthProvider({ children }) {
   );
 
   const signUp = useCallback(
-    async ({ email, password, firstName, lastName, phone = '', role = 'tourist' }) => {
+    async ({
+      email,
+      password,
+      firstName,
+      lastName,
+      phone = '',
+      role = 'tourist',
+      metadata = {},
+    }) => {
       const normalizedRole = role === 'owner' ? 'owner' : 'tourist';
+      const cleanMetadata = {};
+      if (metadata && typeof metadata === 'object') {
+        Object.entries(metadata).forEach(([key, value]) => {
+          if (value !== undefined && value !== null && String(value).trim() !== '') {
+            cleanMetadata[key] = typeof value === 'string' ? value.trim() : value;
+          }
+        });
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
           data: {
+            ...cleanMetadata,
             first_name: firstName.trim(),
             last_name: lastName.trim(),
             phone: phone.trim() || null,
@@ -271,8 +312,14 @@ export function AuthProvider({ children }) {
       }
 
       activeUserIdRef.current = nextUserId;
+      sessionUserRef.current = nextSession?.user ?? data?.user ?? null;
       setSession(nextSession);
-      const profile = await loadAccount(nextUserId, { retries: 6, delayMs: 300, silent: true });
+      const profile = await loadAccount(nextUserId, {
+        retries: 6,
+        delayMs: 300,
+        silent: true,
+        sessionUser: nextSession?.user ?? data?.user ?? null,
+      });
 
       return { data, account: profile, needsEmailConfirmation: false, error: null };
     },

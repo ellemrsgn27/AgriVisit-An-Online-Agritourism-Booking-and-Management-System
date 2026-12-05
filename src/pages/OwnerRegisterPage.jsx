@@ -7,7 +7,13 @@ import CustomSelect from '../components/CustomSelect.jsx';
 import MapPinPicker from '../components/MapPinPicker.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
 import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
-import { saveOwnerFarm } from '../lib/owner.js';
+import {
+  buildDefaultOpeningDays,
+  clearPendingOwnerFarmDraft,
+  saveOwnerFarm,
+  savePendingOwnerFarmDraft,
+} from '../lib/owner.js';
+import { supabase } from '../lib/supabase.js';
 import {
   formatFileSize,
   uploadFarmDocument,
@@ -157,6 +163,20 @@ export default function OwnerRegisterPage() {
       return;
     }
 
+    const farmDraftPayload = {
+      name: farmName.trim(),
+      intro:
+        farmIntro.trim() ||
+        `${farmName.trim()} in ${farmCity.trim()}, ${farmProvince}`,
+      city: farmCity.trim(),
+      province: farmProvince,
+      address: farmAddress.trim(),
+      pin: farmPin.trim(),
+      mainPhotoUrl: '/images/story/farm-landscape.jpg',
+    };
+
+    savePendingOwnerFarmDraft(email, farmDraftPayload);
+
     setSubmitting(true);
     setUploadStatus('Creating your owner account…');
     const { data, needsEmailConfirmation, error: signUpError } = await signUp({
@@ -166,6 +186,14 @@ export default function OwnerRegisterPage() {
       phone,
       password,
       role: 'owner',
+      metadata: {
+        farm_name: farmDraftPayload.name,
+        farm_city: farmDraftPayload.city,
+        farm_province: farmDraftPayload.province,
+        farm_address: farmDraftPayload.address,
+        farm_pin: farmDraftPayload.pin,
+        farm_intro: farmDraftPayload.intro,
+      },
     });
 
     if (signUpError) {
@@ -180,7 +208,7 @@ export default function OwnerRegisterPage() {
     let uploadWarning = '';
 
     if (hasSession) {
-      let mainPhotoUrl = '/images/story/farm-landscape.jpg';
+      let mainPhotoUrl = farmDraftPayload.mainPhotoUrl;
 
       if (farmPhotoFile) {
         setUploadStatus('Uploading farm cover photo…');
@@ -213,21 +241,36 @@ export default function OwnerRegisterPage() {
       }
 
       setUploadStatus('Submitting farm listing for review…');
-      const { error: farmError } = await saveOwnerFarm(userId, {
-        name: farmName.trim(),
-        intro:
-          farmIntro.trim() ||
-          `${farmName.trim()} in ${farmCity.trim()}, ${farmProvince}`,
-        city: farmCity.trim(),
-        province: farmProvince,
-        address: farmAddress.trim(),
-        pin: farmPin.trim(),
-        mainPhotoUrl,
-      });
+      const { data: existingFarm } = await supabase
+        .from('farms')
+        .select('id')
+        .eq('owner_id', userId)
+        .limit(1)
+        .maybeSingle();
+
+      const { error: farmError } = await saveOwnerFarm(
+        userId,
+        {
+          ...(existingFarm?.id ? { id: existingFarm.id } : {}),
+          ...farmDraftPayload,
+          mainPhotoUrl,
+        },
+        existingFarm?.id ? null : buildDefaultOpeningDays([])
+      );
 
       if (farmError) {
-        uploadWarning = farmError.message || 'Your farm details can be completed from your owner profile after approval.';
+        setError(
+          `Account created, but saving your farm listing failed: ${farmError.message}`
+        );
+        setUploadStatus('');
+        setSubmitting(false);
+        return;
       }
+
+      clearPendingOwnerFarmDraft(email);
+    } else if (needsEmailConfirmation) {
+      uploadWarning =
+        'Confirm your email to complete photo and verification document uploads. Your farm listing details have been saved for review.';
     }
 
     setUploadStatus('');

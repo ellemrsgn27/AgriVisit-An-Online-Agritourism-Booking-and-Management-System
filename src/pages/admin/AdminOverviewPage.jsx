@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import {
   approveFarm,
+  approveOwnerAccountAndFarm,
   fetchAdminWorkspace,
   updateAccountStatus,
   updateFarmStatus,
@@ -190,14 +191,14 @@ export default function AdminOverviewPage() {
     setBusyAction('approve-owner');
     setNotice('');
     setError('');
-    const { error: updateError } = await updateAccountStatus(owner.id, 'active');
+    const { error: updateError } = await approveOwnerAccountAndFarm(owner, account?.id);
     if (updateError) {
       setError(updateError.message || 'Could not approve owner account.');
       setBusyAction('');
       return;
     }
     await loadWorkspace();
-    setNotice(`Approved farm owner account for ${owner.fullName}.`);
+    setNotice(`Approved farm owner account for ${owner.fullName} and synced their farm listing.`);
     setBusyAction('');
   }
 

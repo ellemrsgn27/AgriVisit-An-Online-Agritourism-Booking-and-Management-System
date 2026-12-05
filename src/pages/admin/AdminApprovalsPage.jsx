@@ -5,6 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
   approveFarm,
+  approveOwnerAccountAndFarm,
   fetchAdminApprovalQueue,
   sortFarmsForQueue,
   updateAccountStatus,
@@ -296,6 +297,28 @@ export default function AdminApprovalsPage() {
     setError('');
     setNotice('');
 
+    if (nextStatus === 'active') {
+      const { data: approvalData, error: approveError } = await approveOwnerAccountAndFarm(
+        owner,
+        account?.id
+      );
+      if (approveError) {
+        setError(approveError.message || 'Could not approve farm owner account.');
+        setBusyAction('');
+        return;
+      }
+
+      await loadWorkspace();
+      if (approvalData?.createdFarmId) {
+        setSelectedFarmId(approvalData.createdFarmId);
+      }
+      setNotice(
+        `Approved farm owner account for ${owner.fullName} and synced their farm listing.`
+      );
+      setBusyAction('');
+      return;
+    }
+
     const { error: updateError } = await updateAccountStatus(owner.id, nextStatus);
     if (updateError) {
       setError(updateError.message || 'Could not update owner account status.');
@@ -304,11 +327,7 @@ export default function AdminApprovalsPage() {
     }
 
     await loadWorkspace();
-    setNotice(
-      nextStatus === 'active'
-        ? `Approved farm owner account for ${owner.fullName}.`
-        : `Suspended farm owner account for ${owner.fullName}.`
-    );
+    setNotice(`Suspended farm owner account for ${owner.fullName}.`);
     setBusyAction('');
   }
 
@@ -684,31 +703,41 @@ export default function AdminApprovalsPage() {
                     <span>Signed up</span>
                     <span>Action</span>
                   </div>
-                  {pendingOwners.map((owner) => (
-                    <div key={owner.id} className="admin-table__row" style={OWNER_COLUMNS}>
-                      <strong>{owner.fullName}</strong>
-                      <span>{owner.email}</span>
-                      <span>{formatDate(owner.createdAt)}</span>
-                      <div className="admin-actions">
-                        <button
-                          className="admin-button admin-button--primary"
-                          type="button"
-                          disabled={Boolean(busyAction)}
-                          onClick={() => handleOwnerAccountAction(owner, 'active')}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          className="admin-button admin-button--destructive"
-                          type="button"
-                          disabled={Boolean(busyAction)}
-                          onClick={() => handleOwnerAccountAction(owner, 'suspended')}
-                        >
-                          Suspend
-                        </button>
+                  {pendingOwners.map((owner) => {
+                    const ownerFarm = farms.find((farm) => farm.ownerId === owner.id) || null;
+                    return (
+                      <div key={owner.id} className="admin-table__row" style={OWNER_COLUMNS}>
+                        <div>
+                          <strong>{owner.fullName}</strong>
+                          <p className="admin-note">
+                            {ownerFarm
+                              ? `Farm: ${ownerFarm.name} (${STATUS_LABELS[ownerFarm.status] || ownerFarm.status})`
+                              : 'No farm listing yet · Approve creates & approves farm'}
+                          </p>
+                        </div>
+                        <span>{owner.email}</span>
+                        <span>{formatDate(owner.createdAt)}</span>
+                        <div className="admin-actions">
+                          <button
+                            className="admin-button admin-button--primary"
+                            type="button"
+                            disabled={Boolean(busyAction)}
+                            onClick={() => handleOwnerAccountAction(owner, 'active')}
+                          >
+                            Approve
+                          </button>
+                          <button
+                            className="admin-button admin-button--destructive"
+                            type="button"
+                            disabled={Boolean(busyAction)}
+                            onClick={() => handleOwnerAccountAction(owner, 'suspended')}
+                          >
+                            Suspend
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}

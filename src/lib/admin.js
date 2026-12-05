@@ -475,6 +475,121 @@ export async function approveFarm(farmId, adminId, note = null) {
   return { data, error: null };
 }
 
+export async function approveOwnerAccountAndFarm(owner, adminId) {
+  if (!owner?.id) {
+    return { data: null, error: new Error('Invalid farm owner account.') };
+  }
+
+  const { data: updatedAccount, error: accountError } = await updateAccountStatus(
+    owner.id,
+    'active'
+  );
+  if (accountError) {
+    return { data: null, error: accountError };
+  }
+
+  const nowIso = new Date().toISOString();
+
+  let { data: ownerFarms, error: farmsError } = await supabase
+    .from('farms')
+    .select('id, status')
+    .eq('owner_id', owner.id);
+
+  if (farmsError) {
+    return {
+      data: { account: updatedAccount, farms: [], createdFarmId: null },
+      error: farmsError,
+    };
+  }
+
+  let createdFarmId = null;
+
+  if (!ownerFarms || ownerFarms.length === 0) {
+    const { data: rpcFarmId, error: rpcError } = await supabase.rpc('sync_owner_farm_from_auth', {
+      target_owner_id: owner.id,
+    });
+
+    if (!rpcError && rpcFarmId) {
+      createdFarmId = rpcFarmId;
+      const recheck = await supabase
+        .from('farms')
+        .select('id, status')
+        .eq('owner_id', owner.id);
+      ownerFarms = recheck.data || [];
+    }
+
+    if (!ownerFarms || ownerFarms.length === 0) {
+      const ownerLabel = String(owner.fullName || '').trim() || owner.email || 'Partner';
+      const { data: insertedFarm, error: insertFarmError } = await supabase
+        .from('farms')
+        .insert({
+          owner_id: owner.id,
+          name: `${ownerLabel} Farm`,
+          intro: `Registered by ${ownerLabel}. Farm details can be completed from the owner profile.`,
+          city: 'Pending city',
+          province: 'Batangas',
+          address: 'Pending verification address',
+          pin: null,
+          main_photo_url: FALLBACK_PHOTO,
+          status: 'approved',
+          approved_at: nowIso,
+          approved_by: adminId || null,
+          rejection_note: null,
+        })
+        .select('id, status')
+        .single();
+
+      if (insertFarmError) {
+        return {
+          data: { account: updatedAccount, farms: [], createdFarmId: null },
+          error: insertFarmError,
+        };
+      }
+
+      createdFarmId = insertedFarm.id;
+      ownerFarms = [insertedFarm];
+
+      await supabase.from('opening_days').insert([
+        { farm_id: insertedFarm.id, weekday: 0, opens_at: '08:00', closes_at: '17:00', is_closed: false },
+        { farm_id: insertedFarm.id, weekday: 6, opens_at: '08:00', closes_at: '17:00', is_closed: false },
+      ]);
+    }
+  }
+
+  const pendingOrReviewFarms = (ownerFarms || []).filter(
+    (farm) => farm.status !== 'approved' && farm.status !== 'suspended'
+  );
+
+  if (pendingOrReviewFarms.length > 0 && adminId) {
+    const farmIds = pendingOrReviewFarms.map((farm) => farm.id);
+    const { error: approveFarmsError } = await supabase
+      .from('farms')
+      .update({
+        status: 'approved',
+        approved_at: nowIso,
+        approved_by: adminId,
+        rejection_note: null,
+      })
+      .in('id', farmIds);
+
+    if (approveFarmsError) {
+      return {
+        data: { account: updatedAccount, farms: ownerFarms, createdFarmId },
+        error: approveFarmsError,
+      };
+    }
+  }
+
+  return {
+    data: {
+      account: updatedAccount,
+      farms: ownerFarms,
+      createdFarmId: createdFarmId || ownerFarms?.[0]?.id || null,
+    },
+    error: null,
+  };
+}
+
 export async function updateFarmStatus(farmId, status, rejectionNote = null) {
   if (!farmId || !FARM_STATUSES.includes(status)) {
     return {

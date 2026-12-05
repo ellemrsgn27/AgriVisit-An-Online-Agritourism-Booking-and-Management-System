@@ -528,6 +528,126 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
   };
 }
 
+const PENDING_FARM_DRAFT_PREFIX = 'agrivisit:pending-owner-farm:';
+
+function getPendingFarmDraftKey(email) {
+  const normalized = String(email || '').trim().toLowerCase();
+  return normalized ? `${PENDING_FARM_DRAFT_PREFIX}${normalized}` : '';
+}
+
+export function savePendingOwnerFarmDraft(email, payload) {
+  const key = getPendingFarmDraftKey(email);
+  if (!key || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(
+      key,
+      JSON.stringify({
+        name: String(payload?.name || '').trim(),
+        intro: String(payload?.intro || '').trim(),
+        city: String(payload?.city || '').trim(),
+        province: String(payload?.province || 'Batangas').trim() || 'Batangas',
+        address: String(payload?.address || '').trim(),
+        pin: String(payload?.pin || '').trim(),
+        mainPhotoUrl: String(payload?.mainPhotoUrl || '').trim() || FALLBACK_PHOTO,
+        savedAt: new Date().toISOString(),
+      })
+    );
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
+}
+
+export function readPendingOwnerFarmDraft(email) {
+  const key = getPendingFarmDraftKey(email);
+  if (!key || typeof window === 'undefined' || !window.localStorage) return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingOwnerFarmDraft(email) {
+  const key = getPendingFarmDraftKey(email);
+  if (!key || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore storage removal errors
+  }
+}
+
+export async function ensureOwnerFarmSynced(user, account) {
+  const ownerId = user?.id || account?.id;
+  if (!ownerId || account?.role !== 'owner') {
+    return { data: null, error: null };
+  }
+
+  const email = user?.email || account?.email || '';
+
+  const { data: existingFarm, error: checkError } = await supabase
+    .from('farms')
+    .select('id, owner_id, name, status')
+    .eq('owner_id', ownerId)
+    .limit(1)
+    .maybeSingle();
+
+  if (!checkError && existingFarm?.id) {
+    clearPendingOwnerFarmDraft(email);
+    return { data: existingFarm, error: null };
+  }
+
+  const draft = readPendingOwnerFarmDraft(email);
+  const meta = user?.user_metadata || {};
+
+  const farmName = String(draft?.name || meta.farm_name || '').trim();
+  const farmCity = String(draft?.city || meta.farm_city || meta.city || '').trim();
+  const farmProvince = String(draft?.province || meta.farm_province || meta.province || 'Batangas').trim();
+  const farmAddress = String(draft?.address || meta.farm_address || meta.address || '').trim();
+  const farmPin = String(draft?.pin || meta.farm_pin || '').trim();
+  const farmIntro = String(
+    draft?.intro ||
+      meta.farm_intro ||
+      (farmName ? `${farmName} in ${farmCity || farmProvince}, ${farmProvince}` : '')
+  ).trim();
+  const mainPhotoUrl = String(draft?.mainPhotoUrl || meta.farm_photo_url || FALLBACK_PHOTO).trim();
+
+  if (farmName && farmCity && farmAddress) {
+    const { data: savedData, error: saveError } = await saveOwnerFarm(
+      ownerId,
+      {
+        name: farmName,
+        intro: farmIntro || `${farmName} in ${farmCity}, ${farmProvince}`,
+        city: farmCity,
+        province: farmProvince,
+        address: farmAddress,
+        pin: farmPin,
+        mainPhotoUrl,
+      },
+      buildDefaultOpeningDays([])
+    );
+
+    if (!saveError && savedData?.farm?.id) {
+      clearPendingOwnerFarmDraft(email);
+      return { data: savedData.farm, error: null };
+    }
+  }
+
+  const { data: syncedFarmId, error: rpcError } = await supabase.rpc('sync_owner_farm_from_auth', {
+    target_owner_id: ownerId,
+  });
+
+  if (!rpcError && syncedFarmId) {
+    clearPendingOwnerFarmDraft(email);
+    return { data: { id: syncedFarmId }, error: null };
+  }
+
+  return { data: null, error: rpcError || null };
+}
+
 export async function saveOwnerExperience(farmId, experiencePayload) {
   if (!farmId) {
     return { data: null, error: new Error('Create your farm profile before adding experiences.') };
