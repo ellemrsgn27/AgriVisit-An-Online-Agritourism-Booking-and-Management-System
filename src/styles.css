@@ -13537,6 +13537,11 @@ button.owner-doc-action--danger:hover:not(:disabled) {
 }
 
 /* --- QR Check-in Auto-Verification Highlight --- */
+.gate-ticket-station,
+.gate-lookup > .button {
+  scroll-margin-top: 96px;
+}
+
 .gate-ticket-station:focus {
   outline: none;
 }

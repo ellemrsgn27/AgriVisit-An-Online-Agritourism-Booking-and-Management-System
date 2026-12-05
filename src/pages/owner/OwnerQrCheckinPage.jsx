@@ -158,8 +158,10 @@ export default function OwnerQrCheckinPage() {
   const streamRef = useRef(null);
   const scanTimerRef = useRef(null);
   const fileInputRef = useRef(null);
-  const verifyCardRef = useRef(null);
+  const verifyFormRef = useRef(null);
+  const verifyButtonRef = useRef(null);
   const highlightTimerRef = useRef(null);
+  const scrollTimerRef = useRef(null);
   const autoVerifiedParamRef = useRef('');
   const rowsRef = useRef([]);
   const lastScanRef = useRef({ value: '', at: 0 });
@@ -190,10 +192,13 @@ export default function OwnerQrCheckinPage() {
       if (highlightTimerRef.current) {
         window.clearTimeout(highlightTimerRef.current);
       }
+      if (scrollTimerRef.current) {
+        window.clearTimeout(scrollTimerRef.current);
+      }
     };
   }, [stopCamera]);
 
-  const focusVerificationCard = useCallback(() => {
+  const triggerVerificationHighlight = useCallback(() => {
     setVerificationHighlighted(true);
     if (highlightTimerRef.current) {
       window.clearTimeout(highlightTimerRef.current);
@@ -201,19 +206,28 @@ export default function OwnerQrCheckinPage() {
     highlightTimerRef.current = window.setTimeout(() => {
       setVerificationHighlighted(false);
     }, 2200);
+  }, []);
+
+  const scrollToVerifyPass = useCallback(() => {
+    triggerVerificationHighlight();
+    if (scrollTimerRef.current) {
+      window.clearTimeout(scrollTimerRef.current);
+    }
 
     window.requestAnimationFrame(() => {
-      const card = verifyCardRef.current;
-      if (!card) return;
-      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      const checkInButton = card.querySelector('.selected-ticket-preview__action:not(:disabled)');
-      if (checkInButton && typeof checkInButton.focus === 'function') {
-        checkInButton.focus({ preventScroll: true });
-      } else if (typeof card.focus === 'function') {
-        card.focus({ preventScroll: true });
-      }
+      scrollTimerRef.current = window.setTimeout(() => {
+        const target = verifyButtonRef.current || verifyFormRef.current;
+        if (!target) return;
+        target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+        const rect = target.getBoundingClientRect();
+        const absoluteTop = window.scrollY + rect.top - Math.max(96, window.innerHeight * 0.35);
+        window.scrollTo({ top: Math.max(0, absoluteTop), behavior: 'smooth' });
+        if (typeof target.focus === 'function') {
+          target.focus({ preventScroll: true });
+        }
+      }, 180);
     });
-  }, []);
+  }, [triggerVerificationHighlight]);
 
   const verifyCode = useCallback((rawInput, sourceLabel = '', bookingList = null) => {
     const query = normalizeLookupInput(rawInput);
@@ -338,8 +352,8 @@ export default function OwnerQrCheckinPage() {
     autoVerifiedParamRef.current = normalizedParam;
     setScanSuccessLabel(`Loaded ${normalizedParam}`);
     verifyCode(ticketParam, 'QR link', rowsRef.current);
-    focusVerificationCard();
-  }, [loading, loadError, farm, ticketParam, verifyCode, focusVerificationCard]);
+    scrollToVerifyPass();
+  }, [loading, loadError, farm, ticketParam, verifyCode, scrollToVerifyPass]);
 
   const startCamera = useCallback(async () => {
     if (cameraStarting || cameraActive) return;
@@ -409,8 +423,8 @@ export default function OwnerQrCheckinPage() {
               lastScanRef.current = { value: normalized, at: now };
               setScanSuccessLabel(`Scanned ${normalized}`);
               verifyCode(decoded.data, 'Camera scan');
-              focusVerificationCard();
               stopCamera();
+              scrollToVerifyPass();
             }
           }
         }, 250);
@@ -419,7 +433,7 @@ export default function OwnerQrCheckinPage() {
       stopCamera();
       setCameraError(CAMERA_UNAVAILABLE_MSG);
     }
-  }, [cameraActive, cameraStarting, stopCamera, verifyCode, focusVerificationCard]);
+  }, [cameraActive, cameraStarting, stopCamera, verifyCode, scrollToVerifyPass]);
 
   async function handleUploadQrImage(event) {
     const file = event.target.files?.[0];
@@ -440,7 +454,8 @@ export default function OwnerQrCheckinPage() {
       const normalized = normalizeLookupInput(decoded);
       setScanSuccessLabel(`Decoded ${normalized}`);
       verifyCode(decoded, 'Image scan');
-      focusVerificationCard();
+      stopCamera();
+      scrollToVerifyPass();
     } catch {
       setCameraError(
         'Could not read that image file — try a PNG or JPG screenshot of the QR pass.'
@@ -462,7 +477,7 @@ export default function OwnerQrCheckinPage() {
     event.preventDefault();
     setScanSuccessLabel('');
     verifyCode(code);
-    focusVerificationCard();
+    scrollToVerifyPass();
   }
 
   async function handleCheckIn() {
@@ -653,7 +668,7 @@ export default function OwnerQrCheckinPage() {
             </section>
 
             <section
-              ref={verifyCardRef}
+              ref={verifyFormRef}
               tabIndex={-1}
               className={`console-card gate-ticket-station${
                 verificationHighlighted ? ' is-highlighted' : ''
@@ -679,7 +694,7 @@ export default function OwnerQrCheckinPage() {
                     />
                   </div>
                 </div>
-                <button className="button button--primary" type="submit">
+                <button ref={verifyButtonRef} className="button button--primary" type="submit">
                   Verify pass
                 </button>
               </form>
