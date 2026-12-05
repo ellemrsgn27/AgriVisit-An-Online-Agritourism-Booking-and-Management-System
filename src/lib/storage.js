@@ -436,13 +436,24 @@ export async function listSubmittedFarmDocuments({
   farmId,
   storedDocuments = [],
 } = {}) {
+  const cleanFarmId = farmId ? String(farmId).trim() : '';
+  const cleanOwnerId = ownerId ? String(ownerId).trim() : '';
+
   const candidateFolders = Array.from(
     new Set(
       [
-        farmId ? String(farmId) : null,
-        ownerId ? String(ownerId) : null,
-        ownerId && farmId ? `${ownerId}/${farmId}` : null,
-        farmId && ownerId ? `${farmId}/${ownerId}` : null,
+        cleanFarmId || null,
+        cleanFarmId ? `${cleanFarmId}/business-permit` : null,
+        cleanFarmId ? `${cleanFarmId}/owner-id` : null,
+        cleanFarmId ? `${cleanFarmId}/business_permit` : null,
+        cleanFarmId ? `${cleanFarmId}/owner_id` : null,
+        cleanOwnerId || null,
+        cleanOwnerId ? `${cleanOwnerId}/business-permit` : null,
+        cleanOwnerId ? `${cleanOwnerId}/owner-id` : null,
+        cleanOwnerId ? `${cleanOwnerId}/business_permit` : null,
+        cleanOwnerId ? `${cleanOwnerId}/owner_id` : null,
+        cleanOwnerId && cleanFarmId ? `${cleanOwnerId}/${cleanFarmId}` : null,
+        cleanFarmId && cleanOwnerId ? `${cleanFarmId}/${cleanOwnerId}` : null,
       ].filter(Boolean)
     )
   );
@@ -455,7 +466,7 @@ export async function listSubmittedFarmDocuments({
     return { data: [], error: null };
   }
 
-  const results = await Promise.all(
+  const folderResults = await Promise.all(
     candidateFolders.map(async (folder) => {
       const { data, error } = await supabase.storage.from(FARM_DOCUMENTS_BUCKET).list(folder, {
         limit: 50,
@@ -471,7 +482,7 @@ export async function listSubmittedFarmDocuments({
         .map((item) => ({
           id: item.id || `${folder}/${item.name}`,
           name: item.name,
-          label: formatDocumentLabel(item.name),
+          label: formatDocumentLabel(`${folder}/${item.name}`),
           path: `${folder}/${item.name}`,
           size: item.metadata?.size ?? null,
           mimeType: item.metadata?.mimetype ?? '',
@@ -482,7 +493,35 @@ export async function listSubmittedFarmDocuments({
     })
   );
 
-  const firstError = results.find((res) => res.error)?.error || null;
+  // Also check root-level objects prefixed with farmId or ownerId
+  let rootItems = [];
+  const prefixes = [cleanFarmId, cleanOwnerId].filter(Boolean);
+  if (prefixes.length > 0) {
+    const { data: rootData } = await supabase.storage.from(FARM_DOCUMENTS_BUCKET).list('', {
+      limit: 100,
+      sortBy: { column: 'created_at', order: 'desc' },
+    });
+    rootItems = (rootData || [])
+      .filter(
+        (item) =>
+          item.name &&
+          !item.name.startsWith('.') &&
+          (item.id || item.metadata) &&
+          prefixes.some((prefix) => item.name.startsWith(prefix))
+      )
+      .map((item) => ({
+        id: item.id || item.name,
+        name: item.name,
+        label: formatDocumentLabel(item.name),
+        path: item.name,
+        size: item.metadata?.size ?? null,
+        mimeType: item.metadata?.mimetype ?? '',
+        createdAt: item.created_at || item.updated_at || null,
+      }));
+  }
+
+  const results = [...folderResults, { folder: '', items: rootItems, error: null }];
+  const firstError = folderResults.find((res) => res.error)?.error || null;
   const byPath = new Map();
 
   results.forEach((res) => {
@@ -501,6 +540,7 @@ export async function listSubmittedFarmDocuments({
       byPath.set(item.path, {
         ...existing,
         name: item.name || existing.name,
+        type: item.type || existing.type,
         label: item.label || existing.label,
         size: existing.size ?? item.size ?? null,
         mimeType: existing.mimeType || item.mimeType || '',

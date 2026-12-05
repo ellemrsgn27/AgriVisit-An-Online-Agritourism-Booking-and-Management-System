@@ -5,7 +5,7 @@ import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
   approveFarm,
-  approveOwnerAccountAndFarm,
+  approveOwnerAccount,
   fetchAdminApprovalQueue,
   fetchAdminFarmDocuments,
   getAdminFarmDocumentUrl,
@@ -24,6 +24,7 @@ const STATUS_LABELS = {
   approved: 'Approved',
   documents_missing: 'Documents missing',
   visit_due: 'Visit due',
+  rejected: 'Rejected',
   suspended: 'Suspended',
 };
 
@@ -32,6 +33,7 @@ const STATUS_TONES = {
   approved: 'valid',
   documents_missing: 'warning',
   visit_due: 'warning',
+  rejected: 'danger',
   suspended: 'danger',
 };
 
@@ -293,10 +295,7 @@ export default function AdminApprovalsPage() {
     setNotice('');
 
     if (nextStatus === 'active') {
-      const { data: approvalData, error: approveError } = await approveOwnerAccountAndFarm(
-        owner,
-        account?.id
-      );
+      const { data: approvalData, error: approveError } = await approveOwnerAccount(owner);
       if (approveError) {
         setError(approveError.message || 'Could not approve farm owner account.');
         setBusyAction('');
@@ -308,7 +307,7 @@ export default function AdminApprovalsPage() {
         setSelectedFarmId(approvalData.createdFarmId);
       }
       setNotice(
-        `Approved farm owner account for ${owner.fullName} and synced their farm listing.`
+        `Approved farm owner account for ${owner.fullName}. Their farm listing remains pending review.`
       );
       setBusyAction('');
       return;
@@ -468,9 +467,9 @@ export default function AdminApprovalsPage() {
                       <span>{farm.ownerName}</span>
                       <span>{farm.city}</span>
                       <span
-                        className={`admin-pill admin-pill--${
+                        className={`status-pill status-pill--${
                           STATUS_TONES[farm.status] || 'pending'
-                        }`}
+                        } admin-pill admin-pill--${STATUS_TONES[farm.status] || 'pending'}`}
                       >
                         {STATUS_LABELS[farm.status] || farm.status}
                       </span>
@@ -487,9 +486,9 @@ export default function AdminApprovalsPage() {
                   <div className="admin-panel__head">
                     <h2 className="admin-panel__title">Approval detail</h2>
                     <span
-                      className={`admin-pill admin-pill--${
+                      className={`status-pill status-pill--${
                         STATUS_TONES[selectedFarm.status] || 'pending'
-                      }`}
+                      } admin-pill admin-pill--${STATUS_TONES[selectedFarm.status] || 'pending'}`}
                     >
                       {STATUS_LABELS[selectedFarm.status] || selectedFarm.status}
                     </span>
@@ -682,7 +681,7 @@ export default function AdminApprovalsPage() {
           <section className="admin-panel">
             <div className="admin-panel__head">
               <h2 className="admin-panel__title">Pending farm owner accounts</h2>
-              <span className="admin-pill admin-pill--pending">
+              <span className="status-pill status-pill--pending admin-pill admin-pill--pending">
                 {pendingOwners.length} pending
               </span>
             </div>
@@ -707,7 +706,7 @@ export default function AdminApprovalsPage() {
                           <p className="admin-note">
                             {ownerFarm
                               ? `Farm: ${ownerFarm.name} (${STATUS_LABELS[ownerFarm.status] || ownerFarm.status})`
-                              : 'No farm listing yet · Approve creates & approves farm'}
+                              : 'No farm listing yet · Approve activates owner & creates pending farm'}
                           </p>
                         </div>
                         <span>{owner.email}</span>

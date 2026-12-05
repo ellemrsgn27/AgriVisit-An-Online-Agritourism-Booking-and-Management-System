@@ -7,7 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import {
   approveFarm,
-  approveOwnerAccountAndFarm,
+  approveOwnerAccount,
   fetchAdminWorkspace,
   updateAccountStatus,
   updateFarmStatus,
@@ -191,14 +191,14 @@ export default function AdminOverviewPage() {
     setBusyAction('approve-owner');
     setNotice('');
     setError('');
-    const { error: updateError } = await approveOwnerAccountAndFarm(owner, account?.id);
+    const { error: updateError } = await approveOwnerAccount(owner);
     if (updateError) {
       setError(updateError.message || 'Could not approve owner account.');
       setBusyAction('');
       return;
     }
     await loadWorkspace();
-    setNotice(`Approved farm owner account for ${owner.fullName} and synced their farm listing.`);
+    setNotice(`Approved farm owner account for ${owner.fullName}. Their farm listing remains pending review.`);
     setBusyAction('');
   }
 
@@ -359,9 +359,9 @@ export default function AdminOverviewPage() {
                           <span>{farm.ownerName}</span>
                           <span>{farm.city}</span>
                           <span
-                            className={`admin-pill admin-pill--${
+                            className={`status-pill status-pill--${
                               FARM_STATUS_TONE[farm.status] || 'pending'
-                            }`}
+                            } admin-pill admin-pill--${FARM_STATUS_TONE[farm.status] || 'pending'}`}
                           >
                             {FARM_STATUS_LABEL[farm.status] || farm.status}
                           </span>

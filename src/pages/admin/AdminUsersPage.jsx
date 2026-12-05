@@ -19,12 +19,14 @@ const ROLE_LABELS = {
 const STATUS_LABELS = {
   active: 'Active',
   pending: 'Pending',
+  rejected: 'Rejected',
   suspended: 'Suspended',
 };
 
 const STATUS_TONES = {
   active: 'valid',
   pending: 'pending',
+  rejected: 'danger',
   suspended: 'danger',
 };
 
@@ -310,7 +312,7 @@ export default function AdminUsersPage() {
                         </div>
                         <span>{ROLE_LABELS[item.role] || item.role}</span>
                         <span
-                          className={`admin-pill admin-pill--${STATUS_TONES[item.status] || 'muted'}`}
+                          className={`status-pill status-pill--${STATUS_TONES[item.status] || 'muted'} admin-pill admin-pill--${STATUS_TONES[item.status] || 'muted'}`}
                         >
                           {STATUS_LABELS[item.status] || item.status}
                         </span>
@@ -337,7 +339,7 @@ export default function AdminUsersPage() {
                 <h2 className="admin-panel__title">Account access</h2>
                 {selected && (
                   <span
-                    className={`admin-pill admin-pill--${STATUS_TONES[selected.status] || 'muted'}`}
+                    className={`status-pill status-pill--${STATUS_TONES[selected.status] || 'muted'} admin-pill admin-pill--${STATUS_TONES[selected.status] || 'muted'}`}
                   >
                     {STATUS_LABELS[selected.status] || selected.status}
                   </span>

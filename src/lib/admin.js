@@ -480,7 +480,7 @@ export async function approveFarm(farmId, adminId, note = null) {
   return { data, error: null };
 }
 
-export async function approveOwnerAccountAndFarm(owner, adminId) {
+export async function approveOwnerAccount(owner) {
   if (!owner?.id) {
     return { data: null, error: new Error('Invalid farm owner account.') };
   }
@@ -492,8 +492,6 @@ export async function approveOwnerAccountAndFarm(owner, adminId) {
   if (accountError) {
     return { data: null, error: accountError };
   }
-
-  const nowIso = new Date().toISOString();
 
   let { data: ownerFarms, error: farmsError } = await supabase
     .from('farms')
@@ -536,9 +534,9 @@ export async function approveOwnerAccountAndFarm(owner, adminId) {
           address: 'Pending verification address',
           pin: null,
           main_photo_url: FALLBACK_PHOTO,
-          status: 'approved',
-          approved_at: nowIso,
-          approved_by: adminId || null,
+          status: 'pending',
+          approved_at: null,
+          approved_by: null,
           rejection_note: null,
         })
         .select('id, status')
@@ -561,30 +559,6 @@ export async function approveOwnerAccountAndFarm(owner, adminId) {
     }
   }
 
-  const pendingOrReviewFarms = (ownerFarms || []).filter(
-    (farm) => farm.status !== 'approved' && farm.status !== 'suspended'
-  );
-
-  if (pendingOrReviewFarms.length > 0 && adminId) {
-    const farmIds = pendingOrReviewFarms.map((farm) => farm.id);
-    const { error: approveFarmsError } = await supabase
-      .from('farms')
-      .update({
-        status: 'approved',
-        approved_at: nowIso,
-        approved_by: adminId,
-        rejection_note: null,
-      })
-      .in('id', farmIds);
-
-    if (approveFarmsError) {
-      return {
-        data: { account: updatedAccount, farms: ownerFarms, createdFarmId },
-        error: approveFarmsError,
-      };
-    }
-  }
-
   return {
     data: {
       account: updatedAccount,
@@ -593,6 +567,10 @@ export async function approveOwnerAccountAndFarm(owner, adminId) {
     },
     error: null,
   };
+}
+
+export async function approveOwnerAccountAndFarm(owner) {
+  return approveOwnerAccount(owner);
 }
 
 export async function updateFarmStatus(farmId, status, rejectionNote = null) {

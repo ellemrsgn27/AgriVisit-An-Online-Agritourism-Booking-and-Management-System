@@ -215,7 +215,12 @@ export default function OwnerRegisterPage() {
     }
 
     const userId = data?.user?.id || null;
-    const hasSession = Boolean(data?.session && userId);
+    let activeSession = data?.session || null;
+    if (!activeSession && userId) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      activeSession = sessionData?.session || null;
+    }
+    const hasSession = Boolean(activeSession && userId);
     let uploadWarning = '';
 
     if (hasSession) {
@@ -235,18 +240,27 @@ export default function OwnerRegisterPage() {
           farmDraftPayload,
           buildDefaultOpeningDays([])
         );
-        if (initialFarmError || !createdData?.farm?.id) {
-          setError(
-            `Account created, but creating your farm listing failed: ${initialFarmError?.message || 'Unable to save farm record.'}`
+        if (createdData?.farm?.id) {
+          farmId = createdData.farm.id;
+        } else {
+          const { data: syncedFarmId, error: rpcError } = await supabase.rpc(
+            'sync_owner_farm_from_auth',
+            { target_owner_id: userId }
           );
-          setUploadStatus('');
-          setSubmitting(false);
-          return;
+          if (!rpcError && syncedFarmId) {
+            farmId = syncedFarmId;
+          } else {
+            setError(
+              `Account created, but creating your farm listing failed: ${initialFarmError?.message || rpcError?.message || 'Unable to save farm record.'}`
+            );
+            setUploadStatus('');
+            setSubmitting(false);
+            return;
+          }
         }
-        farmId = createdData.farm.id;
       }
 
-      const storageFolder = farmId || userId;
+      const storageFolder = farmId;
       let mainPhotoUrl = farmDraftPayload.mainPhotoUrl;
 
       if (farmPhotoFile) {

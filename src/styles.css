@@ -12940,5 +12940,70 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   flex: 0 0 auto;
 }
 
+/* Unified admin status-pill sizing & semantic badge tones across all tables */
+.admin .status-pill,
+.admin .admin-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px 10px;
+  min-height: 24px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.admin .status-pill--valid,
+.admin .admin-pill--valid {
+  background-color: var(--color-success-soft);
+  border-color: rgba(28, 122, 74, 0.28);
+  color: var(--color-success);
+}
+
+.admin .status-pill--pending,
+.admin .admin-pill--pending {
+  background-color: var(--color-warning-soft);
+  border-color: rgba(169, 103, 19, 0.32);
+  color: var(--color-warning);
+}
+
+.admin .status-pill--warning,
+.admin .admin-pill--warning {
+  background-color: rgba(217, 119, 6, 0.12);
+  border-color: rgba(180, 102, 16, 0.3);
+  color: #9a5b13;
+}
+
+[data-theme="dark"] .admin .status-pill--warning,
+[data-theme="dark"] .admin .admin-pill--warning {
+  background-color: rgba(244, 162, 97, 0.16);
+  border-color: rgba(244, 162, 97, 0.35);
+  color: #f4b97c;
+}
+
+.admin .status-pill--danger,
+.admin .admin-pill--danger,
+.admin .status-pill--alert,
+.admin .admin-pill--alert {
+  background-color: var(--color-danger-soft);
+  border-color: rgba(200, 69, 47, 0.3);
+  color: var(--color-danger);
+}
+
+.admin .status-pill--muted,
+.admin .admin-pill--muted {
+  background-color: var(--color-surface-subtle);
+  border-color: var(--color-border);
+  color: var(--color-ink-muted);
+}
+
+
 
 
