@@ -182,16 +182,28 @@ export async function uploadExperiencePhoto(file, ownerOrFarmFolder, prefix = 'e
 }
 
 export async function uploadFarmDocument(file, ownerOrFarmFolder, docType = 'document') {
-  return uploadToBucket({
+  const result = await uploadToBucket({
     bucket: FARM_DOCUMENTS_BUCKET,
     file,
     folder: ownerOrFarmFolder,
     prefix: docType,
     validator: validateDocumentFile,
   });
+
+  if (result.error) return result;
+
+  return {
+    data: {
+      ...result.data,
+      type: docType,
+      label: formatDocumentLabel(docType || result.data.name),
+      uploaded_at: new Date().toISOString(),
+    },
+    error: null,
+  };
 }
 
-export async function createDocumentSignedUrl(path, expiresInSeconds = 300, options = {}) {
+export async function createDocumentSignedUrl(path, expiresInSeconds = 3600, options = {}) {
   if (!path) {
     return { data: null, error: new Error('Missing document path.') };
   }
@@ -200,35 +212,145 @@ export async function createDocumentSignedUrl(path, expiresInSeconds = 300, opti
     .from(FARM_DOCUMENTS_BUCKET)
     .createSignedUrl(path, expiresInSeconds, options);
 
-  if (error) {
-    return { data: null, error };
+  if (!error && data?.signedUrl) {
+    return {
+      data: { signedUrl: data.signedUrl },
+      error: null,
+    };
+  }
+
+  const fallbackUrl = getPublicStorageUrl(FARM_DOCUMENTS_BUCKET, path);
+  if (!error && fallbackUrl) {
+    return {
+      data: { signedUrl: fallbackUrl },
+      error: null,
+    };
   }
 
   return {
-    data: { signedUrl: data?.signedUrl || '' },
-    error: null,
+    data: null,
+    error: error || new Error('Could not generate a signed URL for this document.'),
   };
 }
 
-function formatDocumentLabel(fileName = '') {
-  const lower = String(fileName).toLowerCase();
-  if (lower.startsWith('business-permit')) return 'Business permit';
-  if (lower.startsWith('owner-id')) return 'Owner identification';
+function formatDocumentLabel(fileNameOrType = '') {
+  const lower = String(fileNameOrType).toLowerCase();
+  if (lower.includes('business-permit') || lower.includes('permit')) return 'Business permit';
+  if (lower.includes('owner-id') || lower.includes('owner_id') || lower.endsWith('id')) {
+    return 'Owner identification';
+  }
   return 'Verification document';
 }
 
-export async function listSubmittedFarmDocuments({ ownerId, farmId } = {}) {
+function normalizeStoredDocumentEntry(entry) {
+  if (!entry || typeof entry !== 'object') return null;
+  const path = String(entry.path || '').trim();
+  if (!path) return null;
+  const fallbackName = path.split('/').pop() || 'document';
+  const name = String(entry.name || fallbackName).trim();
+  const type = String(entry.type || '').trim();
+  return {
+    id: entry.id || path,
+    name,
+    type: type || undefined,
+    label: entry.label || formatDocumentLabel(type || name),
+    path,
+    size: entry.size ?? null,
+    mimeType: entry.mimeType || entry.mime_type || '',
+    createdAt: entry.uploaded_at || entry.uploadedAt || entry.created_at || entry.createdAt || null,
+  };
+}
+
+export async function fetchFarmVerificationMetadata(farmId) {
+  if (!farmId) return [];
+  try {
+    const { data, error } = await supabase
+      .from('farms')
+      .select('id, verification_documents')
+      .eq('id', farmId)
+      .maybeSingle();
+
+    if (error || !data || !Array.isArray(data.verification_documents)) {
+      return [];
+    }
+
+    return data.verification_documents.map(normalizeStoredDocumentEntry).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export async function saveFarmVerificationMetadata(farmId, newDocs = [], { merge = true } = {}) {
+  if (!farmId) return { data: [], error: null };
+  const normalizedIncoming = (Array.isArray(newDocs) ? newDocs : [])
+    .map(normalizeStoredDocumentEntry)
+    .filter(Boolean);
+
+  if (normalizedIncoming.length === 0) {
+    return { data: [], error: null };
+  }
+
+  let combined = normalizedIncoming;
+  if (merge) {
+    const existing = await fetchFarmVerificationMetadata(farmId);
+    const byPath = new Map();
+    [...existing, ...normalizedIncoming].forEach((doc) => {
+      if (doc?.path) byPath.set(doc.path, doc);
+    });
+    combined = Array.from(byPath.values());
+  }
+
+  try {
+    const { error } = await supabase
+      .from('farms')
+      .update({
+        verification_documents: combined.map((doc) => ({
+          name: doc.name,
+          path: doc.path,
+          type: doc.type || null,
+          label: doc.label,
+          size: doc.size ?? null,
+          mimeType: doc.mimeType || null,
+          uploaded_at: doc.createdAt || new Date().toISOString(),
+        })),
+      })
+      .eq('id', farmId);
+
+    if (error) {
+      const msg = String(error.message || '').toLowerCase();
+      if (error.code === '42703' || msg.includes('verification_documents')) {
+        return { data: combined, error: null };
+      }
+      return { data: combined, error };
+    }
+
+    return { data: combined, error: null };
+  } catch (err) {
+    return { data: combined, error: err };
+  }
+}
+
+export async function listSubmittedFarmDocuments({
+  ownerId,
+  farmId,
+  storedDocuments = [],
+} = {}) {
   const candidateFolders = Array.from(
     new Set(
       [
+        farmId ? String(farmId) : null,
         ownerId ? String(ownerId) : null,
         ownerId && farmId ? `${ownerId}/${farmId}` : null,
-        farmId ? String(farmId) : null,
+        farmId && ownerId ? `${farmId}/${ownerId}` : null,
       ].filter(Boolean)
     )
   );
 
-  if (candidateFolders.length === 0) {
+  const normalizedStored = (Array.isArray(storedDocuments) ? storedDocuments : [])
+    .map(normalizeStoredDocumentEntry)
+    .filter(Boolean);
+
+  if (candidateFolders.length === 0 && normalizedStored.length === 0) {
     return { data: [], error: null };
   }
 
@@ -244,9 +366,9 @@ export async function listSubmittedFarmDocuments({ ownerId, farmId } = {}) {
       }
 
       const files = (data || [])
-        .filter((item) => item.id && item.name && !item.name.startsWith('.'))
+        .filter((item) => item.name && !item.name.startsWith('.') && (item.id || item.metadata))
         .map((item) => ({
-          id: item.id,
+          id: item.id || `${folder}/${item.name}`,
           name: item.name,
           label: formatDocumentLabel(item.name),
           path: `${folder}/${item.name}`,
@@ -260,17 +382,33 @@ export async function listSubmittedFarmDocuments({ ownerId, farmId } = {}) {
   );
 
   const firstError = results.find((res) => res.error)?.error || null;
-  const seenPaths = new Set();
-  const merged = [];
+  const byPath = new Map();
 
   results.forEach((res) => {
     res.items.forEach((item) => {
-      if (!seenPaths.has(item.path)) {
-        seenPaths.add(item.path);
-        merged.push(item);
+      if (!byPath.has(item.path)) {
+        byPath.set(item.path, item);
       }
     });
   });
+
+  normalizedStored.forEach((item) => {
+    if (!byPath.has(item.path)) {
+      byPath.set(item.path, item);
+    } else {
+      const existing = byPath.get(item.path);
+      byPath.set(item.path, {
+        ...existing,
+        name: item.name || existing.name,
+        label: item.label || existing.label,
+        size: existing.size ?? item.size ?? null,
+        mimeType: existing.mimeType || item.mimeType || '',
+        createdAt: existing.createdAt || item.createdAt || null,
+      });
+    }
+  });
+
+  const merged = Array.from(byPath.values());
 
   if (merged.length === 0 && firstError) {
     return { data: [], error: firstError };

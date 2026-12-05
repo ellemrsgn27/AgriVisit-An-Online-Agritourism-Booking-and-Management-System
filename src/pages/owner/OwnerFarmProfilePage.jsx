@@ -11,6 +11,14 @@ import {
   fetchOwnerWorkspace,
   saveOwnerFarm,
 } from '../../lib/owner.js';
+import {
+  fetchFarmVerificationMetadata,
+  formatFileSize,
+  listSubmittedFarmDocuments,
+  saveFarmVerificationMetadata,
+  uploadFarmDocument,
+  validateDocumentFile,
+} from '../../lib/storage.js';
 
 const EMPTY_FORM = {
   name: '',
@@ -51,6 +59,11 @@ export default function OwnerFarmProfilePage() {
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [saveNotice, setSaveNotice] = useState('');
+  const [submittedDocs, setSubmittedDocs] = useState([]);
+  const [docsLoading, setDocsLoading] = useState(false);
+  const [uploadingDocType, setUploadingDocType] = useState('');
+  const [docError, setDocError] = useState('');
+  const [docNotice, setDocNotice] = useState('');
 
   const hydrate = useCallback((workspaceData) => {
     const loadedFarm = workspaceData?.farm || null;
@@ -69,6 +82,28 @@ export default function OwnerFarmProfilePage() {
       setForm(EMPTY_FORM);
     }
     setOpeningDays(workspaceData?.openingDays || buildDefaultOpeningDays([]));
+  }, []);
+
+  const loadFarmDocuments = useCallback(async (targetFarmId, ownerId) => {
+    if (!targetFarmId && !ownerId) {
+      setSubmittedDocs([]);
+      return;
+    }
+    setDocsLoading(true);
+    setDocError('');
+    const storedDocuments = await fetchFarmVerificationMetadata(targetFarmId);
+    const { data, error } = await listSubmittedFarmDocuments({
+      ownerId,
+      farmId: targetFarmId,
+      storedDocuments,
+    });
+    if (error) {
+      setDocError(error.message || 'Could not load uploaded verification documents.');
+      setSubmittedDocs([]);
+    } else {
+      setSubmittedDocs(data || []);
+    }
+    setDocsLoading(false);
   }, []);
 
   const loadFarmProfile = useCallback(async () => {
@@ -108,6 +143,51 @@ export default function OwnerFarmProfilePage() {
       active = false;
     };
   }, [account?.id, hydrate]);
+
+  useEffect(() => {
+    if (!account?.id || !farm?.id) {
+      setSubmittedDocs([]);
+      return;
+    }
+    loadFarmDocuments(farm.id, account.id);
+  }, [account?.id, farm?.id, loadFarmDocuments]);
+
+  async function handleDocumentUpload(docType, event) {
+    const file = event.target.files?.[0] || null;
+    event.target.value = '';
+    if (!file || !account?.id || !farm?.id || uploadingDocType) return;
+
+    setDocError('');
+    setDocNotice('');
+    const check = validateDocumentFile(file);
+    if (!check.valid) {
+      setDocError(check.error);
+      return;
+    }
+
+    setUploadingDocType(docType);
+    const { data: uploadedDoc, error: uploadError } = await uploadFarmDocument(
+      file,
+      farm.id,
+      docType
+    );
+    if (uploadError) {
+      setDocError(uploadError.message || 'Could not upload verification document.');
+      setUploadingDocType('');
+      return;
+    }
+
+    const { error: metaError } = await saveFarmVerificationMetadata(farm.id, [uploadedDoc]);
+    if (metaError) {
+      setDocError(metaError.message || 'Document uploaded, but could not save metadata.');
+      setUploadingDocType('');
+      return;
+    }
+
+    await loadFarmDocuments(farm.id, account.id);
+    setDocNotice(`Uploaded ${uploadedDoc.label || file.name} for administrator review.`);
+    setUploadingDocType('');
+  }
 
   function updateField(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -431,6 +511,76 @@ export default function OwnerFarmProfilePage() {
                   {farm.rejectionNote && (
                     <p className="console-card__text">Reviewer note: {farm.rejectionNote}</p>
                   )}
+
+                  {docError && (
+                    <div className="auth-alert auth-alert--error" role="alert">
+                      <span>{docError}</span>
+                    </div>
+                  )}
+
+                  {docNotice && (
+                    <div className="auth-alert auth-alert--success" role="status">
+                      <span>{docNotice}</span>
+                    </div>
+                  )}
+
+                  <p className="console-card__text">
+                    Verification documents:{' '}
+                    <strong>
+                      {docsLoading
+                        ? 'Checking…'
+                        : `${submittedDocs.length} file${submittedDocs.length === 1 ? '' : 's'} uploaded`}
+                    </strong>
+                  </p>
+
+                  {!docsLoading && submittedDocs.length > 0 && (
+                    <ul className="day-list">
+                      {submittedDocs.map((doc) => (
+                        <li key={doc.path}>
+                          <span>{doc.label}</span>
+                          <span className="day-list__hours">
+                            {doc.name}
+                            {doc.size ? ` · ${formatFileSize(doc.size)}` : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <div className="form-row">
+                    <div className="form-field">
+                      <label className="form-field__label" htmlFor="fp-doc-permit">
+                        {uploadingDocType === 'business-permit'
+                          ? 'Uploading business permit…'
+                          : 'Upload business permit'}
+                      </label>
+                      <input
+                        id="fp-doc-permit"
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                        disabled={Boolean(uploadingDocType) || saving}
+                        onChange={(event) => handleDocumentUpload('business-permit', event)}
+                      />
+                    </div>
+                    <div className="form-field">
+                      <label className="form-field__label" htmlFor="fp-doc-owner-id">
+                        {uploadingDocType === 'owner-id'
+                          ? 'Uploading owner ID…'
+                          : 'Upload owner ID'}
+                      </label>
+                      <input
+                        id="fp-doc-owner-id"
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+                        disabled={Boolean(uploadingDocType) || saving}
+                        onChange={(event) => handleDocumentUpload('owner-id', event)}
+                      />
+                    </div>
+                  </div>
+                  <p className="form-hint">
+                    Upload PDF, JPG, PNG, or WebP files (max 10 MB). Uploaded files appear directly
+                    in Administrator Farm approvals.
+                  </p>
                 </>
               ) : (
                 <p className="console-card__text">

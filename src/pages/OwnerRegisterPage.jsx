@@ -17,6 +17,7 @@ import { parseCoordinates } from '../lib/catalog.js';
 import { supabase } from '../lib/supabase.js';
 import {
   formatFileSize,
+  saveFarmVerificationMetadata,
   uploadFarmDocument,
   uploadFarmPhoto,
   validateDocumentFile,
@@ -219,13 +220,41 @@ export default function OwnerRegisterPage() {
     let uploadWarning = '';
 
     if (hasSession) {
+      setUploadStatus('Creating your farm listing for verification…');
+      const { data: existingFarm } = await supabase
+        .from('farms')
+        .select('id')
+        .eq('owner_id', userId)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      let farmId = existingFarm?.id || null;
+      if (!farmId) {
+        const { data: createdData, error: initialFarmError } = await saveOwnerFarm(
+          userId,
+          farmDraftPayload,
+          buildDefaultOpeningDays([])
+        );
+        if (initialFarmError || !createdData?.farm?.id) {
+          setError(
+            `Account created, but creating your farm listing failed: ${initialFarmError?.message || 'Unable to save farm record.'}`
+          );
+          setUploadStatus('');
+          setSubmitting(false);
+          return;
+        }
+        farmId = createdData.farm.id;
+      }
+
+      const storageFolder = farmId || userId;
       let mainPhotoUrl = farmDraftPayload.mainPhotoUrl;
 
       if (farmPhotoFile) {
         setUploadStatus('Uploading farm cover photo…');
         const { data: photoData, error: photoError } = await uploadFarmPhoto(
           farmPhotoFile,
-          userId,
+          storageFolder,
           'farm-cover'
         );
         if (photoError) {
@@ -239,8 +268,8 @@ export default function OwnerRegisterPage() {
 
       setUploadStatus('Uploading verification documents…');
       const [permitRes, idRes] = await Promise.all([
-        uploadFarmDocument(businessPermitFile, userId, 'business-permit'),
-        uploadFarmDocument(ownerIdFile, userId, 'owner-id'),
+        uploadFarmDocument(businessPermitFile, storageFolder, 'business-permit'),
+        uploadFarmDocument(ownerIdFile, storageFolder, 'owner-id'),
       ]);
 
       if (permitRes.error || idRes.error) {
@@ -251,27 +280,33 @@ export default function OwnerRegisterPage() {
         return;
       }
 
-      setUploadStatus('Submitting farm listing for review…');
-      const { data: existingFarm } = await supabase
-        .from('farms')
-        .select('id')
-        .eq('owner_id', userId)
-        .limit(1)
-        .maybeSingle();
-
+      setUploadStatus('Saving verification files and farm listing…');
       const { error: farmError } = await saveOwnerFarm(
         userId,
         {
-          ...(existingFarm?.id ? { id: existingFarm.id } : {}),
+          id: farmId,
           ...farmDraftPayload,
           mainPhotoUrl,
         },
-        existingFarm?.id ? null : buildDefaultOpeningDays([])
+        null
       );
 
       if (farmError) {
         setError(
-          `Account created, but saving your farm listing failed: ${farmError.message}`
+          `Account created, but updating your farm listing failed: ${farmError.message}`
+        );
+        setUploadStatus('');
+        setSubmitting(false);
+        return;
+      }
+
+      const uploadedMetaDocs = [permitRes.data, idRes.data].filter(Boolean);
+      const { error: metaError } = await saveFarmVerificationMetadata(farmId, uploadedMetaDocs, {
+        merge: false,
+      });
+      if (metaError) {
+        setError(
+          `Verification files uploaded, but saving document metadata failed: ${metaError.message}`
         );
         setUploadStatus('');
         setSubmitting(false);

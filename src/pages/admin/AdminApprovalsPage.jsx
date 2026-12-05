@@ -7,15 +7,13 @@ import {
   approveFarm,
   approveOwnerAccountAndFarm,
   fetchAdminApprovalQueue,
+  fetchAdminFarmDocuments,
+  getAdminFarmDocumentUrl,
   sortFarmsForQueue,
   updateAccountStatus,
   updateFarmStatus,
 } from '../../lib/admin.js';
-import {
-  createDocumentSignedUrl,
-  formatFileSize,
-  listSubmittedFarmDocuments,
-} from '../../lib/storage.js';
+import { formatFileSize } from '../../lib/storage.js';
 import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
 
 const FARM_COLUMNS = { gridTemplateColumns: '1.2fr 1fr 0.9fr 0.9fr' };
@@ -175,10 +173,7 @@ export default function AdminApprovalsPage() {
 
     async function loadDocs() {
       setDocsLoading(true);
-      const { data, error: listError } = await listSubmittedFarmDocuments({
-        ownerId: selectedFarm.ownerId,
-        farmId: selectedFarm.id,
-      });
+      const { data, error: listError } = await fetchAdminFarmDocuments(selectedFarm);
       if (!active) return;
       if (listError) {
         setDocsError(listError.message || 'Could not load submitted documents.');
@@ -211,7 +206,7 @@ export default function AdminApprovalsPage() {
     setBusyDocPath(doc.path);
     setDocsError('');
 
-    const { data, error: signError } = await createDocumentSignedUrl(doc.path, 300);
+    const { data, error: signError } = await getAdminFarmDocumentUrl(doc);
     setBusyDocPath('');
 
     if (signError || !data?.signedUrl) {
@@ -236,7 +231,7 @@ export default function AdminApprovalsPage() {
     setBusyDocPath(doc.path);
     setDocsError('');
 
-    const { data, error: signError } = await createDocumentSignedUrl(doc.path, 300, {
+    const { data, error: signError } = await getAdminFarmDocumentUrl(doc, {
       download: doc.name,
     });
     setBusyDocPath('');
@@ -609,7 +604,7 @@ export default function AdminApprovalsPage() {
                           />
                         ) : (
                           <p className="admin-note">
-                            Signed link active for 5 minutes. Use “Open in new tab” if your browser
+                            Signed link active for 1 hour. Use “Open in new tab” if your browser
                             blocked the popup.
                           </p>
                         )}

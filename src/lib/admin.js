@@ -7,6 +7,11 @@ import {
   slugifyCategory,
 } from './catalog.js';
 import { getPaymentMethodLabel } from './bookings.js';
+import {
+  createDocumentSignedUrl,
+  fetchFarmVerificationMetadata,
+  listSubmittedFarmDocuments,
+} from './storage.js';
 
 const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
 
@@ -709,4 +714,25 @@ export async function updateExperienceStatus(experienceId, status) {
   }
 
   return { data, error: null };
+}
+
+export async function fetchAdminFarmDocuments(farm) {
+  if (!farm?.id && !farm?.ownerId) {
+    return { data: [], error: null };
+  }
+
+  const storedDocuments =
+    Array.isArray(farm?.verificationDocuments) && farm.verificationDocuments.length > 0
+      ? farm.verificationDocuments
+      : await fetchFarmVerificationMetadata(farm?.id);
+
+  return listSubmittedFarmDocuments({
+    ownerId: farm?.ownerId,
+    farmId: farm?.id,
+    storedDocuments,
+  });
+}
+
+export async function getAdminFarmDocumentUrl(doc, options = {}) {
+  return createDocumentSignedUrl(doc?.path, 3600, options);
 }
