@@ -134,6 +134,254 @@ export async function recordAdminActivityLog({
   return { data: normalizeActivityLog(localEntry), error: null };
 }
 
+const APPROVAL_AUDIT_STORAGE_KEY = 'agrivisit_admin_approval_logs';
+
+const APPROVAL_ACTION_META = {
+  approved: { action: 'Approved farm', tone: 'valid', slug: 'farm_approved' },
+  documents_missing: { action: 'Requested documents', tone: 'warning', slug: 'farm_documents_requested' },
+  visit_due: { action: 'Marked visit due', tone: 'warning', slug: 'farm_visit_due' },
+  suspended: { action: 'Suspended / rejected', tone: 'danger', slug: 'farm_suspended' },
+  pending: { action: 'Returned to pending', tone: 'pending', slug: 'farm_pending' },
+  owner_approved: { action: 'Approved owner account', tone: 'valid', slug: 'owner_approved' },
+  owner_suspended: { action: 'Suspended owner account', tone: 'danger', slug: 'owner_suspended' },
+};
+
+function readLocalApprovalAuditLogs() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(APPROVAL_AUDIT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalApprovalAuditLogs(entries = []) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      APPROVAL_AUDIT_STORAGE_KEY,
+      JSON.stringify(entries.slice(0, 120))
+    );
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function inferApprovalTone(action = '', status = '') {
+  const normalizedStatus = String(status || '').toLowerCase();
+  const normalizedAction = String(action || '').toLowerCase();
+  if (normalizedStatus === 'approved' || normalizedStatus === 'active' || normalizedAction.includes('approved')) {
+    return 'valid';
+  }
+  if (normalizedStatus === 'suspended' || normalizedStatus === 'rejected' || normalizedAction.includes('suspend') || normalizedAction.includes('reject')) {
+    return 'danger';
+  }
+  if (normalizedStatus === 'documents_missing' || normalizedStatus === 'visit_due' || normalizedAction.includes('document') || normalizedAction.includes('visit')) {
+    return 'warning';
+  }
+  return 'pending';
+}
+
+function normalizeApprovalAuditEntry(row, accountMap = new Map(), farmMap = new Map()) {
+  const details = row?.details && typeof row.details === 'object' ? row.details : {};
+  const farmId = row.farm_id ?? row.farmId ?? details.farm_id ?? (row.target_type === 'farm' ? row.target_id : null) ?? null;
+  const accountId =
+    row.account_id ??
+    row.accountId ??
+    details.account_id ??
+    (row.target_type === 'owner_account' ? row.target_id : null) ??
+    null;
+  const adminId = row.admin_id ?? row.adminId ?? details.admin_id ?? null;
+
+  const farm = farmId ? farmMap.get(farmId) || null : null;
+  const ownerAccount = accountId ? accountMap.get(accountId) || null : null;
+  const actorAccount = adminId ? accountMap.get(adminId) || null : null;
+
+  const rawAction =
+    details.action_label ||
+    row.action_label ||
+    row.action ||
+    'Updated verification status';
+
+  const status = row.status ?? details.status ?? '';
+  const tone = row.tone ?? details.tone ?? inferApprovalTone(rawAction, status);
+  const createdAt = row.created_at ?? row.createdAt ?? new Date().toISOString();
+
+  return {
+    id:
+      row.id ||
+      `${rawAction}-${farmId || accountId || 'target'}-${createdAt}`,
+    farmId,
+    farmName: row.farm_name ?? row.farmName ?? details.farm_name ?? farm?.name ?? '',
+    accountId,
+    ownerName:
+      row.owner_name ??
+      row.ownerName ??
+      details.owner_name ??
+      farm?.ownerName ??
+      ownerAccount?.fullName ??
+      '',
+    action: rawAction,
+    status,
+    tone,
+    reviewerNote: row.reviewer_note ?? row.reviewerNote ?? details.reviewer_note ?? '',
+    adminId,
+    actorName:
+      row.actor_name ??
+      row.actorName ??
+      details.actor_name ??
+      actorAccount?.fullName ??
+      'Administrator',
+    actorEmail:
+      row.actor_email ??
+      row.actorEmail ??
+      details.actor_email ??
+      actorAccount?.email ??
+      '',
+    createdAt,
+  };
+}
+
+export async function recordApprovalAuditLog({
+  farmId = null,
+  farmName = '',
+  accountId = null,
+  ownerName = '',
+  action,
+  status = '',
+  tone = '',
+  reviewerNote = '',
+  adminId = null,
+  actorName = '',
+  actorEmail = '',
+}) {
+  const createdAt = new Date().toISOString();
+  const resolvedTone = tone || inferApprovalTone(action, status);
+  const trimmedNote = reviewerNote ? String(reviewerNote).trim() : '';
+
+  const localEntry = {
+    id: `approval-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    farm_id: farmId || null,
+    farm_name: farmName || '',
+    account_id: accountId || null,
+    owner_name: ownerName || '',
+    action: action || 'Updated verification status',
+    status: status || '',
+    tone: resolvedTone,
+    reviewer_note: trimmedNote,
+    admin_id: adminId || null,
+    actor_name: actorName || 'Administrator',
+    actor_email: actorEmail || '',
+    created_at: createdAt,
+  };
+
+  const existingLocal = readLocalApprovalAuditLogs();
+  writeLocalApprovalAuditLogs([localEntry, ...existingLocal]);
+
+  const targetLabel = farmName || ownerName || 'registration';
+  const summary = `${localEntry.action} — ${targetLabel}`;
+  const dbDetails = {
+    farm_id: localEntry.farm_id,
+    farm_name: localEntry.farm_name,
+    account_id: localEntry.account_id,
+    owner_name: localEntry.owner_name,
+    action_label: localEntry.action,
+    status: localEntry.status,
+    tone: localEntry.tone,
+    reviewer_note: localEntry.reviewer_note,
+    actor_name: localEntry.actor_name,
+    actor_email: localEntry.actor_email,
+  };
+
+  for (const tableName of ['admin_activity_logs', 'activity_logs']) {
+    try {
+      const { data, error } = await supabase
+        .from(tableName)
+        .insert({
+          admin_id: adminId || null,
+          action: localEntry.action,
+          target_type: farmId ? 'farm' : 'owner_account',
+          target_id: farmId ? String(farmId) : accountId ? String(accountId) : null,
+          summary,
+          details: dbDetails,
+          created_at: createdAt,
+        })
+        .select('*')
+        .single();
+
+      if (!error && data) {
+        return { data: normalizeApprovalAuditEntry(data), error: null };
+      }
+      if (error && !isMissingRelationOrColumnError(error)) {
+        return { data: normalizeApprovalAuditEntry(localEntry), error: null };
+      }
+    } catch {
+      // Try next fallback table or keep local storage audit trail
+    }
+  }
+
+  return { data: normalizeApprovalAuditEntry(localEntry), error: null };
+}
+
+export async function fetchApprovalAuditLogs({
+  accountMap = new Map(),
+  farmMap = new Map(),
+} = {}) {
+  let dbRows = [];
+
+  for (const tableName of ['admin_activity_logs', 'activity_logs']) {
+    try {
+      const { data, error } = await supabase
+        .from(tableName)
+        .select('*')
+        .order('created_at', { ascending: false })
+        .limit(100);
+
+      if (!error && Array.isArray(data)) {
+        dbRows = data.filter((row) => {
+          const type = String(row.target_type || '').toLowerCase();
+          const hasFarm = Boolean(row.farm_id || row.details?.farm_id);
+          const actionText = String(row.action || row.details?.action_label || '').toLowerCase();
+          return (
+            type === 'farm' ||
+            type === 'owner_account' ||
+            hasFarm ||
+            actionText.includes('farm') ||
+            actionText.includes('document') ||
+            actionText.includes('visit') ||
+            actionText.includes('owner')
+          );
+        });
+        break;
+      }
+      if (error && !isMissingRelationOrColumnError(error)) {
+        break;
+      }
+    } catch {
+      // Fallback to localStorage entries cleanly
+    }
+  }
+
+  const localRows = readLocalApprovalAuditLogs();
+  const deduped = new Map();
+
+  [...dbRows, ...localRows].forEach((row) => {
+    const normalized = normalizeApprovalAuditEntry(row, accountMap, farmMap);
+    const tsBucket = String(normalized.createdAt || '').slice(0, 19);
+    const dedupeKey = `${normalized.farmId || normalized.accountId || ''}:${normalized.action}:${tsBucket}`;
+    if (!deduped.has(dedupeKey)) {
+      deduped.set(dedupeKey, normalized);
+    }
+  });
+
+  return Array.from(deduped.values())
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 100);
+}
+
 function normalizeAccount(row) {
   const fullName = `${row.first_name || ''} ${row.last_name || ''}`.trim() || row.email || 'Account';
   return {
@@ -288,7 +536,10 @@ export async function fetchAdminApprovalQueue() {
     })
   );
 
-  return { data: { farms, accounts }, error: null };
+  const farmMap = new Map(farms.map((farm) => [farm.id, farm]));
+  const approvalLogs = await fetchApprovalAuditLogs({ accountMap, farmMap });
+
+  return { data: { farms, accounts, approvalLogs }, error: null };
 }
 
 export async function fetchAdminNotificationSummary() {
@@ -614,7 +865,7 @@ export async function fetchAdminWorkspace() {
   };
 }
 
-export async function updateAccountStatus(accountId, status) {
+export async function updateAccountStatus(accountId, status, actor = {}) {
   if (!accountId || !ACCOUNT_STATUSES.includes(status)) {
     return {
       data: null,
@@ -633,10 +884,32 @@ export async function updateAccountStatus(accountId, status) {
     return { data: null, error };
   }
 
-  return { data: normalizeAccount(data), error: null };
+  const normalized = normalizeAccount(data);
+
+  if (actor?.recordApprovalAudit) {
+    const meta =
+      status === 'suspended'
+        ? APPROVAL_ACTION_META.owner_suspended
+        : APPROVAL_ACTION_META.owner_approved;
+    await recordApprovalAuditLog({
+      farmId: actor.farmId || null,
+      farmName: actor.farmName || '',
+      accountId: normalized.id,
+      ownerName: actor.ownerName || normalized.fullName,
+      action: actor.actionLabel || meta.action,
+      status,
+      tone: meta.tone,
+      reviewerNote: actor.reviewerNote || '',
+      adminId: actor.adminId || null,
+      actorName: actor.actorName || '',
+      actorEmail: actor.actorEmail || '',
+    });
+  }
+
+  return { data: normalized, error: null };
 }
 
-export async function approveFarm(farmId, adminId, note = null) {
+export async function approveFarm(farmId, adminId, note = null, actor = {}) {
   if (!farmId || !adminId) {
     return {
       data: null,
@@ -644,13 +917,15 @@ export async function approveFarm(farmId, adminId, note = null) {
     };
   }
 
+  const trimmedNote = note ? String(note).trim() : null;
+
   const { data, error } = await supabase
     .from('farms')
     .update({
       status: 'approved',
       approved_at: new Date().toISOString(),
       approved_by: adminId,
-      rejection_note: note ? String(note).trim() : null,
+      rejection_note: trimmedNote,
     })
     .eq('id', farmId)
     .select(
@@ -662,10 +937,24 @@ export async function approveFarm(farmId, adminId, note = null) {
     return { data: null, error };
   }
 
+  await recordApprovalAuditLog({
+    farmId: data.id,
+    farmName: actor?.farmName || data.name,
+    accountId: data.owner_id,
+    ownerName: actor?.ownerName || '',
+    action: APPROVAL_ACTION_META.approved.action,
+    status: 'approved',
+    tone: APPROVAL_ACTION_META.approved.tone,
+    reviewerNote: trimmedNote || '',
+    adminId,
+    actorName: actor?.actorName || '',
+    actorEmail: actor?.actorEmail || '',
+  });
+
   return { data, error: null };
 }
 
-export async function approveOwnerAccount(owner) {
+export async function approveOwnerAccount(owner, actor = {}) {
   if (!owner?.id) {
     return { data: null, error: new Error('Invalid farm owner account.') };
   }
@@ -680,7 +969,7 @@ export async function approveOwnerAccount(owner) {
 
   let { data: ownerFarms, error: farmsError } = await supabase
     .from('farms')
-    .select('id, status')
+    .select('id, name, status')
     .eq('owner_id', owner.id);
 
   if (farmsError) {
@@ -701,7 +990,7 @@ export async function approveOwnerAccount(owner) {
       createdFarmId = rpcFarmId;
       const recheck = await supabase
         .from('farms')
-        .select('id, status')
+        .select('id, name, status')
         .eq('owner_id', owner.id);
       ownerFarms = recheck.data || [];
     }
@@ -724,7 +1013,7 @@ export async function approveOwnerAccount(owner) {
           approved_by: null,
           rejection_note: null,
         })
-        .select('id, status')
+        .select('id, name, status')
         .single();
 
       if (insertFarmError) {
@@ -744,21 +1033,38 @@ export async function approveOwnerAccount(owner) {
     }
   }
 
+  const targetFarm = ownerFarms?.[0] || null;
+  const resolvedFarmId = createdFarmId || targetFarm?.id || null;
+
+  await recordApprovalAuditLog({
+    farmId: resolvedFarmId,
+    farmName: targetFarm?.name || actor?.farmName || '',
+    accountId: owner.id,
+    ownerName: owner.fullName || updatedAccount.fullName,
+    action: APPROVAL_ACTION_META.owner_approved.action,
+    status: 'active',
+    tone: APPROVAL_ACTION_META.owner_approved.tone,
+    reviewerNote: actor?.reviewerNote || '',
+    adminId: actor?.adminId || null,
+    actorName: actor?.actorName || '',
+    actorEmail: actor?.actorEmail || '',
+  });
+
   return {
     data: {
       account: updatedAccount,
       farms: ownerFarms,
-      createdFarmId: createdFarmId || ownerFarms?.[0]?.id || null,
+      createdFarmId: resolvedFarmId,
     },
     error: null,
   };
 }
 
-export async function approveOwnerAccountAndFarm(owner) {
-  return approveOwnerAccount(owner);
+export async function approveOwnerAccountAndFarm(owner, actor = {}) {
+  return approveOwnerAccount(owner, actor);
 }
 
-export async function updateFarmStatus(farmId, status, rejectionNote = null) {
+export async function updateFarmStatus(farmId, status, rejectionNote = null, actor = {}) {
   if (!farmId || !FARM_STATUSES.includes(status)) {
     return {
       data: null,
@@ -766,9 +1072,11 @@ export async function updateFarmStatus(farmId, status, rejectionNote = null) {
     };
   }
 
+  const trimmedNote = rejectionNote != null ? String(rejectionNote).trim() || null : null;
+
   const payload = {
     status,
-    rejection_note: rejectionNote != null ? String(rejectionNote).trim() || null : null,
+    rejection_note: trimmedNote,
   };
 
   if (status !== 'approved') {
@@ -788,6 +1096,25 @@ export async function updateFarmStatus(farmId, status, rejectionNote = null) {
   if (error) {
     return { data: null, error };
   }
+
+  const meta = APPROVAL_ACTION_META[status] || {
+    action: `Updated farm (${status})`,
+    tone: inferApprovalTone('', status),
+  };
+
+  await recordApprovalAuditLog({
+    farmId: data.id,
+    farmName: actor?.farmName || data.name,
+    accountId: data.owner_id,
+    ownerName: actor?.ownerName || '',
+    action: actor?.actionLabel || meta.action,
+    status,
+    tone: meta.tone,
+    reviewerNote: trimmedNote || '',
+    adminId: actor?.adminId || null,
+    actorName: actor?.actorName || '',
+    actorEmail: actor?.actorEmail || '',
+  });
 
   return { data, error: null };
 }

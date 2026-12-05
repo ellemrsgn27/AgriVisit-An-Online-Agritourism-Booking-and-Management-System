@@ -18,6 +18,7 @@ import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
 
 const FARM_COLUMNS = { gridTemplateColumns: '1.2fr 1fr 0.9fr 0.9fr' };
 const OWNER_COLUMNS = { gridTemplateColumns: '1.1fr 1.2fr 0.8fr 1.1fr' };
+const AUDIT_COLUMNS = { gridTemplateColumns: '1.15fr 0.95fr 1.25fr 0.95fr 0.9fr' };
 
 const STATUS_LABELS = {
   pending: 'Pending',
@@ -62,15 +63,29 @@ function formatDate(isoValue) {
   });
 }
 
+function formatDateTime(isoValue) {
+  if (!isoValue) return '—';
+  const date = new Date(isoValue);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('en-PH', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 function isImageDocument(doc) {
   if (doc?.mimeType?.startsWith('image/')) return true;
   return /\.(jpe?g|png|webp)$/i.test(doc?.name || '');
 }
 
 export default function AdminApprovalsPage() {
-  const { account } = useAuth();
+  const { account, user } = useAuth();
   const [farms, setFarms] = useState([]);
   const [accounts, setAccounts] = useState([]);
+  const [approvalLogs, setApprovalLogs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -87,6 +102,15 @@ export default function AdminApprovalsPage() {
   const [busyDocPath, setBusyDocPath] = useState('');
   const [previewDoc, setPreviewDoc] = useState(null);
 
+  const actorName =
+    `${account?.first_name || ''} ${account?.last_name || ''}`.trim() ||
+    account?.fullName ||
+    account?.email ||
+    user?.email ||
+    'Administrator';
+  const actorEmail = account?.email || user?.email || '';
+  const actorId = account?.id || user?.id || null;
+
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -100,6 +124,7 @@ export default function AdminApprovalsPage() {
     const loadedFarms = sortFarmsForQueue(data.farms || []);
     setFarms(loadedFarms);
     setAccounts(data.accounts || []);
+    setApprovalLogs(data.approvalLogs || []);
     setSelectedFarmId((current) => {
       if (current && loadedFarms.some((farm) => farm.id === current)) return current;
       const firstPending = loadedFarms.find((farm) => farm.status === 'pending')
@@ -126,6 +151,7 @@ export default function AdminApprovalsPage() {
       const loadedFarms = sortFarmsForQueue(data.farms || []);
       setFarms(loadedFarms);
       setAccounts(data.accounts || []);
+      setApprovalLogs(data.approvalLogs || []);
       const firstPending = loadedFarms.find((farm) => farm.status === 'pending')
         || loadedFarms.find((farm) => farm.status !== 'approved');
       setSelectedFarmId(firstPending?.id || loadedFarms[0]?.id || null);
@@ -203,6 +229,15 @@ export default function AdminApprovalsPage() {
     (item) => item.role === 'owner' && item.status === 'pending'
   );
 
+  const selectedFarmLogs = useMemo(() => {
+    if (!selectedFarm) return [];
+    return approvalLogs.filter(
+      (entry) =>
+        entry.farmId === selectedFarm.id ||
+        (!entry.farmId && selectedFarm.ownerId && entry.accountId === selectedFarm.ownerId)
+    );
+  }, [approvalLogs, selectedFarm]);
+
   async function handleViewDocument(doc) {
     if (!doc?.path || busyDocPath) return;
     setBusyDocPath(doc.path);
@@ -253,12 +288,17 @@ export default function AdminApprovalsPage() {
   }
 
   async function handleApproveFarm() {
-    if (!selectedFarm || !account?.id || busyAction) return;
+    if (!selectedFarm || !actorId || busyAction) return;
     setBusyAction('approve');
     setError('');
     setNotice('');
 
-    const { error: approveError } = await approveFarm(selectedFarm.id, account.id, note);
+    const { error: approveError } = await approveFarm(selectedFarm.id, actorId, note, {
+      farmName: selectedFarm.name,
+      ownerName: selectedFarm.ownerName,
+      actorName,
+      actorEmail,
+    });
     if (approveError) {
       setError(approveError.message || 'Could not approve this farm.');
       setBusyAction('');
@@ -276,7 +316,13 @@ export default function AdminApprovalsPage() {
     setError('');
     setNotice('');
 
-    const { error: updateError } = await updateFarmStatus(selectedFarm.id, nextStatus, note);
+    const { error: updateError } = await updateFarmStatus(selectedFarm.id, nextStatus, note, {
+      adminId: actorId,
+      farmName: selectedFarm.name,
+      ownerName: selectedFarm.ownerName,
+      actorName,
+      actorEmail,
+    });
     if (updateError) {
       setError(updateError.message || 'Could not update farm status.');
       setBusyAction('');
@@ -295,7 +341,11 @@ export default function AdminApprovalsPage() {
     setNotice('');
 
     if (nextStatus === 'active') {
-      const { data: approvalData, error: approveError } = await approveOwnerAccount(owner);
+      const { data: approvalData, error: approveError } = await approveOwnerAccount(owner, {
+        adminId: actorId,
+        actorName,
+        actorEmail,
+      });
       if (approveError) {
         setError(approveError.message || 'Could not approve farm owner account.');
         setBusyAction('');
@@ -313,7 +363,16 @@ export default function AdminApprovalsPage() {
       return;
     }
 
-    const { error: updateError } = await updateAccountStatus(owner.id, nextStatus);
+    const ownerFarm = farms.find((farm) => farm.ownerId === owner.id) || null;
+    const { error: updateError } = await updateAccountStatus(owner.id, nextStatus, {
+      recordApprovalAudit: true,
+      farmId: ownerFarm?.id || null,
+      farmName: ownerFarm?.name || '',
+      ownerName: owner.fullName,
+      adminId: actorId,
+      actorName,
+      actorEmail,
+    });
     if (updateError) {
       setError(updateError.message || 'Could not update owner account status.');
       setBusyAction('');
@@ -671,6 +730,60 @@ export default function AdminApprovalsPage() {
                       Suspend / reject
                     </button>
                   </div>
+
+                  <div className="admin-subsection admin-approval-history">
+                    <div className="admin-panel__head">
+                      <h3 className="admin-panel__title">Approval history for this farm</h3>
+                      <span className="admin-pill admin-pill--muted">
+                        {selectedFarmLogs.length}{' '}
+                        {selectedFarmLogs.length === 1 ? 'action' : 'actions'}
+                      </span>
+                    </div>
+
+                    {selectedFarmLogs.length === 0 ? (
+                      <p className="admin-note">
+                        No verification actions recorded yet for {selectedFarm.name}. Decisions made
+                        above will appear here with timestamps.
+                      </p>
+                    ) : (
+                      <ol className="admin-audit-timeline">
+                        {selectedFarmLogs.map((entry) => (
+                          <li key={entry.id} className="admin-audit-timeline__item">
+                            <span
+                              className={`admin-audit-timeline__dot admin-audit-timeline__dot--${
+                                entry.tone || 'pending'
+                              }`}
+                              aria-hidden="true"
+                            />
+                            <div className="admin-audit-timeline__body">
+                              <div className="admin-audit-timeline__head">
+                                <span
+                                  className={`status-pill status-pill--${
+                                    entry.tone || 'pending'
+                                  } admin-pill admin-pill--${entry.tone || 'pending'}`}
+                                >
+                                  {entry.action}
+                                </span>
+                                <time
+                                  className="admin-audit-timeline__time"
+                                  dateTime={entry.createdAt}
+                                >
+                                  {formatDateTime(entry.createdAt)}
+                                </time>
+                              </div>
+                              <p className="admin-note admin-audit-timeline__actor">
+                                By <strong>{entry.actorName}</strong>
+                                {entry.actorEmail ? ` (${entry.actorEmail})` : ''}
+                              </p>
+                              {entry.reviewerNote && (
+                                <p className="admin-audit-timeline__note">{entry.reviewerNote}</p>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
                 </>
               ) : (
                 <p className="admin-note">Select a farm listing from the queue to review it.</p>
@@ -732,6 +845,74 @@ export default function AdminApprovalsPage() {
                       </div>
                     );
                   })}
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="admin-panel" aria-labelledby="ap-audit-log-heading">
+            <div className="admin-panel__head">
+              <h2 id="ap-audit-log-heading" className="admin-panel__title">
+                Recent approval audit log
+              </h2>
+              <span className="admin-pill admin-pill--muted">
+                {approvalLogs.length} {approvalLogs.length === 1 ? 'entry' : 'entries'}
+              </span>
+            </div>
+
+            {approvalLogs.length === 0 ? (
+              <p className="admin-note">
+                Verification decisions across farm listings and owner accounts will appear here with
+                reviewer notes and timestamps.
+              </p>
+            ) : (
+              <div className="table-scroll">
+                <div className="admin-table">
+                  <div className="admin-table__head" style={AUDIT_COLUMNS}>
+                    <span>Farm / owner</span>
+                    <span>Decision</span>
+                    <span>Reviewer note</span>
+                    <span>Reviewed by</span>
+                    <span>Timestamp</span>
+                  </div>
+                  {approvalLogs.slice(0, 25).map((entry) => (
+                    <div key={entry.id} className="admin-table__row" style={AUDIT_COLUMNS}>
+                      <div>
+                        <strong>{entry.farmName || entry.ownerName || 'Farm registration'}</strong>
+                        {entry.farmName && entry.ownerName && (
+                          <p className="admin-note">Owner: {entry.ownerName}</p>
+                        )}
+                        {entry.farmId && (
+                          <button
+                            type="button"
+                            className="admin-table__action"
+                            onClick={() => {
+                              setSelectedFarmId(entry.farmId);
+                              setNotice('');
+                              setError('');
+                            }}
+                          >
+                            Inspect farm
+                          </button>
+                        )}
+                      </div>
+                      <span
+                        className={`status-pill status-pill--${
+                          entry.tone || 'pending'
+                        } admin-pill admin-pill--${entry.tone || 'pending'}`}
+                      >
+                        {entry.action}
+                      </span>
+                      <span className="admin-audit-note-cell">
+                        {entry.reviewerNote || '—'}
+                      </span>
+                      <div>
+                        <strong>{entry.actorName}</strong>
+                        {entry.actorEmail && <p className="admin-note">{entry.actorEmail}</p>}
+                      </div>
+                      <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

@@ -13553,3 +13553,100 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   transition: border-color 200ms ease, background-color 260ms ease;
 }
 
+/* --- Farm Approval Audit Log & Per-Farm Timeline --- */
+.admin-approval-history {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.admin-audit-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.admin-audit-timeline__item {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background-color: var(--color-surface-subtle);
+}
+
+.admin-audit-timeline__dot {
+  width: 10px;
+  height: 10px;
+  margin-top: 7px;
+  border-radius: 999px;
+  flex: none;
+  background-color: var(--color-warning);
+}
+
+.admin-audit-timeline__dot--valid {
+  background-color: var(--color-success);
+}
+
+.admin-audit-timeline__dot--warning,
+.admin-audit-timeline__dot--pending {
+  background-color: #d97706;
+}
+
+.admin-audit-timeline__dot--danger {
+  background-color: var(--color-danger);
+}
+
+.admin-audit-timeline__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-audit-timeline__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.admin-audit-timeline__time {
+  font-size: 12px;
+  color: var(--color-ink-muted);
+  white-space: nowrap;
+}
+
+.admin-audit-timeline__actor {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-ink-soft);
+}
+
+.admin-audit-timeline__note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-ink);
+  word-break: break-word;
+}
+
+.admin-audit-note-cell {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-ink);
+  word-break: break-word;
+}
+
