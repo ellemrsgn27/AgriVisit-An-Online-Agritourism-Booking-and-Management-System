@@ -13211,3 +13211,81 @@ button.owner-doc-action--danger:hover:not(:disabled) {
     min-height: 40px;
   }
 }
+
+.auth-field__label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.auth-forgot-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-brand-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 150ms ease, text-decoration-color 150ms ease;
+}
+
+.auth-forgot-link:hover:not(:disabled) {
+  color: var(--color-brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.auth-forgot-link:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.auth-forgot-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-recovery-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.auth-recovery-back:hover:not(:disabled) {
+  color: var(--color-brand-text);
+}
+
+.auth-recovery-back:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.auth-recovery-back:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-recovery-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 4px;
+}
+

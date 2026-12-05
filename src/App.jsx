@@ -4,6 +4,7 @@ import StoryPage from './pages/StoryPage.jsx';
 import DiscoveryPage from './pages/DiscoveryPage.jsx';
 import ExperiencesPage from './pages/ExperiencesPage.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import ResetPasswordPage from './pages/ResetPasswordPage.jsx';
 import TouristRegisterPage from './pages/TouristRegisterPage.jsx';
 import OwnerRegisterPage from './pages/OwnerRegisterPage.jsx';
 import PendingApprovalPage from './pages/PendingApprovalPage.jsx';
@@ -57,6 +58,7 @@ export default function App() {
       <Route path="/checkout" element={<CheckoutPage />} />
       <Route path="/bookings" element={<TouristOnly><BookingsPage /></TouristOnly>} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/register/tourist" element={<TouristRegisterPage />} />
       <Route path="/register/owner" element={<OwnerRegisterPage />} />
       <Route path="/pending" element={<PendingApprovalPage />} />

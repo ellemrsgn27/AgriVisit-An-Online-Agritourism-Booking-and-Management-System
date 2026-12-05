@@ -11,9 +11,12 @@ const AuthContext = createContext({
   role: null,
   status: null,
   loading: true,
+  passwordRecovery: false,
   signIn: async () => ({ data: null, account: null, error: null }),
   signUp: async () => ({ data: null, account: null, needsEmailConfirmation: false, error: null }),
   signOut: async () => ({ error: null }),
+  resetPassword: async () => ({ error: null }),
+  updatePassword: async () => ({ data: null, error: null }),
   refreshAccount: async () => null,
 });
 
@@ -52,6 +55,15 @@ export function formatAuthError(error) {
   if (normalized.includes('password should be at least')) {
     return 'Please choose a stronger password that meets the minimum length requirement.';
   }
+  if (normalized.includes('new password should be different') || normalized.includes('same password')) {
+    return 'Please choose a new password that is different from your current password.';
+  }
+  if (normalized.includes('expired') || normalized.includes('otp_expired')) {
+    return 'This password reset link has expired. Please request a new reset link.';
+  }
+  if (normalized.includes('auth session missing')) {
+    return 'Your password reset session is missing or expired. Please request a new reset link.';
+  }
   if (normalized.includes('rate limit') || normalized.includes('too many requests')) {
     return 'Too many attempts. Please wait a moment and try again.';
   }
@@ -89,6 +101,7 @@ export function AuthProvider({ children }) {
   const [account, setAccount] = useState(null);
   const [sessionReady, setSessionReady] = useState(false);
   const [accountLoading, setAccountLoading] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const fetchIdRef = useRef(0);
   const activeUserIdRef = useRef(null);
   const accountRef = useRef(null);
@@ -186,6 +199,11 @@ export function AuthProvider({ children }) {
 
     const { data: subscription } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true);
+      } else if (event === 'SIGNED_OUT') {
+        setPasswordRecovery(false);
+      }
       const nextUserId = nextSession?.user?.id ?? null;
       const previousUserId = activeUserIdRef.current;
       activeUserIdRef.current = nextUserId;
@@ -197,6 +215,7 @@ export function AuthProvider({ children }) {
         accountRef.current = null;
         setAccount(null);
         setAccountLoading(false);
+        setPasswordRecovery(false);
         initialHydrationDoneRef.current = true;
         setSessionReady(true);
         return;
@@ -341,6 +360,29 @@ export function AuthProvider({ children }) {
     [loadAccount]
   );
 
+  const resetPassword = useCallback(async (email) => {
+    const cleanEmail = String(email || '').trim();
+    if (!cleanEmail) {
+      return { error: new Error('Please enter your email address.') };
+    }
+    const redirectTo =
+      typeof window !== 'undefined' ? `${window.location.origin}/reset-password` : undefined;
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+      redirectTo,
+    });
+    return { error };
+  }, []);
+
+  const updatePassword = useCallback(async (newPassword) => {
+    const { data, error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+    if (!error) {
+      setPasswordRecovery(false);
+    }
+    return { data, error };
+  }, []);
+
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
     fetchIdRef.current += 1;
@@ -349,6 +391,7 @@ export function AuthProvider({ children }) {
     setSession(null);
     setAccount(null);
     setAccountLoading(false);
+    setPasswordRecovery(false);
     return { error };
   }, []);
 
@@ -371,9 +414,12 @@ export function AuthProvider({ children }) {
         role,
         status,
         loading,
+        passwordRecovery,
         signIn,
         signUp,
         signOut,
+        resetPassword,
+        updatePassword,
         refreshAccount,
       }}
     >
