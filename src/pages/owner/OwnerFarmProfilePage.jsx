@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
@@ -53,6 +54,7 @@ function formatDate(isoValue) {
 
 export default function OwnerFarmProfilePage() {
   const { account } = useAuth();
+  const location = useLocation();
   const [farm, setFarm] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [openingDays, setOpeningDays] = useState(() => buildDefaultOpeningDays([]));
@@ -116,6 +118,7 @@ export default function OwnerFarmProfilePage() {
         })
       );
       setSubmittedDocs(withSignedUrls);
+      window.dispatchEvent(new CustomEvent('agrivisit:farm-docs-updated'));
     }
     setDocsLoading(false);
   }, []);
@@ -165,6 +168,14 @@ export default function OwnerFarmProfilePage() {
     }
     loadFarmDocuments(farm.id, account.id);
   }, [account?.id, farm?.id, loadFarmDocuments]);
+
+  useEffect(() => {
+    if (loading || location.hash !== '#verification') return;
+    const target = document.getElementById('verification');
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [loading, location.hash]);
 
   const hasBusinessPermit = submittedDocs.some(
     (doc) => normalizeDocumentCategory(doc) === 'business_permit'
@@ -571,7 +582,7 @@ export default function OwnerFarmProfilePage() {
               </ul>
             </div>
 
-            <div className="console-card">
+            <div id="verification" className="console-card">
               <h2 className="console-card__title">Verification</h2>
               {farm ? (
                 <>

@@ -1,13 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getAccountInitials, useAuth } from '../context/AuthContext.jsx';
 import { fetchOwnerWorkspace } from '../lib/owner.js';
 import { computeRatingSummary, fetchFarmReviews } from '../lib/reviews.js';
+import { fetchFarmVerificationMetadata, listSubmittedFarmDocuments } from '../lib/storage.js';
 import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import NotificationBell from './NotificationBell.jsx';
-import { LayoutDashboard, Sprout, Compass, CalendarCheck, QrCode, Star, BarChart3, LogOut, Menu, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Clock,
+  LayoutDashboard,
+  Sprout,
+  Compass,
+  CalendarCheck,
+  QrCode,
+  Star,
+  BarChart3,
+  LogOut,
+  MapPin,
+  Menu,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
 
 const navIcons = {
   Overview: LayoutDashboard,
@@ -38,8 +54,74 @@ const menu = [
 function formatFarmBadge(status) {
   if (status === 'approved') return { label: 'Farm approved', className: 'booking-status booking-status--valid' };
   if (status === 'pending') return { label: 'Under review', className: 'booking-status booking-status--pending' };
+  if (status === 'documents_missing') return { label: 'Documents missing', className: 'booking-status booking-status--pending' };
+  if (status === 'visit_due') return { label: 'Visit due', className: 'booking-status booking-status--pending' };
   if (status === 'rejected') return { label: 'Needs update', className: 'booking-status booking-status--cancelled' };
+  if (status === 'suspended') return { label: 'Suspended', className: 'booking-status booking-status--cancelled' };
   return { label: 'Setup pending', className: 'booking-status booking-status--pending' };
+}
+
+function buildVerificationBanner(farm, docCount, docsChecked) {
+  if (!farm || farm.status === 'approved') return null;
+
+  const farmName = farm.name || 'Your farm';
+  const note = String(farm.rejectionNote || '').trim();
+  const status = farm.status || 'pending';
+
+  if (status === 'documents_missing' || (status === 'pending' && docsChecked && docCount === 0)) {
+    return {
+      tone: 'warning',
+      Icon: AlertTriangle,
+      eyebrow: status === 'documents_missing' ? 'Action required · Documents requested' : 'Action required · Verification',
+      title: 'Verification documents required before your farm can go live',
+      body: `Upload your business permit and valid owner ID so an administrator can approve ${farmName} for public bookings.`,
+      note,
+      ctaLabel: 'Upload documents →',
+      ctaTo: '/owner/farm-profile#verification',
+    };
+  }
+
+  if (status === 'visit_due') {
+    return {
+      tone: 'amber',
+      Icon: MapPin,
+      eyebrow: 'Site inspection · Visit due',
+      title: 'On-site verification visit scheduled for your farm',
+      body: `An administrator has requested an on-site verification visit for ${farmName} before publishing it to the Explore catalog.`,
+      note,
+      ctaLabel: 'View farm profile →',
+      ctaTo: '/owner/farm-profile#verification',
+    };
+  }
+
+  if (status === 'rejected' || status === 'suspended') {
+    const isSuspended = status === 'suspended';
+    return {
+      tone: 'danger',
+      Icon: ShieldAlert,
+      eyebrow: isSuspended ? 'Listing suspended' : 'Updates requested',
+      title: isSuspended
+        ? 'Your farm listing is currently suspended'
+        : 'Your farm listing needs updates before approval',
+      body: isSuspended
+        ? `${farmName} is currently hidden from public discovery and cannot accept new bookings until an administrator reinstates it.`
+        : `${farmName} was not approved yet and stays hidden from public discovery. Review the administrator note and update your details.`,
+      note,
+      ctaLabel: 'Update profile & documents →',
+      ctaTo: '/owner/farm-profile#verification',
+    };
+  }
+
+  return {
+    tone: 'amber',
+    Icon: Clock,
+    eyebrow: 'Pending administrator review',
+    title: 'Your farm listing is under administrator review',
+    body: `${farmName} is currently hidden from the public Explore catalog until an administrator verifies your business permit and owner ID. You can still configure your farm profile and experiences while waiting.`,
+    note,
+    ctaLabel: 'Review submitted documents →',
+    ctaTo: '/owner/farm-profile#verification',
+  };
 }
 
 export default function OwnerLayout({ title, children }) {
@@ -51,6 +133,8 @@ export default function OwnerLayout({ title, children }) {
   const [workspace, setWorkspace] = useState(null);
   const [workspaceLoading, setWorkspaceLoading] = useState(true);
   const [reviewData, setReviewData] = useState({ reviews: [], ratingSummary: null });
+  const [docCount, setDocCount] = useState(0);
+  const [docsChecked, setDocsChecked] = useState(false);
 
   const ownerName = account
     ? `${account.first_name} ${account.last_name}`.trim()
@@ -70,12 +154,35 @@ export default function OwnerLayout({ title, children }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [drawerOpen]);
 
+  const refreshVerificationDocCount = useCallback(
+    async (farmRow, ownerId) => {
+      if (!farmRow?.id && !ownerId) {
+        setDocCount(0);
+        setDocsChecked(false);
+        return;
+      }
+      const storedDocuments = farmRow?.id
+        ? await fetchFarmVerificationMetadata(farmRow.id)
+        : [];
+      const { data: docs } = await listSubmittedFarmDocuments({
+        ownerId,
+        farmId: farmRow?.id,
+        storedDocuments,
+      });
+      setDocCount(Array.isArray(docs) ? docs.length : 0);
+      setDocsChecked(true);
+    },
+    []
+  );
+
   useEffect(() => {
     let active = true;
     async function loadLiveContext() {
       if (!account?.id) {
         setWorkspace(null);
         setReviewData({ reviews: [], ratingSummary: null });
+        setDocCount(0);
+        setDocsChecked(false);
         setWorkspaceLoading(false);
         return;
       }
@@ -88,6 +195,13 @@ export default function OwnerLayout({ title, children }) {
       }
       setWorkspace(data);
       setWorkspaceLoading(false);
+
+      if (data.farm && data.farm.status !== 'approved') {
+        refreshVerificationDocCount(data.farm, account.id).catch(() => {});
+      } else {
+        setDocCount(0);
+        setDocsChecked(false);
+      }
 
       if (data.farm?.id) {
         const { data: revData } = await fetchFarmReviews(data.farm.id);
@@ -105,10 +219,28 @@ export default function OwnerLayout({ title, children }) {
     return () => {
       active = false;
     };
-  }, [account?.id]);
+  }, [account?.id, refreshVerificationDocCount]);
+
+  useEffect(() => {
+    const farmRow = workspace?.farm || null;
+    if (!account?.id || !farmRow || farmRow.status === 'approved') return undefined;
+
+    const handleDocsUpdated = () => {
+      refreshVerificationDocCount(farmRow, account.id).catch(() => {});
+    };
+
+    window.addEventListener('agrivisit:farm-docs-updated', handleDocsUpdated);
+    return () => {
+      window.removeEventListener('agrivisit:farm-docs-updated', handleDocsUpdated);
+    };
+  }, [account?.id, workspace?.farm, refreshVerificationDocCount]);
 
   const liveFarm = workspace?.farm || null;
   const farmBadge = formatFarmBadge(liveFarm?.status);
+  const verificationBanner = useMemo(
+    () => buildVerificationBanner(liveFarm, docCount, docsChecked),
+    [liveFarm, docCount, docsChecked]
+  );
   const aviFarmContext = useMemo(
     () => ({
       ...(liveFarm || {}),
@@ -290,7 +422,35 @@ export default function OwnerLayout({ title, children }) {
           </div>
         </header>
 
-        <div className="console-panel is-active">{children}</div>
+        <div className="console-panel is-active">
+          {verificationBanner && (
+            <section
+              className={`owner-status-banner owner-status-banner--${verificationBanner.tone}`}
+              role="status"
+              aria-live="polite"
+            >
+              <div className="owner-status-banner__lead">
+                <span className="owner-status-banner__icon" aria-hidden="true">
+                  <verificationBanner.Icon size={20} strokeWidth={2} />
+                </span>
+                <div className="owner-status-banner__content">
+                  <p className="owner-status-banner__eyebrow">{verificationBanner.eyebrow}</p>
+                  <h2 className="owner-status-banner__title">{verificationBanner.title}</h2>
+                  <p className="owner-status-banner__body">{verificationBanner.body}</p>
+                  {verificationBanner.note && (
+                    <p className="owner-status-banner__note">
+                      <strong>Administrator note:</strong> {verificationBanner.note}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <Link className="owner-status-banner__cta" to={verificationBanner.ctaTo}>
+                {verificationBanner.ctaLabel}
+              </Link>
+            </section>
+          )}
+          {children}
+        </div>
       </div>
 
       <AviOwnerDrawer open={aviOpen} onClose={() => setAviOpen(false)} farmContext={aviFarmContext} />
