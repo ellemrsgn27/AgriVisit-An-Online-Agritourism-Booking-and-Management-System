@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
-import { ensureOwnerFarmSynced } from '../lib/owner.js';
+import { ensureOwnerFarmSynced, isOwnerRegistrationActive } from '../lib/owner.js';
 
 const ACCOUNT_COLUMNS = 'id, first_name, last_name, email, phone, role, status, created_at';
 
@@ -125,7 +125,12 @@ export function AuthProvider({ children }) {
           }
         }
 
-        if (profile?.role === 'owner' && !skipFarmSync && Date.now() > skipFarmSyncUntilRef.current) {
+        if (
+          profile?.role === 'owner' &&
+          !skipFarmSync &&
+          !isOwnerRegistrationActive() &&
+          Date.now() > skipFarmSyncUntilRef.current
+        ) {
           const authUser = sessionUser || sessionUserRef.current;
           if (authUser?.id === userId) {
             ensureOwnerFarmSynced(authUser, profile).catch(() => {});

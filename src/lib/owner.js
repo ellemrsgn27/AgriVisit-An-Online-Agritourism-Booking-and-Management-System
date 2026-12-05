@@ -489,200 +489,232 @@ export async function ensureOwnerAccountRecord({
   return { data: inserted || null, error: insertError || null };
 }
 
+let activeOwnerRegistrationCount = 0;
+
+export function beginOwnerRegistration() {
+  activeOwnerRegistrationCount += 1;
+}
+
+export function endOwnerRegistration() {
+  activeOwnerRegistrationCount = Math.max(0, activeOwnerRegistrationCount - 1);
+}
+
+export function isOwnerRegistrationActive() {
+  return activeOwnerRegistrationCount > 0;
+}
+
+const ownerFarmSaveLocks = new Map();
+
 export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
   if (!ownerId) {
     return { data: null, error: new Error('Missing authenticated owner account.') };
   }
 
-  const rawProvince = String(farmPayload.province || '').trim();
-  const matchedProvince = PROVINCES.find(
-    (item) => item.toLowerCase() === rawProvince.toLowerCase()
-  );
-  const province = matchedProvince || 'Batangas';
-  const baseFields = {
-    name: String(farmPayload.name || '').trim(),
-    intro: String(farmPayload.intro || '').trim(),
-    city: String(farmPayload.city || '').trim(),
-    province,
-    address: String(farmPayload.address || '').trim(),
-    pin: String(farmPayload.pin || '').trim() || null,
-    main_photo_url: String(farmPayload.mainPhotoUrl ?? farmPayload.main_photo_url ?? '').trim() || null,
-  };
-
-  if (!baseFields.name || !baseFields.intro || !baseFields.city || !baseFields.address) {
-    return {
-      data: null,
-      error: new Error('Farm name, introduction, city, and full address are required.'),
+  const previousLock = ownerFarmSaveLocks.get(ownerId) || Promise.resolve();
+  const currentOperation = previousLock.catch(() => {}).then(async () => {
+    const rawProvince = String(farmPayload.province || '').trim();
+    const matchedProvince = PROVINCES.find(
+      (item) => item.toLowerCase() === rawProvince.toLowerCase()
+    );
+    const province = matchedProvince || 'Batangas';
+    const baseFields = {
+      name: String(farmPayload.name || '').trim(),
+      intro: String(farmPayload.intro || '').trim(),
+      city: String(farmPayload.city || '').trim(),
+      province,
+      address: String(farmPayload.address || '').trim(),
+      pin: String(farmPayload.pin || '').trim() || null,
+      main_photo_url: String(farmPayload.mainPhotoUrl ?? farmPayload.main_photo_url ?? '').trim() || null,
     };
-  }
 
-  const rawVerificationDocs =
-    farmPayload.verificationDocuments ?? farmPayload.verification_documents ?? null;
-  const formattedVerificationDocs = Array.isArray(rawVerificationDocs)
-    ? formatVerificationMetadataEntries(rawVerificationDocs)
-    : [];
+    if (!baseFields.name || !baseFields.intro || !baseFields.city || !baseFields.address) {
+      return {
+        data: null,
+        error: new Error('Farm name, introduction, city, and full address are required.'),
+      };
+    }
 
-  if (formattedVerificationDocs.length > 0) {
-    if (farmPayload.id) {
-      const existingDocs = await fetchFarmVerificationMetadata(farmPayload.id);
-      const byPath = new Map();
-      [...existingDocs, ...formattedVerificationDocs].forEach((doc) => {
-        if (doc?.path) byPath.set(doc.path, doc);
-      });
-      baseFields.verification_documents = formatVerificationMetadataEntries(
-        Array.from(byPath.values())
+    let targetFarmId = farmPayload.id || null;
+    if (!targetFarmId) {
+      const { data: existingFarmRow } = await supabase
+        .from('farms')
+        .select('id')
+        .eq('owner_id', ownerId)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (existingFarmRow?.id) {
+        targetFarmId = existingFarmRow.id;
+      }
+    }
+
+    const rawVerificationDocs =
+      farmPayload.verificationDocuments ?? farmPayload.verification_documents ?? null;
+    const formattedVerificationDocs = Array.isArray(rawVerificationDocs)
+      ? formatVerificationMetadataEntries(rawVerificationDocs)
+      : [];
+
+    if (formattedVerificationDocs.length > 0) {
+      if (targetFarmId) {
+        const existingDocs = await fetchFarmVerificationMetadata(targetFarmId);
+        const byPath = new Map();
+        [...existingDocs, ...formattedVerificationDocs].forEach((doc) => {
+          if (doc?.path) byPath.set(doc.path, doc);
+        });
+        baseFields.verification_documents = formatVerificationMetadataEntries(
+          Array.from(byPath.values())
+        );
+      } else {
+        baseFields.verification_documents = formattedVerificationDocs;
+      }
+    }
+
+    const isProvinceConstraintError = (err) =>
+      Boolean(
+        err &&
+          (err.code === '23514' ||
+            String(err.message || '').toLowerCase().includes('farms_province_check'))
       );
-    } else {
-      baseFields.verification_documents = formattedVerificationDocs;
-    }
-  }
 
-  const isProvinceConstraintError = (err) =>
-    Boolean(
-      err &&
-        (err.code === '23514' ||
-          String(err.message || '').toLowerCase().includes('farms_province_check'))
-    );
+    const isMissingVerificationColumnError = (err) => {
+      if (!err) return false;
+      const msg = String(err.message || '').toLowerCase();
+      return (
+        err.code === '42703' ||
+        err.code === 'PGRST204' ||
+        msg.includes('verification_documents')
+      );
+    };
 
-  const isMissingVerificationColumnError = (err) => {
-    if (!err) return false;
-    const msg = String(err.message || '').toLowerCase();
-    return (
-      err.code === '42703' ||
-      err.code === 'PGRST204' ||
-      msg.includes('verification_documents')
-    );
-  };
+    const omitVerificationDocuments = (fields) => {
+      const next = { ...fields };
+      delete next.verification_documents;
+      return next;
+    };
 
-  const omitVerificationDocuments = (fields) => {
-    const next = { ...fields };
-    delete next.verification_documents;
-    return next;
-  };
+    const buildLegacyProvinceFields = (fields) => ({
+      ...fields,
+      province: 'Batangas',
+      address: fields.address.toLowerCase().includes(fields.province.toLowerCase())
+        ? fields.address
+        : `${fields.address}, ${fields.province}`,
+    });
 
-  const buildLegacyProvinceFields = (fields) => ({
-    ...fields,
-    province: 'Batangas',
-    address: fields.address.toLowerCase().includes(fields.province.toLowerCase())
-      ? fields.address
-      : `${fields.address}, ${fields.province}`,
-  });
+    const FARM_SELECT_COLUMNS =
+      'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at';
 
-  const FARM_SELECT_COLUMNS =
-    'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at';
+    let savedFarm = null;
 
-  let savedFarm = null;
-
-  if (farmPayload.id) {
-    let workingFields = { ...baseFields };
-    let { data, error } = await supabase
-      .from('farms')
-      .update(workingFields)
-      .eq('id', farmPayload.id)
-      .eq('owner_id', ownerId)
-      .select(FARM_SELECT_COLUMNS)
-      .single();
-
-    if (error && isMissingVerificationColumnError(error)) {
-      workingFields = omitVerificationDocuments(workingFields);
-      const retry = await supabase
+    if (targetFarmId) {
+      let workingFields = { ...baseFields };
+      let { data, error } = await supabase
         .from('farms')
         .update(workingFields)
-        .eq('id', farmPayload.id)
+        .eq('id', targetFarmId)
         .eq('owner_id', ownerId)
         .select(FARM_SELECT_COLUMNS)
         .single();
-      data = retry.data;
-      error = retry.error;
-    }
-
-    if (error && isProvinceConstraintError(error)) {
-      workingFields = buildLegacyProvinceFields(workingFields);
-      const retry = await supabase
-        .from('farms')
-        .update(workingFields)
-        .eq('id', farmPayload.id)
-        .eq('owner_id', ownerId)
-        .select(FARM_SELECT_COLUMNS)
-        .single();
-      data = retry.data;
-      error = retry.error;
 
       if (error && isMissingVerificationColumnError(error)) {
-        const retryWithoutDocs = await supabase
+        workingFields = omitVerificationDocuments(workingFields);
+        const retry = await supabase
           .from('farms')
-          .update(omitVerificationDocuments(workingFields))
-          .eq('id', farmPayload.id)
+          .update(workingFields)
+          .eq('id', targetFarmId)
           .eq('owner_id', ownerId)
           .select(FARM_SELECT_COLUMNS)
           .single();
-        data = retryWithoutDocs.data;
-        error = retryWithoutDocs.error;
+        data = retry.data;
+        error = retry.error;
       }
-    }
 
-    if (error) {
-      return { data: null, error };
-    }
-    savedFarm = data;
-  } else {
-    let workingPayload = {
-      owner_id: ownerId,
-      ...baseFields,
-      status: 'pending',
-      approved_at: null,
-      approved_by: null,
-    };
-
-    let { data, error } = await supabase
-      .from('farms')
-      .insert(workingPayload)
-      .select(FARM_SELECT_COLUMNS)
-      .single();
-
-    if (error && isMissingVerificationColumnError(error)) {
-      workingPayload = omitVerificationDocuments(workingPayload);
-      const retry = await supabase
-        .from('farms')
-        .insert(workingPayload)
-        .select(FARM_SELECT_COLUMNS)
-        .single();
-      data = retry.data;
-      error = retry.error;
-    }
-
-    if (error && isProvinceConstraintError(error)) {
-      workingPayload = {
-        ...workingPayload,
-        ...buildLegacyProvinceFields(baseFields),
-      };
-      if (!Object.prototype.hasOwnProperty.call(baseFields, 'verification_documents')) {
-        workingPayload = omitVerificationDocuments(workingPayload);
-      }
-      const retry = await supabase
-        .from('farms')
-        .insert(workingPayload)
-        .select(FARM_SELECT_COLUMNS)
-        .single();
-      data = retry.data;
-      error = retry.error;
-
-      if (error && isMissingVerificationColumnError(error)) {
-        const retryWithoutDocs = await supabase
+      if (error && isProvinceConstraintError(error)) {
+        workingFields = buildLegacyProvinceFields(workingFields);
+        const retry = await supabase
           .from('farms')
-          .insert(omitVerificationDocuments(workingPayload))
+          .update(workingFields)
+          .eq('id', targetFarmId)
+          .eq('owner_id', ownerId)
           .select(FARM_SELECT_COLUMNS)
           .single();
-        data = retryWithoutDocs.data;
-        error = retryWithoutDocs.error;
-      }
-    }
+        data = retry.data;
+        error = retry.error;
 
-    if (error) {
-      return { data: null, error };
+        if (error && isMissingVerificationColumnError(error)) {
+          const retryWithoutDocs = await supabase
+            .from('farms')
+            .update(omitVerificationDocuments(workingFields))
+            .eq('id', targetFarmId)
+            .eq('owner_id', ownerId)
+            .select(FARM_SELECT_COLUMNS)
+            .single();
+          data = retryWithoutDocs.data;
+          error = retryWithoutDocs.error;
+        }
+      }
+
+      if (error) {
+        return { data: null, error };
+      }
+      savedFarm = data;
+    } else {
+      let workingPayload = {
+        owner_id: ownerId,
+        ...baseFields,
+        status: 'pending',
+        approved_at: null,
+        approved_by: null,
+      };
+
+      let { data, error } = await supabase
+        .from('farms')
+        .insert(workingPayload)
+        .select(FARM_SELECT_COLUMNS)
+        .single();
+
+      if (error && isMissingVerificationColumnError(error)) {
+        workingPayload = omitVerificationDocuments(workingPayload);
+        const retry = await supabase
+          .from('farms')
+          .insert(workingPayload)
+          .select(FARM_SELECT_COLUMNS)
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
+
+      if (error && isProvinceConstraintError(error)) {
+        workingPayload = {
+          ...workingPayload,
+          ...buildLegacyProvinceFields(baseFields),
+        };
+        if (!Object.prototype.hasOwnProperty.call(baseFields, 'verification_documents')) {
+          workingPayload = omitVerificationDocuments(workingPayload);
+        }
+        const retry = await supabase
+          .from('farms')
+          .insert(workingPayload)
+          .select(FARM_SELECT_COLUMNS)
+          .single();
+        data = retry.data;
+        error = retry.error;
+
+        if (error && isMissingVerificationColumnError(error)) {
+          const retryWithoutDocs = await supabase
+            .from('farms')
+            .insert(omitVerificationDocuments(workingPayload))
+            .select(FARM_SELECT_COLUMNS)
+            .single();
+          data = retryWithoutDocs.data;
+          error = retryWithoutDocs.error;
+        }
+      }
+
+      if (error) {
+        return { data: null, error };
+      }
+      savedFarm = data;
     }
-    savedFarm = data;
-  }
 
   let savedOpeningDays = [];
 
@@ -726,13 +758,23 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
     }
   }
 
-  return {
-    data: {
-      farm: savedFarm,
-      openingDays: buildDefaultOpeningDays(savedOpeningDays),
-    },
-    error: null,
-  };
+    return {
+      data: {
+        farm: savedFarm,
+        openingDays: buildDefaultOpeningDays(savedOpeningDays),
+      },
+      error: null,
+    };
+  });
+
+  ownerFarmSaveLocks.set(ownerId, currentOperation);
+  try {
+    return await currentOperation;
+  } finally {
+    if (ownerFarmSaveLocks.get(ownerId) === currentOperation) {
+      ownerFarmSaveLocks.delete(ownerId);
+    }
+  }
 }
 
 const PENDING_FARM_DRAFT_PREFIX = 'agrivisit:pending-owner-farm:';
@@ -795,6 +837,17 @@ export async function ensureOwnerFarmSynced(user, account) {
     return { data: null, error: null };
   }
 
+  if (isOwnerRegistrationActive()) {
+    return { data: null, error: null };
+  }
+
+  if (ownerFarmSaveLocks.has(ownerId)) {
+    const pendingSave = await ownerFarmSaveLocks.get(ownerId).catch(() => null);
+    if (pendingSave?.data?.farm?.id) {
+      return { data: pendingSave.data.farm, error: null };
+    }
+  }
+
   if (ownerFarmSyncLocks.has(ownerId)) {
     return ownerFarmSyncLocks.get(ownerId);
   }
@@ -813,6 +866,10 @@ export async function ensureOwnerFarmSynced(user, account) {
     if (!checkError && existingFarm?.id) {
       clearPendingOwnerFarmDraft(email);
       return { data: existingFarm, error: null };
+    }
+
+    if (isOwnerRegistrationActive()) {
+      return { data: null, error: null };
     }
 
     const draft = readPendingOwnerFarmDraft(email);
@@ -849,6 +906,19 @@ export async function ensureOwnerFarmSynced(user, account) {
         clearPendingOwnerFarmDraft(email);
         return { data: savedData.farm, error: null };
       }
+    }
+
+    const { data: recheckedFarm } = await supabase
+      .from('farms')
+      .select('id, owner_id, name, status')
+      .eq('owner_id', ownerId)
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (recheckedFarm?.id) {
+      clearPendingOwnerFarmDraft(email);
+      return { data: recheckedFarm, error: null };
     }
 
     const { data: syncedFarmId, error: rpcError } = await supabase.rpc('sync_owner_farm_from_auth', {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import BrandLogo from '../components/BrandLogo.jsx';
@@ -8,8 +8,10 @@ import MapPinPicker from '../components/MapPinPicker.jsx';
 import { formatAuthError, useAuth } from '../context/AuthContext.jsx';
 import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
 import {
+  beginOwnerRegistration,
   buildDefaultOpeningDays,
   clearPendingOwnerFarmDraft,
+  endOwnerRegistration,
   ensureOwnerAccountRecord,
   saveOwnerFarm,
   savePendingOwnerFarmDraft,
@@ -49,6 +51,7 @@ export default function OwnerRegisterPage() {
   const [ownerIdFile, setOwnerIdFile] = useState(null);
   const [ownerIdPreview, setOwnerIdPreview] = useState('');
 
+  const submittingRef = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const [error, setError] = useState('');
@@ -125,328 +128,370 @@ export default function OwnerRegisterPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    setError('');
-    setUploadStatus('');
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match. Please re-enter your password.');
+    if (submittingRef.current || submitting) {
       return;
     }
+    submittingRef.current = true;
+    let registrationStarted = false;
+    let completed = false;
 
-    if (!farmPin.trim()) {
-      setError('Please drop your farm map pin on the map or enter coordinates.');
-      return;
-    }
+    try {
+      setError('');
+      setUploadStatus('');
 
-    if (!farmPhotoFile) {
-      setError('Please upload a farm cover photo (JPG, PNG, or WebP, max 5 MB).');
-      return;
-    }
-
-    const photoCheck = validateImageFile(farmPhotoFile);
-    if (!photoCheck.valid) {
-      setError(photoCheck.error);
-      return;
-    }
-
-    if (!businessPermitFile || !ownerIdFile) {
-      setError('Please upload both your business permit and owner identification document.');
-      return;
-    }
-
-    const permitCheck = validateDocumentFile(businessPermitFile);
-    if (!permitCheck.valid) {
-      setError(permitCheck.error);
-      return;
-    }
-
-    const idCheck = validateDocumentFile(ownerIdFile);
-    if (!idCheck.valid) {
-      setError(idCheck.error);
-      return;
-    }
-
-    const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
-    const normalizedProvince =
-      PHILIPPINE_PROVINCES.find(
-        (item) => item.toLowerCase() === String(farmProvince || '').trim().toLowerCase()
-      ) || 'Batangas';
-    const { latitude, longitude } = parseCoordinates(farmPin.trim(), normalizedProvince);
-    const farmDraftPayload = {
-      name: farmName.trim(),
-      intro:
-        farmIntro.trim() ||
-        `${farmName.trim()} in ${farmCity.trim()}, ${normalizedProvince}`,
-      city: farmCity.trim(),
-      province: normalizedProvince,
-      address: farmAddress.trim(),
-      pin: farmPin.trim(),
-      mainPhotoUrl: '/images/story/farm-landscape.jpg',
-    };
-
-    savePendingOwnerFarmDraft(email, farmDraftPayload);
-
-    setSubmitting(true);
-    setUploadStatus('Creating your owner account…');
-    const signUpResult = await signUp({
-      firstName,
-      lastName,
-      email,
-      phone,
-      password,
-      role: 'owner',
-      skipFarmSync: true,
-      metadata: {
-        full_name: fullName,
-        farm_name: farmDraftPayload.name,
-        city: farmDraftPayload.city,
-        farm_city: farmDraftPayload.city,
-        province: farmDraftPayload.province,
-        farm_province: farmDraftPayload.province,
-        address: farmDraftPayload.address,
-        farm_address: farmDraftPayload.address,
-        tagline: farmDraftPayload.intro,
-        description: farmDraftPayload.intro,
-        farm_intro: farmDraftPayload.intro,
-        farm_pin: farmDraftPayload.pin,
-        latitude,
-        longitude,
-      },
-    });
-
-    let authData = signUpResult.data;
-    let needsEmailConfirmation = signUpResult.needsEmailConfirmation;
-    const signUpError = signUpResult.error;
-
-    if (signUpError) {
-      const msg = String(signUpError.message || '').toLowerCase();
-      const alreadyExists =
-        msg.includes('already registered') ||
-        msg.includes('already exists') ||
-        signUpError.status === 422;
-
-      if (alreadyExists) {
-        setUploadStatus('Resuming existing owner account…');
-        const { data: signInData, error: signInError } =
-          await supabase.auth.signInWithPassword({
-            email: email.trim(),
-            password,
-          });
-
-        if (signInError || !signInData?.user?.id) {
-          setError(formatAuthError(signUpError));
-          setUploadStatus('');
-          setSubmitting(false);
-          return;
-        }
-
-        const { data: existingAccount } = await supabase
-          .from('accounts')
-          .select('role')
-          .eq('id', signInData.user.id)
-          .maybeSingle();
-
-        if (existingAccount?.role && existingAccount.role !== 'owner') {
-          await supabase.auth.signOut();
-          setError('This email belongs to an existing non-owner account.');
-          setUploadStatus('');
-          setSubmitting(false);
-          return;
-        }
-
-        authData = signInData;
-        needsEmailConfirmation = false;
-      } else {
-        setError(formatAuthError(signUpError));
-        setUploadStatus('');
-        setSubmitting(false);
+      if (password !== confirmPassword) {
+        setError('Passwords do not match. Please re-enter your password.');
         return;
       }
-    }
 
-    const userId = authData?.user?.id || null;
-    let activeSession = authData?.session || null;
-    if (!activeSession && userId) {
-      const { data: sessionData } = await supabase.auth.getSession();
-      activeSession = sessionData?.session || null;
-    }
-    const hasSession = Boolean(activeSession && userId);
-    let uploadWarning = '';
-    let uploadedDocs = [];
+      if (!farmPin.trim()) {
+        setError('Please drop your farm map pin on the map or enter coordinates.');
+        return;
+      }
 
-    if (hasSession) {
-      setUploadStatus('Preparing your owner profile…');
-      const { error: accountSyncError } = await ensureOwnerAccountRecord({
-        userId,
-        email: email.trim(),
+      if (!farmPhotoFile) {
+        setError('Please upload a farm cover photo (JPG, PNG, or WebP, max 5 MB).');
+        return;
+      }
+
+      const photoCheck = validateImageFile(farmPhotoFile);
+      if (!photoCheck.valid) {
+        setError(photoCheck.error);
+        return;
+      }
+
+      if (!businessPermitFile || !ownerIdFile) {
+        setError('Please upload both your business permit and owner identification document.');
+        return;
+      }
+
+      const permitCheck = validateDocumentFile(businessPermitFile);
+      if (!permitCheck.valid) {
+        setError(permitCheck.error);
+        return;
+      }
+
+      const idCheck = validateDocumentFile(ownerIdFile);
+      if (!idCheck.valid) {
+        setError(idCheck.error);
+        return;
+      }
+
+      const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
+      const normalizedProvince =
+        PHILIPPINE_PROVINCES.find(
+          (item) => item.toLowerCase() === String(farmProvince || '').trim().toLowerCase()
+        ) || 'Batangas';
+      const { latitude, longitude } = parseCoordinates(farmPin.trim(), normalizedProvince);
+      const farmDraftPayload = {
+        name: farmName.trim(),
+        intro:
+          farmIntro.trim() ||
+          `${farmName.trim()} in ${farmCity.trim()}, ${normalizedProvince}`,
+        city: farmCity.trim(),
+        province: normalizedProvince,
+        address: farmAddress.trim(),
+        pin: farmPin.trim(),
+        mainPhotoUrl: '/images/story/farm-landscape.jpg',
+      };
+
+      savePendingOwnerFarmDraft(email, farmDraftPayload);
+
+      beginOwnerRegistration();
+      registrationStarted = true;
+      setSubmitting(true);
+      setUploadStatus('Creating your owner account…');
+      const signUpResult = await signUp({
         firstName,
         lastName,
+        email,
         phone,
+        password,
+        role: 'owner',
+        skipFarmSync: true,
+        metadata: {
+          full_name: fullName,
+          farm_name: farmDraftPayload.name,
+          city: farmDraftPayload.city,
+          farm_city: farmDraftPayload.city,
+          province: farmDraftPayload.province,
+          farm_province: farmDraftPayload.province,
+          address: farmDraftPayload.address,
+          farm_address: farmDraftPayload.address,
+          tagline: farmDraftPayload.intro,
+          description: farmDraftPayload.intro,
+          farm_intro: farmDraftPayload.intro,
+          farm_pin: farmDraftPayload.pin,
+          latitude,
+          longitude,
+        },
       });
 
-      if (accountSyncError) {
-        setError(
-          `Account created, but setting up your owner profile failed: ${accountSyncError.message}`
-        );
-        setUploadStatus('');
-        setSubmitting(false);
-        return;
-      }
+      let authData = signUpResult.data;
+      let needsEmailConfirmation = signUpResult.needsEmailConfirmation;
+      const signUpError = signUpResult.error;
 
-      let mainPhotoUrl = farmDraftPayload.mainPhotoUrl;
+      if (signUpError) {
+        const msg = String(signUpError.message || '').toLowerCase();
+        const alreadyExists =
+          msg.includes('already registered') ||
+          msg.includes('already exists') ||
+          signUpError.status === 422;
 
-      if (farmPhotoFile) {
-        setUploadStatus('Uploading farm cover photo…');
-        const { data: photoData, error: photoError } = await uploadFarmPhoto(
-          farmPhotoFile,
-          userId,
-          'farm-cover'
-        );
-        if (photoError) {
-          setError(`Account created, but farm photo upload failed: ${photoError.message}`);
+        if (alreadyExists) {
+          setUploadStatus('Resuming existing owner account…');
+          const { data: signInData, error: signInError } =
+            await supabase.auth.signInWithPassword({
+              email: email.trim(),
+              password,
+            });
+
+          if (signInError || !signInData?.user?.id) {
+            setError(formatAuthError(signUpError));
+            setUploadStatus('');
+            return;
+          }
+
+          const { data: existingAccount } = await supabase
+            .from('accounts')
+            .select('role')
+            .eq('id', signInData.user.id)
+            .maybeSingle();
+
+          if (existingAccount?.role && existingAccount.role !== 'owner') {
+            await supabase.auth.signOut();
+            setError('This email belongs to an existing non-owner account.');
+            setUploadStatus('');
+            return;
+          }
+
+          authData = signInData;
+          needsEmailConfirmation = false;
+        } else {
+          setError(formatAuthError(signUpError));
           setUploadStatus('');
-          setSubmitting(false);
           return;
         }
-        mainPhotoUrl = photoData?.publicUrl || mainPhotoUrl;
       }
 
-      setUploadStatus('Uploading verification documents…');
-      const permitRes = await uploadVerificationDocument({
-        file: businessPermitFile,
-        farmId: null,
-        ownerId: userId,
-        docType: 'business-permit',
-      });
-      if (permitRes.error) {
-        setError(`Account created, but business permit upload failed: ${permitRes.error.message}`);
-        setUploadStatus('');
-        setSubmitting(false);
-        return;
+      const userId = authData?.user?.id || null;
+      let activeSession = authData?.session || null;
+      if (!activeSession && userId) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        activeSession = sessionData?.session || null;
       }
+      const hasSession = Boolean(activeSession && userId);
+      let uploadWarning = '';
+      let uploadedDocs = [];
 
-      const idRes = await uploadVerificationDocument({
-        file: ownerIdFile,
-        farmId: null,
-        ownerId: userId,
-        docType: 'owner-id',
-      });
-      if (idRes.error) {
-        setError(`Account created, but owner ID upload failed: ${idRes.error.message}`);
-        setUploadStatus('');
-        setSubmitting(false);
-        return;
-      }
+      if (hasSession) {
+        setUploadStatus('Preparing your owner profile…');
+        const { error: accountSyncError } = await ensureOwnerAccountRecord({
+          userId,
+          email: email.trim(),
+          firstName,
+          lastName,
+          phone,
+        });
 
-      uploadedDocs = [permitRes.data, idRes.data].filter(Boolean);
-      savePendingOwnerFarmDraft(email, {
-        ...farmDraftPayload,
-        mainPhotoUrl,
-      });
+        if (accountSyncError) {
+          setError(
+            `Account created, but setting up your owner profile failed: ${accountSyncError.message}`
+          );
+          setUploadStatus('');
+          return;
+        }
 
-      setUploadStatus('Saving your farm listing and attaching documents…');
-      const { data: existingFarm } = await supabase
-        .from('farms')
-        .select('id')
-        .eq('owner_id', userId)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
+        let mainPhotoUrl = farmDraftPayload.mainPhotoUrl;
 
-      let farmId = existingFarm?.id || null;
-      const { data: savedFarmData, error: farmSaveError } = await saveOwnerFarm(
-        userId,
-        {
-          ...(farmId ? { id: farmId } : {}),
+        if (farmPhotoFile) {
+          setUploadStatus('Uploading farm cover photo…');
+          const { data: photoData, error: photoError } = await uploadFarmPhoto(
+            farmPhotoFile,
+            userId,
+            'farm-cover'
+          );
+          if (photoError) {
+            setError(`Account created, but farm photo upload failed: ${photoError.message}`);
+            setUploadStatus('');
+            return;
+          }
+          mainPhotoUrl = photoData?.publicUrl || mainPhotoUrl;
+        }
+
+        setUploadStatus('Uploading verification documents…');
+        const permitRes = await uploadVerificationDocument({
+          file: businessPermitFile,
+          farmId: null,
+          ownerId: userId,
+          docType: 'business-permit',
+        });
+        if (permitRes.error) {
+          setError(`Account created, but business permit upload failed: ${permitRes.error.message}`);
+          setUploadStatus('');
+          return;
+        }
+
+        const idRes = await uploadVerificationDocument({
+          file: ownerIdFile,
+          farmId: null,
+          ownerId: userId,
+          docType: 'owner-id',
+        });
+        if (idRes.error) {
+          setError(`Account created, but owner ID upload failed: ${idRes.error.message}`);
+          setUploadStatus('');
+          return;
+        }
+
+        uploadedDocs = [permitRes.data, idRes.data].filter(Boolean);
+        savePendingOwnerFarmDraft(email, {
           ...farmDraftPayload,
           mainPhotoUrl,
-          verificationDocuments: uploadedDocs,
-        },
-        farmId ? null : buildDefaultOpeningDays([])
-      );
+        });
 
-      if (savedFarmData?.farm?.id) {
-        farmId = savedFarmData.farm.id;
-      } else if (!farmId) {
-        const { data: syncedFarmId, error: rpcError } = await supabase.rpc(
-          'sync_owner_farm_from_auth',
-          { target_owner_id: userId }
+        setUploadStatus('Saving your farm listing and attaching documents…');
+        const { data: existingFarm } = await supabase
+          .from('farms')
+          .select('id')
+          .eq('owner_id', userId)
+          .order('created_at', { ascending: true })
+          .limit(1)
+          .maybeSingle();
+
+        let farmId = existingFarm?.id || null;
+        const { data: savedFarmData, error: farmSaveError } = await saveOwnerFarm(
+          userId,
+          {
+            ...(farmId ? { id: farmId } : {}),
+            ...farmDraftPayload,
+            mainPhotoUrl,
+            verificationDocuments: uploadedDocs,
+          },
+          farmId ? null : buildDefaultOpeningDays([])
         );
-        if (!rpcError && syncedFarmId) {
-          farmId = syncedFarmId;
-          const { error: fallbackUpdateError } = await saveOwnerFarm(
-            userId,
-            {
-              id: farmId,
-              ...farmDraftPayload,
-              mainPhotoUrl,
-              verificationDocuments: uploadedDocs,
-            },
-            null
-          );
-          if (fallbackUpdateError) {
-            console.warn(
-              '[OwnerRegister] Farm metadata update after RPC sync failed:',
-              fallbackUpdateError.message
+
+        if (savedFarmData?.farm?.id) {
+          farmId = savedFarmData.farm.id;
+        } else if (!farmId) {
+          const { data: recheckFarm } = await supabase
+            .from('farms')
+            .select('id')
+            .eq('owner_id', userId)
+            .order('created_at', { ascending: true })
+            .limit(1)
+            .maybeSingle();
+
+          if (recheckFarm?.id) {
+            farmId = recheckFarm.id;
+            const { error: updateRecheckError } = await saveOwnerFarm(
+              userId,
+              {
+                id: farmId,
+                ...farmDraftPayload,
+                mainPhotoUrl,
+                verificationDocuments: uploadedDocs,
+              },
+              null
             );
+            if (updateRecheckError) {
+              setError(
+                `Verification documents were uploaded, but updating your farm listing failed: ${updateRecheckError.message}`
+              );
+              setUploadStatus('');
+              return;
+            }
+          } else {
+            const { data: syncedFarmId, error: rpcError } = await supabase.rpc(
+              'sync_owner_farm_from_auth',
+              { target_owner_id: userId }
+            );
+            if (!rpcError && syncedFarmId) {
+              farmId = syncedFarmId;
+              const { error: fallbackUpdateError } = await saveOwnerFarm(
+                userId,
+                {
+                  id: farmId,
+                  ...farmDraftPayload,
+                  mainPhotoUrl,
+                  verificationDocuments: uploadedDocs,
+                },
+                null
+              );
+              if (fallbackUpdateError) {
+                console.warn(
+                  '[OwnerRegister] Farm metadata update after RPC sync failed:',
+                  fallbackUpdateError.message
+                );
+              }
+            } else {
+              setError(
+                `Verification documents were uploaded, but creating your farm listing failed: ${farmSaveError?.message || rpcError?.message || 'Unable to save farm record.'}`
+              );
+              setUploadStatus('');
+              return;
+            }
           }
         } else {
           setError(
-            `Verification documents were uploaded, but creating your farm listing failed: ${farmSaveError?.message || rpcError?.message || 'Unable to save farm record.'}`
+            `Verification documents were uploaded, but updating your farm listing failed: ${farmSaveError?.message || 'Unable to save farm record.'}`
           );
           setUploadStatus('');
-          setSubmitting(false);
           return;
         }
-      } else {
-        setError(
-          `Verification documents were uploaded, but updating your farm listing failed: ${farmSaveError?.message || 'Unable to save farm record.'}`
-        );
-        setUploadStatus('');
-        setSubmitting(false);
-        return;
-      }
 
-      if (farmId && uploadedDocs.length > 0) {
-        const { error: metaError } = await saveFarmVerificationMetadata(farmId, uploadedDocs, {
-          ownerId: userId,
-          merge: true,
-        });
-        if (metaError) {
-          setError(
-            `Farm listing saved, but attaching verification document metadata failed: ${metaError.message}`
-          );
-          setUploadStatus('');
-          setSubmitting(false);
-          return;
+        if (farmId && uploadedDocs.length > 0) {
+          const { error: metaError } = await saveFarmVerificationMetadata(farmId, uploadedDocs, {
+            ownerId: userId,
+            merge: true,
+          });
+          if (metaError) {
+            setError(
+              `Farm listing saved, but attaching verification document metadata failed: ${metaError.message}`
+            );
+            setUploadStatus('');
+            return;
+          }
         }
+
+        clearPendingOwnerFarmDraft(email);
+      } else if (needsEmailConfirmation) {
+        uploadWarning =
+          'Confirm your email to complete photo and verification document uploads. Your farm listing details have been saved for review.';
       }
 
-      clearPendingOwnerFarmDraft(email);
-    } else if (needsEmailConfirmation) {
-      uploadWarning =
-        'Confirm your email to complete photo and verification document uploads. Your farm listing details have been saved for review.';
-    }
-
-    setUploadStatus('');
-    navigate('/pending', {
-      replace: true,
-      state: {
-        submitted: {
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          email: email.trim(),
-          farmName: farmName.trim(),
-          farmCity: farmCity.trim(),
-          farmProvince,
-          uploadedDocuments: hasSession
-            ? uploadedDocs.map((doc) => doc.name || '').filter(Boolean)
-            : [],
-          uploadWarning,
+      completed = true;
+      setUploadStatus('');
+      navigate('/pending', {
+        replace: true,
+        state: {
+          submitted: {
+            firstName: firstName.trim(),
+            lastName: lastName.trim(),
+            email: email.trim(),
+            farmName: farmName.trim(),
+            farmCity: farmCity.trim(),
+            farmProvince,
+            uploadedDocuments: hasSession
+              ? uploadedDocs.map((doc) => doc.name || '').filter(Boolean)
+              : [],
+            uploadWarning,
+          },
+          needsEmailConfirmation,
         },
-        needsEmailConfirmation,
-      },
-    });
+      });
+    } catch (unexpectedError) {
+      setError(unexpectedError?.message || 'Registration could not be completed. Please try again.');
+      setUploadStatus('');
+    } finally {
+      if (registrationStarted) {
+        endOwnerRegistration();
+      }
+      if (!completed) {
+        submittingRef.current = false;
+        setSubmitting(false);
+      }
+    }
   }
 
   return (
