@@ -12,13 +12,12 @@ import {
   clearPendingOwnerFarmDraft,
   saveOwnerFarm,
   savePendingOwnerFarmDraft,
+  uploadVerificationDocument,
 } from '../lib/owner.js';
 import { parseCoordinates } from '../lib/catalog.js';
 import { supabase } from '../lib/supabase.js';
 import {
   formatFileSize,
-  saveFarmVerificationMetadata,
-  uploadFarmDocument,
   uploadFarmPhoto,
   validateDocumentFile,
   validateImageFile,
@@ -267,14 +266,27 @@ export default function OwnerRegisterPage() {
       }
 
       setUploadStatus('Uploading verification documents…');
-      const [permitRes, idRes] = await Promise.all([
-        uploadFarmDocument(businessPermitFile, storageFolder, 'business-permit'),
-        uploadFarmDocument(ownerIdFile, storageFolder, 'owner-id'),
-      ]);
+      const permitRes = await uploadVerificationDocument({
+        file: businessPermitFile,
+        farmId,
+        ownerId: userId,
+        docType: 'business-permit',
+      });
+      if (permitRes.error) {
+        setError(`Account created, but business permit upload failed: ${permitRes.error.message}`);
+        setUploadStatus('');
+        setSubmitting(false);
+        return;
+      }
 
-      if (permitRes.error || idRes.error) {
-        const docError = permitRes.error || idRes.error;
-        setError(`Account created, but document upload failed: ${docError.message}`);
+      const idRes = await uploadVerificationDocument({
+        file: ownerIdFile,
+        farmId,
+        ownerId: userId,
+        docType: 'owner-id',
+      });
+      if (idRes.error) {
+        setError(`Account created, but owner ID upload failed: ${idRes.error.message}`);
         setUploadStatus('');
         setSubmitting(false);
         return;
@@ -294,20 +306,6 @@ export default function OwnerRegisterPage() {
       if (farmError) {
         setError(
           `Account created, but updating your farm listing failed: ${farmError.message}`
-        );
-        setUploadStatus('');
-        setSubmitting(false);
-        return;
-      }
-
-      const uploadedMetaDocs = [permitRes.data, idRes.data].filter(Boolean);
-      const { error: metaError } = await saveFarmVerificationMetadata(farmId, uploadedMetaDocs, {
-        ownerId: userId,
-        merge: false,
-      });
-      if (metaError) {
-        setError(
-          `Verification files uploaded, but saving document metadata failed: ${metaError.message}`
         );
         setUploadStatus('');
         setSubmitting(false);

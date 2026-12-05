@@ -10,13 +10,12 @@ import {
   buildDefaultOpeningDays,
   fetchOwnerWorkspace,
   saveOwnerFarm,
+  uploadVerificationDocument,
 } from '../../lib/owner.js';
 import {
   fetchFarmVerificationMetadata,
   formatFileSize,
   listSubmittedFarmDocuments,
-  saveFarmVerificationMetadata,
-  uploadFarmDocument,
   validateDocumentFile,
 } from '../../lib/storage.js';
 
@@ -166,22 +165,17 @@ export default function OwnerFarmProfilePage() {
     }
 
     setUploadingDocType(docType);
-    const { data: uploadedDoc, error: uploadError } = await uploadFarmDocument(
+    const { data: uploadedDoc, error: uploadError } = await uploadVerificationDocument({
       file,
-      farm.id,
-      docType
-    );
+      farmId: farm.id,
+      ownerId: account.id,
+      docType,
+    });
     if (uploadError) {
       setDocError(uploadError.message || 'Could not upload verification document.');
-      setUploadingDocType('');
-      return;
-    }
-
-    const { error: metaError } = await saveFarmVerificationMetadata(farm.id, [uploadedDoc], {
-      ownerId: account.id,
-    });
-    if (metaError) {
-      setDocError(metaError.message || 'Document uploaded, but could not save metadata.');
+      if (uploadedDoc) {
+        await loadFarmDocuments(farm.id, account.id);
+      }
       setUploadingDocType('');
       return;
     }

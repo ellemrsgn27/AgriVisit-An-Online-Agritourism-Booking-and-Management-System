@@ -9,6 +9,11 @@ import {
   slugifyCategory,
 } from './catalog.js';
 import { getPaymentMethodLabel } from './bookings.js';
+import {
+  FARM_DOCUMENTS_BUCKET,
+  saveFarmVerificationMetadata,
+  uploadFarmDocument,
+} from './storage.js';
 import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
 
 const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
@@ -646,6 +651,77 @@ export async function ensureOwnerFarmSynced(user, account) {
   }
 
   return { data: null, error: rpcError || null };
+}
+
+export async function uploadVerificationDocument({
+  file,
+  farmId,
+  ownerId = null,
+  docType = 'document',
+} = {}) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const activeOwnerId = ownerId || user?.id || null;
+
+  if (!activeOwnerId && !farmId) {
+    return {
+      data: null,
+      error: new Error('[auth] Sign in before uploading verification documents.'),
+    };
+  }
+
+  const primaryFolder = farmId || activeOwnerId;
+  let uploadResult = await uploadFarmDocument(file, primaryFolder, docType);
+
+  if (uploadResult.error && farmId && activeOwnerId && primaryFolder !== activeOwnerId) {
+    const errText = String(uploadResult.error.message || '').toLowerCase();
+    if (errText.includes('row-level security') || errText.includes('policy')) {
+      console.warn(
+        `[VerificationUpload] storage.upload retry via owner folder (${activeOwnerId}) after farm folder denial:`,
+        uploadResult.error.message
+      );
+      const fallbackResult = await uploadFarmDocument(file, activeOwnerId, docType);
+      if (!fallbackResult.error) {
+        uploadResult = fallbackResult;
+      }
+    }
+  }
+
+  if (uploadResult.error) {
+    console.error(
+      `[VerificationUpload] step="storage.upload" bucket="${FARM_DOCUMENTS_BUCKET}" folder="${primaryFolder}" error:`,
+      uploadResult.error
+    );
+    return {
+      data: null,
+      error: new Error(
+        `[storage.upload · bucket "${FARM_DOCUMENTS_BUCKET}"] ${uploadResult.error.message}`
+      ),
+    };
+  }
+
+  const uploadedDoc = uploadResult.data;
+
+  if (farmId) {
+    const { error: metaError } = await saveFarmVerificationMetadata(farmId, [uploadedDoc], {
+      ownerId: activeOwnerId,
+      merge: true,
+    });
+
+    if (metaError) {
+      console.error(
+        `[VerificationUpload] step="db.update" table="public.farms" column="verification_documents" farmId="${farmId}" error:`,
+        metaError
+      );
+      return {
+        data: uploadedDoc,
+        error: new Error(`[db.update · table "public.farms"] ${metaError.message}`),
+      };
+    }
+  }
+
+  return { data: uploadedDoc, error: null };
 }
 
 export async function saveOwnerExperience(farmId, experiencePayload) {
