@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
@@ -11,13 +11,49 @@ import {
   useAuth,
 } from '../context/AuthContext.jsx';
 
+function parseSafeRedirectTarget(location) {
+  const from = location?.state?.from;
+  if (from?.pathname && from.pathname !== '/login' && !from.pathname.startsWith('/register')) {
+    return {
+      pathname: from.pathname,
+      search: from.search || '',
+      state: from.state,
+    };
+  }
+
+  const params = new URLSearchParams(location?.search || '');
+  const rawRedirect = params.get('redirect') || '';
+  if (rawRedirect.startsWith('/') && !rawRedirect.startsWith('//')) {
+    try {
+      const parsed = new URL(rawRedirect, 'https://agrivisit.local');
+      if (parsed.pathname !== '/login' && !parsed.pathname.startsWith('/register')) {
+        return {
+          pathname: parsed.pathname,
+          search: parsed.search || '',
+          state: undefined,
+        };
+      }
+    } catch {
+      // Ignore malformed redirect parameter
+    }
+  }
+
+  return null;
+}
+
 export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, account, loading, passwordRecovery, signIn, signOut, resetPassword } = useAuth();
 
+  const returnTarget = useMemo(() => parseSafeRedirectTarget(location), [location]);
+
   const [mode, setMode] = useState(location.state?.openForgotPassword ? 'forgot' : 'login');
-  const [role, setRole] = useState(location.state?.preferredRole === 'owner' ? 'owner' : 'tourist');
+  const [role, setRole] = useState(() =>
+    location.state?.preferredRole === 'owner' || returnTarget?.pathname?.startsWith('/owner')
+      ? 'owner'
+      : 'tourist'
+  );
   const [email, setEmail] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -60,9 +96,8 @@ export default function LoginPage() {
     if (accountRole === 'owner' && account.status === 'pending') return;
     if (account.status !== 'active') return;
 
-    const from = location.state?.from;
-    const fromPath = from?.pathname;
-    if (fromPath && fromPath !== '/login' && !fromPath.startsWith('/register')) {
+    if (returnTarget) {
+      const fromPath = returnTarget.pathname;
       const canReturn =
         (accountRole === 'tourist' &&
           !fromPath.startsWith('/admin') &&
@@ -70,9 +105,9 @@ export default function LoginPage() {
         (accountRole === 'owner' && !fromPath.startsWith('/admin')) ||
         (accountRole === 'admin' && fromPath.startsWith('/admin'));
       if (canReturn) {
-        navigate(`${fromPath}${from?.search || ''}`, {
+        navigate(`${fromPath}${returnTarget.search || ''}`, {
           replace: true,
-          state: from?.state,
+          state: returnTarget.state,
         });
         return;
       }
@@ -88,7 +123,7 @@ export default function LoginPage() {
     user,
     account,
     accountRole,
-    location.state,
+    returnTarget,
     navigate,
   ]);
 
@@ -190,9 +225,8 @@ export default function LoginPage() {
       return;
     }
 
-    const from = location.state?.from;
-    const fromPath = from?.pathname;
-    if (fromPath && fromPath !== '/login' && !fromPath.startsWith('/register')) {
+    if (returnTarget) {
+      const fromPath = returnTarget.pathname;
       const canReturn =
         (actualRole === 'tourist' &&
           !fromPath.startsWith('/admin') &&
@@ -201,9 +235,9 @@ export default function LoginPage() {
         (actualRole === 'admin' && fromPath.startsWith('/admin') && fromPath !== '/admin/sign-in');
       if (canReturn) {
         roleGuardActiveRef.current = false;
-        navigate(`${fromPath}${from?.search || ''}`, {
+        navigate(`${fromPath}${returnTarget.search || ''}`, {
           replace: true,
-          state: from?.state,
+          state: returnTarget.state,
         });
         return;
       }

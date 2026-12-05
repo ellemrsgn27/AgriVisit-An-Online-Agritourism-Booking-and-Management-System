@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import jsQR from 'jsqr';
 import { Camera, CameraOff, Check, Upload } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
@@ -30,6 +30,25 @@ function normalizeLookupInput(rawValue = '') {
         parsed?.bookingRef ||
         parsed?.booking_ref;
       if (candidate) return String(candidate).trim().toUpperCase();
+    } catch {
+      // Fall through to URL / pattern matching
+    }
+  }
+
+  if (
+    /^https?:\/\//i.test(trimmed) ||
+    trimmed.startsWith('/') ||
+    /[?&](ticket|code|ref)=/i.test(trimmed)
+  ) {
+    try {
+      const parsedUrl = /^https?:\/\//i.test(trimmed)
+        ? new URL(trimmed)
+        : new URL(trimmed.startsWith('/') ? trimmed : `/${trimmed}`, 'https://agrivisit.local');
+      const queryTicket =
+        parsedUrl.searchParams.get('ticket') ||
+        parsedUrl.searchParams.get('code') ||
+        parsedUrl.searchParams.get('ref');
+      if (queryTicket) return String(queryTicket).trim().toUpperCase();
     } catch {
       // Fall through to pattern matching
     }
@@ -113,15 +132,20 @@ function decodeImageFileWithJsQr(file) {
 
 export default function OwnerQrCheckinPage() {
   const { account } = useAuth();
+  const [searchParams] = useSearchParams();
+  const ticketParam =
+    searchParams.get('ticket') || searchParams.get('code') || searchParams.get('ref') || '';
+
   const [farm, setFarm] = useState(null);
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => normalizeLookupInput(ticketParam));
   const [selectedId, setSelectedId] = useState(null);
   const [note, setNote] = useState('');
   const [noteTone, setNoteTone] = useState('info');
   const [checkingIn, setCheckingIn] = useState(false);
+  const [verificationHighlighted, setVerificationHighlighted] = useState(false);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [cameraStarting, setCameraStarting] = useState(false);
@@ -134,6 +158,9 @@ export default function OwnerQrCheckinPage() {
   const streamRef = useRef(null);
   const scanTimerRef = useRef(null);
   const fileInputRef = useRef(null);
+  const verifyCardRef = useRef(null);
+  const highlightTimerRef = useRef(null);
+  const autoVerifiedParamRef = useRef('');
   const rowsRef = useRef([]);
   const lastScanRef = useRef({ value: '', at: 0 });
 
@@ -160,68 +187,35 @@ export default function OwnerQrCheckinPage() {
   useEffect(() => {
     return () => {
       stopCamera();
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
     };
   }, [stopCamera]);
 
-  const loadWorkspace = useCallback(async () => {
-    if (!account?.id) return;
-    setLoading(true);
-    setLoadError('');
-    const { data, error } = await fetchOwnerWorkspace(account.id);
-    if (error) {
-      setLoadError(error.message || 'We could not load gate passes right now.');
-      setLoading(false);
-      return;
+  const focusVerificationCard = useCallback(() => {
+    setVerificationHighlighted(true);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
     }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setVerificationHighlighted(false);
+    }, 2200);
 
-    setFarm(data.farm);
-    const loadedBookings = data.bookings || [];
-    setRows(loadedBookings);
-    setSelectedId((current) => {
-      if (current && loadedBookings.some((item) => item.id === current)) return current;
-      const firstActive = loadedBookings.find(
-        (item) => item.status === 'confirmed' || item.status === 'completed'
-      );
-      return firstActive?.id || null;
+    window.requestAnimationFrame(() => {
+      const card = verifyCardRef.current;
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      const checkInButton = card.querySelector('.selected-ticket-preview__action:not(:disabled)');
+      if (checkInButton && typeof checkInButton.focus === 'function') {
+        checkInButton.focus({ preventScroll: true });
+      } else if (typeof card.focus === 'function') {
+        card.focus({ preventScroll: true });
+      }
     });
-    setLoading(false);
-  }, [account?.id]);
+  }, []);
 
-  useEffect(() => {
-    let active = true;
-
-    async function run() {
-      if (!account?.id) return;
-      setLoading(true);
-      setLoadError('');
-      const { data, error } = await fetchOwnerWorkspace(account.id);
-      if (!active) return;
-      if (error) {
-        setLoadError(error.message || 'We could not load gate passes right now.');
-        setLoading(false);
-        return;
-      }
-
-      setFarm(data.farm);
-      const loadedBookings = data.bookings || [];
-      setRows(loadedBookings);
-      const firstActive = loadedBookings.find(
-        (item) => item.status === 'confirmed' || item.status === 'completed'
-      );
-      if (firstActive) {
-        setSelectedId(firstActive.id);
-        setCode(firstActive.ticket?.code || firstActive.ref);
-      }
-      setLoading(false);
-    }
-
-    run();
-    return () => {
-      active = false;
-    };
-  }, [account?.id]);
-
-  const verifyCode = useCallback((rawInput, sourceLabel = '') => {
+  const verifyCode = useCallback((rawInput, sourceLabel = '', bookingList = null) => {
     const query = normalizeLookupInput(rawInput);
     if (!query) {
       setNote('Enter a ticket code (TKT-AGV-*) or booking reference (AGV-*).');
@@ -231,7 +225,8 @@ export default function OwnerQrCheckinPage() {
 
     setCode(query);
 
-    const found = rowsRef.current.find(
+    const searchRows = Array.isArray(bookingList) ? bookingList : rowsRef.current;
+    const found = searchRows.find(
       (booking) =>
         booking.ref.toUpperCase() === query ||
         (booking.ticket?.code && booking.ticket.code.toUpperCase() === query)
@@ -269,6 +264,82 @@ export default function OwnerQrCheckinPage() {
     }
     return true;
   }, []);
+
+  const loadWorkspace = useCallback(async () => {
+    if (!account?.id) return;
+    setLoading(true);
+    setLoadError('');
+    const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (error) {
+      setLoadError(error.message || 'We could not load gate passes right now.');
+      setLoading(false);
+      return;
+    }
+
+    setFarm(data.farm);
+    const loadedBookings = data.bookings || [];
+    rowsRef.current = loadedBookings;
+    setRows(loadedBookings);
+    setSelectedId((current) => {
+      if (current && loadedBookings.some((item) => item.id === current)) return current;
+      const firstActive = loadedBookings.find(
+        (item) => item.status === 'confirmed' || item.status === 'completed'
+      );
+      return firstActive?.id || null;
+    });
+    setLoading(false);
+  }, [account?.id]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function run() {
+      if (!account?.id) return;
+      setLoading(true);
+      setLoadError('');
+      const { data, error } = await fetchOwnerWorkspace(account.id);
+      if (!active) return;
+      if (error) {
+        setLoadError(error.message || 'We could not load gate passes right now.');
+        setLoading(false);
+        return;
+      }
+
+      setFarm(data.farm);
+      const loadedBookings = data.bookings || [];
+      rowsRef.current = loadedBookings;
+      setRows(loadedBookings);
+
+      const normalizedParam = normalizeLookupInput(ticketParam);
+      if (!normalizedParam) {
+        const firstActive = loadedBookings.find(
+          (item) => item.status === 'confirmed' || item.status === 'completed'
+        );
+        if (firstActive) {
+          setSelectedId(firstActive.id);
+          setCode(firstActive.ticket?.code || firstActive.ref);
+        }
+      }
+      setLoading(false);
+    }
+
+    run();
+    return () => {
+      active = false;
+    };
+  }, [account?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (loading || loadError || !farm) return;
+    const normalizedParam = normalizeLookupInput(ticketParam);
+    if (!normalizedParam) return;
+    if (autoVerifiedParamRef.current === normalizedParam) return;
+
+    autoVerifiedParamRef.current = normalizedParam;
+    setScanSuccessLabel(`Loaded ${normalizedParam}`);
+    verifyCode(ticketParam, 'QR link', rowsRef.current);
+    focusVerificationCard();
+  }, [loading, loadError, farm, ticketParam, verifyCode, focusVerificationCard]);
 
   const startCamera = useCallback(async () => {
     if (cameraStarting || cameraActive) return;
@@ -338,6 +409,7 @@ export default function OwnerQrCheckinPage() {
               lastScanRef.current = { value: normalized, at: now };
               setScanSuccessLabel(`Scanned ${normalized}`);
               verifyCode(decoded.data, 'Camera scan');
+              focusVerificationCard();
               stopCamera();
             }
           }
@@ -347,7 +419,7 @@ export default function OwnerQrCheckinPage() {
       stopCamera();
       setCameraError(CAMERA_UNAVAILABLE_MSG);
     }
-  }, [cameraActive, cameraStarting, stopCamera, verifyCode]);
+  }, [cameraActive, cameraStarting, stopCamera, verifyCode, focusVerificationCard]);
 
   async function handleUploadQrImage(event) {
     const file = event.target.files?.[0];
@@ -368,6 +440,7 @@ export default function OwnerQrCheckinPage() {
       const normalized = normalizeLookupInput(decoded);
       setScanSuccessLabel(`Decoded ${normalized}`);
       verifyCode(decoded, 'Image scan');
+      focusVerificationCard();
     } catch {
       setCameraError(
         'Could not read that image file — try a PNG or JPG screenshot of the QR pass.'
@@ -389,6 +462,7 @@ export default function OwnerQrCheckinPage() {
     event.preventDefault();
     setScanSuccessLabel('');
     verifyCode(code);
+    focusVerificationCard();
   }
 
   async function handleCheckIn() {
@@ -578,7 +652,13 @@ export default function OwnerQrCheckinPage() {
               </p>
             </section>
 
-            <section className="console-card gate-ticket-station">
+            <section
+              ref={verifyCardRef}
+              tabIndex={-1}
+              className={`console-card gate-ticket-station${
+                verificationHighlighted ? ' is-highlighted' : ''
+              }`}
+            >
               <div>
                 <p className="gate-panel__eyebrow">Gate verification</p>
                 <h2 className="console-card__title">Look up pass or booking reference</h2>
@@ -616,7 +696,11 @@ export default function OwnerQrCheckinPage() {
               )}
 
               {selected && (
-                <div className="selected-ticket-preview">
+                <div
+                  className={`selected-ticket-preview${
+                    verificationHighlighted ? ' is-highlighted' : ''
+                  }`}
+                >
                   <div className="selected-ticket-preview__head">
                     <div>
                       <p className="gate-panel__eyebrow">Selected pass preview</p>

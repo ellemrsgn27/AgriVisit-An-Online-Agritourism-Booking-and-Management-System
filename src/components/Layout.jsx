@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -17,9 +17,12 @@ import AiTripPlanner from './AiTripPlanner';
 import {
   getAccountInitials,
   getDefaultRouteForAccount,
+  normalizeAccountRole,
   useAuth,
 } from '../context/AuthContext.jsx';
+import { fetchTouristBookings } from '../lib/bookings.js';
 import BrandLogo from './BrandLogo.jsx';
+import NotificationBell from './NotificationBell.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import '../layout.css';
 
@@ -33,6 +36,8 @@ const MOBILE_NAV_LINKS = [
 
 export default function Layout({ children }) {
   const [open, setOpen] = useState(false);
+  const [bookingRows, setBookingRows] = useState([]);
+  const [notifLoading, setNotifLoading] = useState(false);
   const { user, account, role, status, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -50,24 +55,101 @@ export default function Layout({ children }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open]);
 
+  useEffect(() => {
+    let active = true;
+    async function loadUserNotifications() {
+      if (!user?.id) {
+        setBookingRows([]);
+        setNotifLoading(false);
+        return;
+      }
+      setNotifLoading(true);
+      const { data } = await fetchTouristBookings(user.id);
+      if (!active) return;
+      setBookingRows(Array.isArray(data) ? data : []);
+      setNotifLoading(false);
+    }
+    loadUserNotifications();
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
+
   const initials = getAccountInitials(account, user);
   const portalTarget = getDefaultRouteForAccount(account);
-  const avatarTarget = role === 'tourist' ? '/bookings' : portalTarget;
+  const normalizedRole = normalizeAccountRole(role || account?.role || 'tourist');
+  const avatarTarget = normalizedRole === 'tourist' ? '/bookings' : portalTarget;
   const isAdmin = Boolean(user && account?.role === 'admin');
   const ownerPortalLabel =
-    role === 'owner'
+    normalizedRole === 'owner'
       ? status === 'active'
         ? 'Owner workspace'
         : 'Approval pending'
       : null;
 
+  const touristNotifications = useMemo(() => {
+    const items = [];
+    const confirmedWithPass = bookingRows.filter(
+      (booking) => booking.status === 'confirmed' && booking.hasQrPass && !booking.ticket?.usedAt
+    );
+    const pendingBookings = bookingRows.filter((booking) => booking.status === 'pending');
+    const declinedBookings = bookingRows.filter((booking) => booking.status === 'declined');
+
+    confirmedWithPass.slice(0, 3).forEach((booking) => {
+      items.push({
+        id: `qr-ready-${booking.id}`,
+        readKey: `qr-ready-${booking.id}-${booking.ticket?.code || booking.ref}`,
+        to: '/bookings',
+        tone: 'success',
+        title: `QR pass ready · ${booking.farmName}`,
+        description: `${booking.experienceName} · ${booking.detailSummary}`,
+        meta: `Ticket ${booking.ticket?.code || booking.ref}`,
+        badge: 'QR ready',
+      });
+    });
+
+    pendingBookings.slice(0, 3).forEach((booking) => {
+      items.push({
+        id: `booking-pending-${booking.id}`,
+        readKey: `booking-pending-${booking.id}`,
+        to: '/bookings',
+        tone: 'warning',
+        title: `Awaiting host · ${booking.farmName}`,
+        description: `${booking.experienceName} · ${booking.detailSummary}`,
+        meta: `Ref ${booking.ref}`,
+        badge: 'Pending',
+      });
+    });
+
+    declinedBookings.slice(0, 2).forEach((booking) => {
+      items.push({
+        id: `booking-declined-${booking.id}`,
+        readKey: `booking-declined-${booking.id}`,
+        to: '/bookings',
+        tone: 'warning',
+        title: `Booking declined · ${booking.farmName}`,
+        description:
+          booking.cancellationReason || `${booking.experienceName} could not be confirmed.`,
+        meta: `Ref ${booking.ref}`,
+        badge: 'Update',
+      });
+    });
+
+    return {
+      items,
+      unreadCount: items.length,
+    };
+  }, [bookingRows]);
+
+  const notificationStorageKey = `agrivisit:notifications:seen:${user?.id || 'guest'}:${normalizedRole}`;
+
   const fullName = account
     ? `${account.first_name || ''} ${account.last_name || ''}`.trim()
     : '';
   const roleLabel =
-    role === 'admin'
+    normalizedRole === 'admin'
       ? 'Administrator account'
-      : role === 'owner'
+      : normalizedRole === 'owner'
         ? 'Farm owner account'
         : 'Tourist account';
   const accountDisplayName = fullName || account?.email || user?.email || 'AgriVisit member';
@@ -159,6 +241,19 @@ export default function Layout({ children }) {
               <Link className="header-mobile-login" to="/login">
                 Log in
               </Link>
+            )}
+            {user && (
+              <NotificationBell
+                title="Booking updates"
+                subtitle="QR gate passes & reservations"
+                items={touristNotifications.items}
+                totalCount={touristNotifications.unreadCount}
+                loading={notifLoading}
+                storageKey={notificationStorageKey}
+                emptyTitle="No booking updates"
+                emptyText="Confirmed QR gate passes and host responses will appear here."
+                footerLink={{ to: '/bookings', label: 'View my bookings →' }}
+              />
             )}
             <ThemeToggle />
 

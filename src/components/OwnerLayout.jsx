@@ -282,6 +282,7 @@ export default function OwnerLayout({ title, children }) {
         title: `${pendingBookings.length - 3} more bookings awaiting reply`,
         description: 'Open Bookings to confirm or decline guest requests.',
         badge: `+${pendingBookings.length - 3}`,
+        count: pendingBookings.length - 3,
       });
     }
 
@@ -295,6 +296,7 @@ export default function OwnerLayout({ title, children }) {
         description: `${nextConfirmed.guestName} · ${nextConfirmed.experienceName}`,
         meta: `${nextConfirmed.slotDateLabel}${nextConfirmed.slotTimeLabel ? ` · ${nextConfirmed.slotTimeLabel}` : ''}`,
         badge: confirmedBookings.length,
+        count: confirmedBookings.length,
       });
     }
 
@@ -303,6 +305,8 @@ export default function OwnerLayout({ title, children }) {
       unreadCount: pendingBookings.length + confirmedBookings.length,
     };
   }, [workspace?.bookings]);
+
+  const ownerNotificationKey = `agrivisit:notifications:seen:${user?.id || account?.id || 'guest'}:owner`;
 
   async function handleSignOut() {
     setDrawerOpen(false);
@@ -417,6 +421,7 @@ export default function OwnerLayout({ title, children }) {
                 items={ownerNotifications.items}
                 totalCount={ownerNotifications.unreadCount}
                 loading={workspaceLoading}
+                storageKey={ownerNotificationKey}
                 emptyTitle="No pending visits"
                 emptyText="New booking requests and upcoming guest check-ins will appear here."
                 footerLink={{ to: '/owner/bookings', label: 'View all bookings →' }}

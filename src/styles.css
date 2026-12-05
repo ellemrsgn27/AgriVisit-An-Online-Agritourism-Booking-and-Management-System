@@ -13434,4 +13434,122 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   font-size: var(--text-body);
 }
 
+/* --- Notification Mark-Read Controls & Mobile Overflow Prevention --- */
+.notif-popover__head {
+  flex-wrap: wrap;
+}
+
+.notif-popover__head-copy {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+
+.notif-popover__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.notif-popover__read-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.notif-popover__mark-read {
+  padding: 4px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-brand-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+
+.notif-popover__mark-read:hover:not(:disabled) {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+}
+
+.notif-popover__mark-read:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+
+.notif-item {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.notif-item__copy strong,
+.notif-item__copy span,
+.notif-item__copy small {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (max-width: 480px) {
+  .notif-popover {
+    left: 10px;
+    right: 10px;
+    top: 60px;
+    width: auto;
+    max-width: calc(100vw - 20px);
+    overflow-x: hidden;
+    box-sizing: border-box;
+  }
+
+  .notif-popover__head {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  .notif-popover__head-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .notif-item {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .notif-popover__footer {
+    padding: 10px 14px;
+  }
+
+  .site-header__utilities {
+    gap: 6px;
+  }
+}
+
+/* --- QR Check-in Auto-Verification Highlight --- */
+.gate-ticket-station:focus {
+  outline: none;
+}
+
+.gate-ticket-station.is-highlighted {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px var(--color-focus-ring), var(--shadow-card);
+  transition: border-color 200ms ease, box-shadow 260ms ease;
+}
+
+.selected-ticket-preview.is-highlighted {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  transition: border-color 200ms ease, background-color 260ms ease;
+}
 

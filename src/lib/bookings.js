@@ -631,3 +631,13 @@ export function buildCalendarDataUri(booking) {
 
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\n'))}`;
 }
+
+export function buildCheckinQrUrl(ticketCodeOrRef) {
+  const code = String(ticketCodeOrRef || '').trim();
+  if (!code) return '';
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'https://agrivisit.vercel.app';
+  return `${origin}/owner/checkin?ticket=${encodeURIComponent(code)}`;
+}

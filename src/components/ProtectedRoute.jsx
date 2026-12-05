@@ -26,13 +26,15 @@ export default function ProtectedRoute({
   }
 
   if (!user) {
-    const preferredRole =
-      normalizedAllowedRoles.length === 1 && normalizedAllowedRoles[0] === 'owner'
-        ? 'owner'
-        : undefined;
+    const preferredRole = isOwnerRoute ? 'owner' : undefined;
+    const redirectPath = `${location.pathname}${location.search || ''}`;
+    const targetUrl =
+      redirectTo === '/login' && redirectPath && redirectPath !== '/'
+        ? `${redirectTo}?redirect=${encodeURIComponent(redirectPath)}`
+        : redirectTo;
     return (
       <Navigate
-        to={redirectTo}
+        to={targetUrl}
         replace
         state={{ from: location, preferredRole }}
       />

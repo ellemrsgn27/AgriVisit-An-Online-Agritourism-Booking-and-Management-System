@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { formatPeso } from '../lib/catalog.js';
 import {
   buildCalendarDataUri,
+  buildCheckinQrUrl,
   cancelTouristBooking,
   fetchTouristBookings,
 } from '../lib/bookings.js';
@@ -223,14 +224,7 @@ function StewardEmblem({ variant = 'seedling', size = 34 }) {
 }
 
 function ticketPayload(booking) {
-  return JSON.stringify({
-    code: booking.ticket?.code || booking.ref,
-    ref: booking.ref,
-    bookingId: booking.id,
-    guests: booking.guests,
-    paymentMethod: booking.paymentMethodLabel,
-    total: booking.total,
-  });
+  return buildCheckinQrUrl(booking.ticket?.code || booking.ref);
 }
 
 export default function BookingsPage() {

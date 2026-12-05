@@ -67,6 +67,7 @@ export default function App() {
       <Route path="/owner/farm-profile" element={<OwnerOnly><OwnerFarmProfilePage /></OwnerOnly>} />
       <Route path="/owner/experiences" element={<OwnerOnly><OwnerExperiencesPage /></OwnerOnly>} />
       <Route path="/owner/bookings" element={<OwnerOnly><OwnerBookingsPage /></OwnerOnly>} />
+      <Route path="/owner/checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
       <Route path="/owner/qr-checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
       <Route path="/owner/reviews" element={<OwnerOnly><OwnerReviewsPage /></OwnerOnly>} />
       <Route path="/owner/revenue" element={<OwnerOnly><OwnerRevenuePage /></OwnerOnly>} />

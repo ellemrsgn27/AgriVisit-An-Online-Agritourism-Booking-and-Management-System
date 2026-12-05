@@ -70,6 +70,9 @@ export default function AdminLayout({ title, crumb, children }) {
     const pendingFarmsCount = notifData.pendingFarms.length;
     const pendingOwnersCount = notifData.pendingOwners.length;
     const recentBookingsCount = notifData.recentBookings.length;
+    const pendingRecentBookingsCount = notifData.recentBookings.filter(
+      (b) => b.status === 'pending'
+    ).length;
 
     if (pendingFarmsCount > 0) {
       const latestFarm = notifData.pendingFarms[0];
@@ -82,6 +85,7 @@ export default function AdminLayout({ title, crumb, children }) {
           ? `Latest submission: ${latestFarm.name}`
           : 'Open farm approvals to review documents and approve.',
         badge: pendingFarmsCount,
+        count: pendingFarmsCount,
       });
     }
 
@@ -99,6 +103,7 @@ export default function AdminLayout({ title, crumb, children }) {
           ? `Awaiting activation: ${ownerLabel}`
           : 'Review newly registered farm owner accounts.',
         badge: pendingOwnersCount,
+        count: pendingOwnersCount,
       });
     }
 
@@ -116,6 +121,7 @@ export default function AdminLayout({ title, crumb, children }) {
           ? `Latest: ${latestBooking.ref}${guestName ? ` · ${guestName}` : ''}`
           : 'View live booking activity and platform reports.',
         badge: recentBookingsCount,
+        count: pendingRecentBookingsCount,
       });
     }
 
@@ -126,6 +132,7 @@ export default function AdminLayout({ title, crumb, children }) {
     notifData.pendingFarms.length +
     notifData.pendingOwners.length +
     notifData.recentBookings.filter((b) => b.status === 'pending').length;
+  const notificationStorageKey = `agrivisit:notifications:seen:${user?.id || account?.id || 'guest'}:admin`;
 
   async function handleSignOut() {
     setDrawerOpen(false);
@@ -216,6 +223,7 @@ export default function AdminLayout({ title, crumb, children }) {
               items={notificationItems}
               totalCount={unreadCount}
               loading={notifLoading}
+              storageKey={notificationStorageKey}
               emptyTitle="Queue is clear"
               emptyText="No pending farm approvals, owner accounts, or new bookings right now."
               footerLink={{ to: '/admin/approvals', label: 'Open farm approvals →' }}
