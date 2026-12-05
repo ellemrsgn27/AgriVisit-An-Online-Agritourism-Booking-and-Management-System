@@ -94,9 +94,13 @@ export function AuthProvider({ children }) {
   const accountRef = useRef(null);
   const sessionUserRef = useRef(null);
   const initialHydrationDoneRef = useRef(false);
+  const skipFarmSyncUntilRef = useRef(0);
 
   const loadAccount = useCallback(
-    async (userId, { retries = 4, delayMs = 250, silent = false, sessionUser = null } = {}) => {
+    async (
+      userId,
+      { retries = 4, delayMs = 250, silent = false, sessionUser = null, skipFarmSync = false } = {}
+    ) => {
       const requestId = ++fetchIdRef.current;
 
       if (!userId) {
@@ -121,7 +125,7 @@ export function AuthProvider({ children }) {
           }
         }
 
-        if (profile?.role === 'owner') {
+        if (profile?.role === 'owner' && !skipFarmSync && Date.now() > skipFarmSyncUntilRef.current) {
           const authUser = sessionUser || sessionUserRef.current;
           if (authUser?.id === userId) {
             ensureOwnerFarmSynced(authUser, profile).catch(() => {});
@@ -275,8 +279,13 @@ export function AuthProvider({ children }) {
       phone = '',
       role = 'tourist',
       metadata = {},
+      skipFarmSync = false,
     }) => {
       const normalizedRole = role === 'owner' ? 'owner' : 'tourist';
+      if (skipFarmSync && normalizedRole === 'owner') {
+        skipFarmSyncUntilRef.current = Date.now() + 20000;
+      }
+
       const cleanMetadata = {};
       if (metadata && typeof metadata === 'object') {
         Object.entries(metadata).forEach(([key, value]) => {
@@ -319,6 +328,7 @@ export function AuthProvider({ children }) {
         delayMs: 300,
         silent: true,
         sessionUser: nextSession?.user ?? data?.user ?? null,
+        skipFarmSync,
       });
 
       return { data, account: profile, needsEmailConfirmation: false, error: null };

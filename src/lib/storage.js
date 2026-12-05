@@ -318,6 +318,21 @@ export async function fetchFarmVerificationMetadata(farmId) {
   }
 }
 
+export function formatVerificationMetadataEntries(docs = []) {
+  return (Array.isArray(docs) ? docs : [])
+    .map(normalizeStoredDocumentEntry)
+    .filter(Boolean)
+    .map((doc) => ({
+      name: doc.name,
+      path: doc.path,
+      type: doc.type || null,
+      label: doc.label,
+      size: doc.size ?? null,
+      mimeType: doc.mimeType || null,
+      uploaded_at: doc.createdAt || new Date().toISOString(),
+    }));
+}
+
 export async function saveFarmVerificationMetadata(
   farmId,
   newDocs = [],
@@ -346,15 +361,7 @@ export async function saveFarmVerificationMetadata(
     let query = supabase
       .from('farms')
       .update({
-        verification_documents: combined.map((doc) => ({
-          name: doc.name,
-          path: doc.path,
-          type: doc.type || null,
-          label: doc.label,
-          size: doc.size ?? null,
-          mimeType: doc.mimeType || null,
-          uploaded_at: doc.createdAt || new Date().toISOString(),
-        })),
+        verification_documents: formatVerificationMetadataEntries(combined),
       })
       .eq('id', farmId);
 
@@ -366,7 +373,11 @@ export async function saveFarmVerificationMetadata(
 
     if (error) {
       const msg = String(error.message || '').toLowerCase();
-      if (error.code === '42703' || msg.includes('verification_documents')) {
+      if (
+        error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        msg.includes('verification_documents')
+      ) {
         return { data: combined, error: null };
       }
       return { data: combined, error };
@@ -399,15 +410,7 @@ export async function removeFarmVerificationMetadata(
     let query = supabase
       .from('farms')
       .update({
-        verification_documents: remaining.map((doc) => ({
-          name: doc.name,
-          path: doc.path,
-          type: doc.type || null,
-          label: doc.label,
-          size: doc.size ?? null,
-          mimeType: doc.mimeType || null,
-          uploaded_at: doc.createdAt || new Date().toISOString(),
-        })),
+        verification_documents: formatVerificationMetadataEntries(remaining),
       })
       .eq('id', farmId);
 
@@ -419,7 +422,11 @@ export async function removeFarmVerificationMetadata(
 
     if (error) {
       const msg = String(error.message || '').toLowerCase();
-      if (error.code === '42703' || msg.includes('verification_documents')) {
+      if (
+        error.code === '42703' ||
+        error.code === 'PGRST204' ||
+        msg.includes('verification_documents')
+      ) {
         return { data: remaining, error: null };
       }
       return { data: remaining, error };

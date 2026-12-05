@@ -10,6 +10,7 @@ import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
 import {
   buildDefaultOpeningDays,
   clearPendingOwnerFarmDraft,
+  ensureOwnerAccountRecord,
   saveOwnerFarm,
   savePendingOwnerFarmDraft,
   uploadVerificationDocument,
@@ -18,6 +19,7 @@ import { parseCoordinates } from '../lib/catalog.js';
 import { supabase } from '../lib/supabase.js';
 import {
   formatFileSize,
+  saveFarmVerificationMetadata,
   uploadFarmPhoto,
   validateDocumentFile,
   validateImageFile,
@@ -193,6 +195,7 @@ export default function OwnerRegisterPage() {
       phone,
       password,
       role: 'owner',
+      skipFarmSync: true,
       metadata: {
         full_name: fullName,
         farm_name: farmDraftPayload.name,
@@ -269,52 +272,34 @@ export default function OwnerRegisterPage() {
     }
     const hasSession = Boolean(activeSession && userId);
     let uploadWarning = '';
+    let uploadedDocs = [];
 
     if (hasSession) {
-      setUploadStatus('Creating your farm listing for verification…');
-      const { data: existingFarm } = await supabase
-        .from('farms')
-        .select('id')
-        .eq('owner_id', userId)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
+      setUploadStatus('Preparing your owner profile…');
+      const { error: accountSyncError } = await ensureOwnerAccountRecord({
+        userId,
+        email: email.trim(),
+        firstName,
+        lastName,
+        phone,
+      });
 
-      let farmId = existingFarm?.id || null;
-      if (!farmId) {
-        const { data: createdData, error: initialFarmError } = await saveOwnerFarm(
-          userId,
-          farmDraftPayload,
-          buildDefaultOpeningDays([])
+      if (accountSyncError) {
+        setError(
+          `Account created, but setting up your owner profile failed: ${accountSyncError.message}`
         );
-        if (createdData?.farm?.id) {
-          farmId = createdData.farm.id;
-        } else {
-          const { data: syncedFarmId, error: rpcError } = await supabase.rpc(
-            'sync_owner_farm_from_auth',
-            { target_owner_id: userId }
-          );
-          if (!rpcError && syncedFarmId) {
-            farmId = syncedFarmId;
-          } else {
-            setError(
-              `Account created, but creating your farm listing failed: ${initialFarmError?.message || rpcError?.message || 'Unable to save farm record.'}`
-            );
-            setUploadStatus('');
-            setSubmitting(false);
-            return;
-          }
-        }
+        setUploadStatus('');
+        setSubmitting(false);
+        return;
       }
 
-      const storageFolder = farmId;
       let mainPhotoUrl = farmDraftPayload.mainPhotoUrl;
 
       if (farmPhotoFile) {
         setUploadStatus('Uploading farm cover photo…');
         const { data: photoData, error: photoError } = await uploadFarmPhoto(
           farmPhotoFile,
-          storageFolder,
+          userId,
           'farm-cover'
         );
         if (photoError) {
@@ -323,13 +308,13 @@ export default function OwnerRegisterPage() {
           setSubmitting(false);
           return;
         }
-        mainPhotoUrl = photoData.publicUrl || mainPhotoUrl;
+        mainPhotoUrl = photoData?.publicUrl || mainPhotoUrl;
       }
 
       setUploadStatus('Uploading verification documents…');
       const permitRes = await uploadVerificationDocument({
         file: businessPermitFile,
-        farmId,
+        farmId: null,
         ownerId: userId,
         docType: 'business-permit',
       });
@@ -342,7 +327,7 @@ export default function OwnerRegisterPage() {
 
       const idRes = await uploadVerificationDocument({
         file: ownerIdFile,
-        farmId,
+        farmId: null,
         ownerId: userId,
         docType: 'owner-id',
       });
@@ -353,24 +338,88 @@ export default function OwnerRegisterPage() {
         return;
       }
 
-      setUploadStatus('Saving verification files and farm listing…');
-      const { error: farmError } = await saveOwnerFarm(
+      uploadedDocs = [permitRes.data, idRes.data].filter(Boolean);
+      savePendingOwnerFarmDraft(email, {
+        ...farmDraftPayload,
+        mainPhotoUrl,
+      });
+
+      setUploadStatus('Saving your farm listing and attaching documents…');
+      const { data: existingFarm } = await supabase
+        .from('farms')
+        .select('id')
+        .eq('owner_id', userId)
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .maybeSingle();
+
+      let farmId = existingFarm?.id || null;
+      const { data: savedFarmData, error: farmSaveError } = await saveOwnerFarm(
         userId,
         {
-          id: farmId,
+          ...(farmId ? { id: farmId } : {}),
           ...farmDraftPayload,
           mainPhotoUrl,
+          verificationDocuments: uploadedDocs,
         },
-        null
+        farmId ? null : buildDefaultOpeningDays([])
       );
 
-      if (farmError) {
+      if (savedFarmData?.farm?.id) {
+        farmId = savedFarmData.farm.id;
+      } else if (!farmId) {
+        const { data: syncedFarmId, error: rpcError } = await supabase.rpc(
+          'sync_owner_farm_from_auth',
+          { target_owner_id: userId }
+        );
+        if (!rpcError && syncedFarmId) {
+          farmId = syncedFarmId;
+          const { error: fallbackUpdateError } = await saveOwnerFarm(
+            userId,
+            {
+              id: farmId,
+              ...farmDraftPayload,
+              mainPhotoUrl,
+              verificationDocuments: uploadedDocs,
+            },
+            null
+          );
+          if (fallbackUpdateError) {
+            console.warn(
+              '[OwnerRegister] Farm metadata update after RPC sync failed:',
+              fallbackUpdateError.message
+            );
+          }
+        } else {
+          setError(
+            `Verification documents were uploaded, but creating your farm listing failed: ${farmSaveError?.message || rpcError?.message || 'Unable to save farm record.'}`
+          );
+          setUploadStatus('');
+          setSubmitting(false);
+          return;
+        }
+      } else {
         setError(
-          `Account created, but updating your farm listing failed: ${farmError.message}`
+          `Verification documents were uploaded, but updating your farm listing failed: ${farmSaveError?.message || 'Unable to save farm record.'}`
         );
         setUploadStatus('');
         setSubmitting(false);
         return;
+      }
+
+      if (farmId && uploadedDocs.length > 0) {
+        const { error: metaError } = await saveFarmVerificationMetadata(farmId, uploadedDocs, {
+          ownerId: userId,
+          merge: true,
+        });
+        if (metaError) {
+          setError(
+            `Farm listing saved, but attaching verification document metadata failed: ${metaError.message}`
+          );
+          setUploadStatus('');
+          setSubmitting(false);
+          return;
+        }
       }
 
       clearPendingOwnerFarmDraft(email);
@@ -391,7 +440,7 @@ export default function OwnerRegisterPage() {
           farmCity: farmCity.trim(),
           farmProvince,
           uploadedDocuments: hasSession
-            ? [businessPermitFile.name, ownerIdFile.name]
+            ? uploadedDocs.map((doc) => doc.name || '').filter(Boolean)
             : [],
           uploadWarning,
         },
