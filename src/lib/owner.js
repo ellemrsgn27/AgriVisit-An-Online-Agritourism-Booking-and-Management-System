@@ -431,7 +431,11 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
     return { data: null, error: new Error('Missing authenticated owner account.') };
   }
 
-  const province = PROVINCES.includes(farmPayload.province) ? farmPayload.province : 'Batangas';
+  const rawProvince = String(farmPayload.province || '').trim();
+  const matchedProvince = PROVINCES.find(
+    (item) => item.toLowerCase() === rawProvince.toLowerCase()
+  );
+  const province = matchedProvince || 'Batangas';
   const baseFields = {
     name: String(farmPayload.name || '').trim(),
     intro: String(farmPayload.intro || '').trim(),
@@ -449,10 +453,25 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
     };
   }
 
+  const isProvinceConstraintError = (err) =>
+    Boolean(
+      err &&
+        (err.code === '23514' ||
+          String(err.message || '').toLowerCase().includes('farms_province_check'))
+    );
+
+  const buildLegacyProvinceFields = (fields) => ({
+    ...fields,
+    province: 'Batangas',
+    address: fields.address.toLowerCase().includes(fields.province.toLowerCase())
+      ? fields.address
+      : `${fields.address}, ${fields.province}`,
+  });
+
   let savedFarm = null;
 
   if (farmPayload.id) {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('farms')
       .update(baseFields)
       .eq('id', farmPayload.id)
@@ -462,24 +481,55 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
       )
       .single();
 
+    if (error && isProvinceConstraintError(error)) {
+      const retry = await supabase
+        .from('farms')
+        .update(buildLegacyProvinceFields(baseFields))
+        .eq('id', farmPayload.id)
+        .eq('owner_id', ownerId)
+        .select(
+          'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at'
+        )
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
+
     if (error) {
       return { data: null, error };
     }
     savedFarm = data;
   } else {
-    const { data, error } = await supabase
+    const insertPayload = {
+      owner_id: ownerId,
+      ...baseFields,
+      status: 'pending',
+      approved_at: null,
+      approved_by: null,
+    };
+
+    let { data, error } = await supabase
       .from('farms')
-      .insert({
-        owner_id: ownerId,
-        ...baseFields,
-        status: 'pending',
-        approved_at: null,
-        approved_by: null,
-      })
+      .insert(insertPayload)
       .select(
         'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at'
       )
       .single();
+
+    if (error && isProvinceConstraintError(error)) {
+      const retry = await supabase
+        .from('farms')
+        .insert({
+          ...insertPayload,
+          ...buildLegacyProvinceFields(baseFields),
+        })
+        .select(
+          'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at'
+        )
+        .single();
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return { data: null, error };

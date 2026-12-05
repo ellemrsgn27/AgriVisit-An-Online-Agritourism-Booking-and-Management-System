@@ -4,6 +4,10 @@
 -- opening_days), even when Supabase Auth email confirmation delays client
 -- session creation.
 
+-- 0. Drop legacy 3-province check constraint so all Philippine provinces succeed
+alter table public.farms
+  drop constraint if exists farms_province_check;
+
 -- 1. Helper to derive a readable farm pin from raw_user_meta_data
 create or replace function public.extract_owner_farm_pin(meta jsonb)
 returns text

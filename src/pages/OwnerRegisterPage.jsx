@@ -165,14 +165,18 @@ export default function OwnerRegisterPage() {
     }
 
     const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
-    const { latitude, longitude } = parseCoordinates(farmPin.trim(), farmProvince);
+    const normalizedProvince =
+      PHILIPPINE_PROVINCES.find(
+        (item) => item.toLowerCase() === String(farmProvince || '').trim().toLowerCase()
+      ) || 'Batangas';
+    const { latitude, longitude } = parseCoordinates(farmPin.trim(), normalizedProvince);
     const farmDraftPayload = {
       name: farmName.trim(),
       intro:
         farmIntro.trim() ||
-        `${farmName.trim()} in ${farmCity.trim()}, ${farmProvince}`,
+        `${farmName.trim()} in ${farmCity.trim()}, ${normalizedProvince}`,
       city: farmCity.trim(),
-      province: farmProvince,
+      province: normalizedProvince,
       address: farmAddress.trim(),
       pin: farmPin.trim(),
       mainPhotoUrl: '/images/story/farm-landscape.jpg',
@@ -182,7 +186,7 @@ export default function OwnerRegisterPage() {
 
     setSubmitting(true);
     setUploadStatus('Creating your owner account…');
-    const { data, needsEmailConfirmation, error: signUpError } = await signUp({
+    const signUpResult = await signUp({
       firstName,
       lastName,
       email,
@@ -207,15 +211,58 @@ export default function OwnerRegisterPage() {
       },
     });
 
+    let authData = signUpResult.data;
+    let needsEmailConfirmation = signUpResult.needsEmailConfirmation;
+    const signUpError = signUpResult.error;
+
     if (signUpError) {
-      setError(formatAuthError(signUpError));
-      setUploadStatus('');
-      setSubmitting(false);
-      return;
+      const msg = String(signUpError.message || '').toLowerCase();
+      const alreadyExists =
+        msg.includes('already registered') ||
+        msg.includes('already exists') ||
+        signUpError.status === 422;
+
+      if (alreadyExists) {
+        setUploadStatus('Resuming existing owner account…');
+        const { data: signInData, error: signInError } =
+          await supabase.auth.signInWithPassword({
+            email: email.trim(),
+            password,
+          });
+
+        if (signInError || !signInData?.user?.id) {
+          setError(formatAuthError(signUpError));
+          setUploadStatus('');
+          setSubmitting(false);
+          return;
+        }
+
+        const { data: existingAccount } = await supabase
+          .from('accounts')
+          .select('role')
+          .eq('id', signInData.user.id)
+          .maybeSingle();
+
+        if (existingAccount?.role && existingAccount.role !== 'owner') {
+          await supabase.auth.signOut();
+          setError('This email belongs to an existing non-owner account.');
+          setUploadStatus('');
+          setSubmitting(false);
+          return;
+        }
+
+        authData = signInData;
+        needsEmailConfirmation = false;
+      } else {
+        setError(formatAuthError(signUpError));
+        setUploadStatus('');
+        setSubmitting(false);
+        return;
+      }
     }
 
-    const userId = data?.user?.id || null;
-    let activeSession = data?.session || null;
+    const userId = authData?.user?.id || null;
+    let activeSession = authData?.session || null;
     if (!activeSession && userId) {
       const { data: sessionData } = await supabase.auth.getSession();
       activeSession = sessionData?.session || null;
