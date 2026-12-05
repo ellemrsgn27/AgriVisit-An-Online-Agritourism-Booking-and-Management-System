@@ -12692,3 +12692,98 @@ button.agri-time__option.is-selected {
     padding: 8px 2px 12px;
   }
 }
+
+/* Hero text contrast & dark-glass Featured Farm card across light and dark themes */
+.home-hero .home-hero__media {
+  z-index: 0;
+  pointer-events: none;
+}
+
+.home-hero::before {
+  z-index: 1;
+  pointer-events: none;
+}
+
+.home-hero .home-hero__copy {
+  position: relative;
+  z-index: 2;
+}
+
+.home-hero .home-hero__heading {
+  color: #FAF8F3;
+}
+
+.home-hero .home-hero__description {
+  color: #F6F2EA;
+}
+
+.home-hero .home-proof__title {
+  color: #FFFFFF;
+}
+
+.home-hero .home-proof__note {
+  color: rgba(246, 242, 234, 0.88);
+}
+
+.home-hero > .home-hero__label,
+.hero-featured-card,
+[data-theme="dark"] .home-hero > .home-hero__label,
+[data-theme="dark"] .hero-featured-card {
+  background: rgba(15, 35, 25, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #F6F2EA;
+  box-shadow: 0 14px 32px rgba(17, 29, 23, 0.28);
+}
+
+.home-hero > .home-hero__label .home-hero__label-kicker,
+.hero-featured-card .home-hero__label-kicker {
+  color: #F4A261;
+}
+
+.home-hero > .home-hero__label .home-hero__label-name,
+.hero-featured-card .home-hero__label-name {
+  color: #F6F2EA;
+}
+
+.home-hero > .home-hero__label .home-hero__label-place,
+.hero-featured-card .home-hero__label-place {
+  color: rgba(246, 242, 234, 0.82);
+}
+
+.home-hero > .home-hero__label .home-hero__label-link,
+.hero-featured-card .home-hero__label-link {
+  color: #8AD3AB;
+}
+
+@media (max-width: 768px) {
+  .home-hero__watermark {
+    display: none;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .home-hero::before {
+    background: linear-gradient(
+      180deg,
+      rgba(17, 29, 23, 0.92) 0%,
+      rgba(17, 29, 23, 0.78) 55%,
+      rgba(17, 29, 23, 0.9) 100%
+    );
+  }
+
+  .home-hero > .home-hero__label,
+  .hero-featured-card {
+    position: static;
+    z-index: 2;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    width: 100%;
+    max-width: none;
+    margin-top: 4px;
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+}

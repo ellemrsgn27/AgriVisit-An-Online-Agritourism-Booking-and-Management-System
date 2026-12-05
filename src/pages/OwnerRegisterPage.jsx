@@ -13,6 +13,7 @@ import {
   saveOwnerFarm,
   savePendingOwnerFarmDraft,
 } from '../lib/owner.js';
+import { parseCoordinates } from '../lib/catalog.js';
 import { supabase } from '../lib/supabase.js';
 import {
   formatFileSize,
@@ -163,6 +164,8 @@ export default function OwnerRegisterPage() {
       return;
     }
 
+    const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
+    const { latitude, longitude } = parseCoordinates(farmPin.trim(), farmProvince);
     const farmDraftPayload = {
       name: farmName.trim(),
       intro:
@@ -187,12 +190,20 @@ export default function OwnerRegisterPage() {
       password,
       role: 'owner',
       metadata: {
+        full_name: fullName,
         farm_name: farmDraftPayload.name,
+        city: farmDraftPayload.city,
         farm_city: farmDraftPayload.city,
+        province: farmDraftPayload.province,
         farm_province: farmDraftPayload.province,
+        address: farmDraftPayload.address,
         farm_address: farmDraftPayload.address,
-        farm_pin: farmDraftPayload.pin,
+        tagline: farmDraftPayload.intro,
+        description: farmDraftPayload.intro,
         farm_intro: farmDraftPayload.intro,
+        farm_pin: farmDraftPayload.pin,
+        latitude,
+        longitude,
       },
     });
 

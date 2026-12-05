@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { readPendingOwnerFarmDraft } from '../lib/owner.js';
 import '../register.css';
 
 export default function PendingApprovalPage() {
@@ -26,10 +27,20 @@ export default function PendingApprovalPage() {
       ? `${submitted.firstName} ${submitted.lastName}`.trim()
       : 'Farm owner';
   const ownerEmail = account?.email || submitted?.email || user?.email || '';
-  const farmTitle = submitted?.farmName || 'Farm owner account';
+  const savedDraft = readPendingOwnerFarmDraft(ownerEmail);
+  const meta = user?.user_metadata || {};
+  const farmTitle =
+    submitted?.farmName ||
+    savedDraft?.name ||
+    meta.farm_name ||
+    'Farm owner account';
+  const resolvedCity =
+    submitted?.farmCity || savedDraft?.city || meta.farm_city || meta.city || '';
+  const resolvedProvince =
+    submitted?.farmProvince || savedDraft?.province || meta.farm_province || meta.province || '';
   const farmLocation =
-    submitted?.farmCity || submitted?.farmProvince
-      ? [submitted.farmCity, submitted.farmProvince].filter(Boolean).join(', ')
+    resolvedCity || resolvedProvince
+      ? [resolvedCity, resolvedProvince].filter(Boolean).join(', ')
       : 'Pending farm verification';
   const submittedDate = account?.created_at
     ? new Date(account.created_at).toLocaleDateString('en-PH', {

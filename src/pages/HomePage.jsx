@@ -116,6 +116,11 @@ export default function HomePage() {
   }, [farms]);
 
   const featuredFarm = farms[0] || null;
+  const rawHeroPhoto = featuredFarm?.photo || '';
+  const heroPhoto =
+    rawHeroPhoto && !rawHeroPhoto.toLowerCase().includes('agrivisit.jpg')
+      ? rawHeroPhoto
+      : '/images/story/farm-landscape.jpg';
 
   const visible = useMemo(() => {
     const filtered = experiences.filter(
@@ -174,7 +179,7 @@ export default function HomePage() {
           </div>
           <div className="home-hero__media">
             <img
-              src={featuredFarm?.photo || '/images/story/farm-landscape.jpg'}
+              src={heroPhoto}
               alt={
                 featuredFarm
                   ? `${featuredFarm.name} in ${featuredFarm.city}`
@@ -184,7 +189,7 @@ export default function HomePage() {
               height="475"
             />
           </div>
-          <div className="home-hero__label">
+          <div className="home-hero__label hero-featured-card">
             <p className="home-hero__label-kicker">FEATURED FARM</p>
             <p className="home-hero__label-name">
               {loading && !featuredFarm ? 'Loading featured farm…' : featuredFarm?.name || 'Verified local farms'}
