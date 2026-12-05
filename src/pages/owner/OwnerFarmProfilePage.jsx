@@ -177,7 +177,9 @@ export default function OwnerFarmProfilePage() {
       return;
     }
 
-    const { error: metaError } = await saveFarmVerificationMetadata(farm.id, [uploadedDoc]);
+    const { error: metaError } = await saveFarmVerificationMetadata(farm.id, [uploadedDoc], {
+      ownerId: account.id,
+    });
     if (metaError) {
       setDocError(metaError.message || 'Document uploaded, but could not save metadata.');
       setUploadingDocType('');

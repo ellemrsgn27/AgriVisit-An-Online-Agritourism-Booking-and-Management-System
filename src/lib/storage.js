@@ -120,7 +120,7 @@ async function uploadToBucket({ bucket, file, folder, prefix, validator }) {
   const path = buildStoragePath(folder, prefix, file);
   const { data, error } = await supabase.storage.from(bucket).upload(path, file, {
     cacheControl: '3600',
-    upsert: false,
+    upsert: true,
     contentType: file.type || undefined,
   });
 
@@ -280,7 +280,11 @@ export async function fetchFarmVerificationMetadata(farmId) {
   }
 }
 
-export async function saveFarmVerificationMetadata(farmId, newDocs = [], { merge = true } = {}) {
+export async function saveFarmVerificationMetadata(
+  farmId,
+  newDocs = [],
+  { ownerId = null, merge = true } = {}
+) {
   if (!farmId) return { data: [], error: null };
   const normalizedIncoming = (Array.isArray(newDocs) ? newDocs : [])
     .map(normalizeStoredDocumentEntry)
@@ -301,7 +305,7 @@ export async function saveFarmVerificationMetadata(farmId, newDocs = [], { merge
   }
 
   try {
-    const { error } = await supabase
+    let query = supabase
       .from('farms')
       .update({
         verification_documents: combined.map((doc) => ({
@@ -315,6 +319,12 @@ export async function saveFarmVerificationMetadata(farmId, newDocs = [], { merge
         })),
       })
       .eq('id', farmId);
+
+    if (ownerId) {
+      query = query.eq('owner_id', ownerId);
+    }
+
+    const { error } = await query;
 
     if (error) {
       const msg = String(error.message || '').toLowerCase();

@@ -302,6 +302,7 @@ export default function OwnerRegisterPage() {
 
       const uploadedMetaDocs = [permitRes.data, idRes.data].filter(Boolean);
       const { error: metaError } = await saveFarmVerificationMetadata(farmId, uploadedMetaDocs, {
+        ownerId: userId,
         merge: false,
       });
       if (metaError) {
