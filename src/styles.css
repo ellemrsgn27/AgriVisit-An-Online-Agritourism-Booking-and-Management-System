@@ -12894,4 +12894,51 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   font-weight: 500;
 }
 
+/* Admin verification document preview card layout & uniform actions */
+.admin .admin-doc-preview__head,
+.admin-doc-preview__head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.admin .admin-doc-preview__title,
+.admin-doc-preview__title {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-ink);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.admin .admin-doc-preview__actions,
+.admin-doc-preview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.admin .admin-doc-preview__actions .admin-button,
+.admin-doc-preview__actions .admin-button,
+.admin-doc-preview__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  height: auto;
+  padding: 8px 14px;
+  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.2;
+  flex: 0 0 auto;
+}
+
+
 

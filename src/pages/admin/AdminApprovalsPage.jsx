@@ -574,13 +574,13 @@ export default function AdminApprovalsPage() {
 
                     {previewDoc && (
                       <div className="admin-doc-preview">
-                        <div className="admin-panel__head">
-                          <strong>
+                        <div className="admin-doc-preview__head">
+                          <strong className="admin-doc-preview__title">
                             {previewDoc.label}: {previewDoc.name}
                           </strong>
-                          <div className="admin-actions">
+                          <div className="admin-doc-preview__actions">
                             <a
-                              className="admin-button"
+                              className="admin-button admin-doc-preview__btn"
                               href={previewDoc.signedUrl}
                               target="_blank"
                               rel="noopener noreferrer"
@@ -588,7 +588,7 @@ export default function AdminApprovalsPage() {
                               Open in new tab
                             </a>
                             <button
-                              className="admin-button"
+                              className="admin-button admin-doc-preview__btn"
                               type="button"
                               onClick={() => setPreviewDoc(null)}
                             >
