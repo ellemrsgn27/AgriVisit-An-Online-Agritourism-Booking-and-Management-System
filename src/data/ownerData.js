@@ -6,9 +6,9 @@ export const farm = {
   owner: 'Maya Santos',
   status: 'Farm approved',
   experiences: [
-    { id: 'orchard-walk', name: 'Orchard walk & calamansi picking', category: 'Fruit picking', duration: '2 hours', price: 650, guests: 12, slotsLeft: 8, time: 'Sat 9:00 AM', status: 'published', image: '/images/story/farm-landscape.jpg' },
-    { id: 'breakfast', name: 'Farm-to-table breakfast', category: 'Farm-to-table', duration: '90 minutes', price: 420, guests: 10, slotsLeft: 5, time: 'Sun 7:30 AM', status: 'published', image: '/images/story/farm-growers.jpg' },
-    { id: 'herb-workshop', name: 'Seedling workshop for families', category: 'Workshops', duration: '2 hours', price: 450, guests: 12, slotsLeft: null, time: 'No schedule yet', status: 'draft', image: '/images/story/farm-landscape.jpg' },
+    { id: 'orchard-walk', name: 'Orchard walk & calamansi picking', category: 'Fruit picking', duration: '2 hours', price: 650, guests: 12, slotsLeft: 8, time: 'Sat 9:00 AM', status: 'published', image: 'https://images.unsplash.com/photo-1710425923077-1a7120a69eaa?auto=format&fit=crop&w=1200&q=80' },
+    { id: 'breakfast', name: 'Farm-to-table breakfast', category: 'Farm-to-table', duration: '90 minutes', price: 420, guests: 10, slotsLeft: 5, time: 'Sun 7:30 AM', status: 'published', image: 'https://images.unsplash.com/photo-1738034950582-271276c5af7d?auto=format&fit=crop&w=1200&q=80' },
+    { id: 'herb-workshop', name: 'Seedling workshop for families', category: 'Workshops', duration: '2 hours', price: 450, guests: 12, slotsLeft: null, time: 'No schedule yet', status: 'draft', image: 'https://images.unsplash.com/photo-1615053835734-7752878e939e?auto=format&fit=crop&w=1200&q=80' },
   ],
 };
 

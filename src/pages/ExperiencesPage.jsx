@@ -9,6 +9,7 @@ import {
   formatFarmLocation,
   getCategoryIcon,
 } from '../lib/catalog.js';
+import { FALLBACK_EXPERIENCE_PHOTO, handleImageFallbackError } from '../lib/media.js';
 
 const sortOptions = [
   { value: 'recommended', label: 'Recommended' },
@@ -184,6 +185,7 @@ export default function ExperiencesPage() {
                   width="360"
                   height="220"
                   loading="lazy"
+                  onError={(event) => handleImageFallbackError(event, FALLBACK_EXPERIENCE_PHOTO)}
                 />
                 <div className="experience-card__body">
                   <p className="experience-card__category">

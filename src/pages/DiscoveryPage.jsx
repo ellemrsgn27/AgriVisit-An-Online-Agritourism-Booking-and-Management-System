@@ -16,6 +16,7 @@ import {
 } from '../lib/catalog.js';
 import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
 import { fetchFarmRatingSummaries } from '../lib/reviews.js';
+import { handleImageFallbackError } from '../lib/media.js';
 
 const sortOptions = [
   { value: 'recommended', label: 'Recommended' },
@@ -539,6 +540,7 @@ export default function DiscoveryPage() {
                           loading="lazy"
                           width="180"
                           height="151"
+                          onError={handleImageFallbackError}
                         />
                       </button>
                       <div className="farm-result-information">

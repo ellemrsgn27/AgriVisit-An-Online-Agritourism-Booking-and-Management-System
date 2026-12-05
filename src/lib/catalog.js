@@ -1,7 +1,6 @@
 import { supabase } from './supabase.js';
 import { PROVINCE_COORDINATES } from '../data/philippines.js';
-
-const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
+import { resolveExperiencePhoto, resolveFarmPhoto } from './media.js';
 
 const WEEKDAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -313,7 +312,12 @@ function normalizeExperience(exp, farmFallback = null) {
     price: Number(exp.price_per_guest ?? 0),
     priceLabel: formatPeso(exp.price_per_guest),
     maxGuests: Number(exp.max_guests ?? 0),
-    photo: exp.photo_url || farm?.main_photo_url || FALLBACK_PHOTO,
+    photo: resolveExperiencePhoto({
+      name: exp.name,
+      id: exp.id,
+      categoryName,
+      photoUrl: exp.photo_url,
+    }),
     status: exp.status,
     slots: openSlots,
     availableSlots,
@@ -367,7 +371,11 @@ function normalizeFarm(row) {
     province: row.province || '',
     address: row.address || '',
     pin: row.pin || '',
-    photo: row.main_photo_url || primaryExperience?.photo || FALLBACK_PHOTO,
+    photo: resolveFarmPhoto({
+      name: row.name,
+      id: row.id,
+      mainPhotoUrl: row.main_photo_url,
+    }),
     status: row.status,
     approvedAt: row.approved_at,
     createdAt: row.created_at,

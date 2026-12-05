@@ -26,6 +26,7 @@ import {
   validateDocumentFile,
   validateImageFile,
 } from '../lib/storage.js';
+import { resolveFarmPhoto } from '../lib/media.js';
 import '../register.css';
 
 export default function OwnerRegisterPage() {
@@ -192,7 +193,7 @@ export default function OwnerRegisterPage() {
         province: normalizedProvince,
         address: farmAddress.trim(),
         pin: farmPin.trim(),
-        mainPhotoUrl: '/images/story/farm-landscape.jpg',
+        mainPhotoUrl: resolveFarmPhoto({ name: farmName.trim() }),
       };
 
       savePendingOwnerFarmDraft(email, farmDraftPayload);
@@ -222,6 +223,7 @@ export default function OwnerRegisterPage() {
           description: farmDraftPayload.intro,
           farm_intro: farmDraftPayload.intro,
           farm_pin: farmDraftPayload.pin,
+          farm_photo_url: farmDraftPayload.mainPhotoUrl,
           latitude,
           longitude,
         },

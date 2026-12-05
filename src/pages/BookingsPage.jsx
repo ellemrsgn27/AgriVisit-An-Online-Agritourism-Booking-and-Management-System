@@ -12,6 +12,7 @@ import {
   fetchTouristBookings,
 } from '../lib/bookings.js';
 import { fetchTouristReviews, submitTouristReview } from '../lib/reviews.js';
+import { FALLBACK_EXPERIENCE_PHOTO, handleImageFallbackError } from '../lib/media.js';
 
 const TABS = [
   { id: 'all', label: 'All bookings' },
@@ -903,7 +904,12 @@ export default function BookingsPage() {
                     onClick={() => setSelectedId(booking.id)}
                     aria-pressed={selected?.id === booking.id}
                   >
-                    <img className="booking-list-card__photo" src={booking.photo} alt="" />
+                    <img
+                      className="booking-list-card__photo"
+                      src={booking.photo}
+                      alt=""
+                      onError={(event) => handleImageFallbackError(event, FALLBACK_EXPERIENCE_PHOTO)}
+                    />
                     <span className="booking-list-card__content">
                       <span className="booking-list-card__top">
                         <span className={`booking-status booking-status--${booking.statusClass}`}>

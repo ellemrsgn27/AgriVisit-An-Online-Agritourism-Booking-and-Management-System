@@ -12,8 +12,7 @@ import {
   fetchFarmVerificationMetadata,
   listSubmittedFarmDocuments,
 } from './storage.js';
-
-const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
+import { resolveExperiencePhoto, resolveFarmPhoto } from './media.js';
 
 export const ACCOUNT_STATUSES = ['active', 'pending', 'suspended'];
 
@@ -165,7 +164,11 @@ export async function fetchAdminApprovalQueue() {
         province: row.province || '',
         address: row.address || '',
         pin: row.pin || '',
-        mainPhotoUrl: row.main_photo_url || FALLBACK_PHOTO,
+        mainPhotoUrl: resolveFarmPhoto({
+          name: row.name,
+          id: row.id,
+          mainPhotoUrl: row.main_photo_url,
+        }),
         status: row.status,
         rejectionNote: row.rejection_note || '',
         approvedAt: row.approved_at,
@@ -319,7 +322,11 @@ export async function fetchAdminWorkspace() {
         province: row.province || '',
         address: row.address || '',
         pin: row.pin || '',
-        mainPhotoUrl: row.main_photo_url || FALLBACK_PHOTO,
+        mainPhotoUrl: resolveFarmPhoto({
+          name: row.name,
+          id: row.id,
+          mainPhotoUrl: row.main_photo_url,
+        }),
         status: row.status,
         rejectionNote: row.rejection_note || '',
         approvedAt: row.approved_at,
@@ -350,7 +357,12 @@ export async function fetchAdminWorkspace() {
       pricePerGuest: Number(row.price_per_guest ?? 0),
       priceLabel: formatPeso(row.price_per_guest),
       maxGuests: Number(row.max_guests ?? 0),
-      photoUrl: row.photo_url || farm?.mainPhotoUrl || FALLBACK_PHOTO,
+      photoUrl: resolveExperiencePhoto({
+        name: row.name,
+        id: row.id,
+        categoryName,
+        photoUrl: row.photo_url,
+      }),
       status: row.status,
     };
   });
@@ -533,7 +545,7 @@ export async function approveOwnerAccount(owner) {
           province: 'Batangas',
           address: 'Pending verification address',
           pin: null,
-          main_photo_url: FALLBACK_PHOTO,
+          main_photo_url: resolveFarmPhoto({ name: `${ownerLabel} Farm`, id: owner.id }),
           status: 'pending',
           approved_at: null,
           approved_by: null,

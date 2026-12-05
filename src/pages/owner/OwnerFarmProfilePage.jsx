@@ -22,6 +22,7 @@ import {
   normalizeDocumentCategory,
   validateDocumentFile,
 } from '../../lib/storage.js';
+import { handleImageFallbackError, resolveFarmPhoto } from '../../lib/media.js';
 
 const EMPTY_FORM = {
   name: '',
@@ -30,7 +31,7 @@ const EMPTY_FORM = {
   province: 'Batangas',
   address: '',
   pin: '',
-  mainPhotoUrl: '/images/story/farm-landscape.jpg',
+  mainPhotoUrl: '',
 };
 
 const FARM_STATUS_LABELS = {
@@ -82,7 +83,11 @@ export default function OwnerFarmProfilePage() {
         province: loadedFarm.province || 'Batangas',
         address: loadedFarm.address || '',
         pin: loadedFarm.pin || '',
-        mainPhotoUrl: loadedFarm.mainPhotoUrl || '/images/story/farm-landscape.jpg',
+        mainPhotoUrl: resolveFarmPhoto({
+          name: loadedFarm.name,
+          id: loadedFarm.id,
+          mainPhotoUrl: loadedFarm.mainPhotoUrl,
+        }),
       });
     } else {
       setForm(EMPTY_FORM);
@@ -336,7 +341,11 @@ export default function OwnerFarmProfilePage() {
       province: updatedFarm.province || 'Batangas',
       address: updatedFarm.address || '',
       pin: updatedFarm.pin || '',
-      mainPhotoUrl: updatedFarm.main_photo_url || '/images/story/farm-landscape.jpg',
+      mainPhotoUrl: resolveFarmPhoto({
+        name: updatedFarm.name,
+        id: updatedFarm.id,
+        mainPhotoUrl: updatedFarm.main_photo_url,
+      }),
       status: updatedFarm.status,
       rejectionNote: updatedFarm.rejection_note || '',
       approvedAt: updatedFarm.approved_at,
@@ -727,8 +736,9 @@ export default function OwnerFarmProfilePage() {
               <div className="farm-photo-gallery">
                 <div className="farm-photo-preview">
                   <img
-                    src={form.mainPhotoUrl || '/images/story/farm-landscape.jpg'}
+                    src={form.mainPhotoUrl || resolveFarmPhoto({ name: form.name })}
                     alt={form.name ? `${form.name} main photo` : 'Farm main photo preview'}
+                    onError={handleImageFallbackError}
                   />
                   <span>Main photo</span>
                 </div>
@@ -742,7 +752,7 @@ export default function OwnerFarmProfilePage() {
                     className="input__control"
                     id="fp-photo"
                     type="text"
-                    placeholder="/images/story/farm-landscape.jpg"
+                    placeholder="https://images.unsplash.com/..."
                     value={form.mainPhotoUrl}
                     onChange={(event) => updateField('mainPhotoUrl', event.target.value)}
                     disabled={saving}

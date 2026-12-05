@@ -21,6 +21,11 @@ import {
   validateImageFile,
 } from '../../lib/storage.js';
 import { draftExperienceListing } from '../../services/aviService.js';
+import {
+  FALLBACK_EXPERIENCE_PHOTO,
+  handleImageFallbackError,
+  resolveExperiencePhoto,
+} from '../../lib/media.js';
 
 const EMPTY_DRAFT = {
   id: null,
@@ -29,7 +34,7 @@ const EMPTY_DRAFT = {
   durationMinutes: '90',
   pricePerGuest: '',
   maxGuests: '12',
-  photoUrl: '/images/story/farm-landscape.jpg',
+  photoUrl: '',
   status: 'draft',
   description: '',
 };
@@ -175,7 +180,9 @@ export default function OwnerExperiencesPage() {
     setDraft({
       ...EMPTY_DRAFT,
       categoryId: categories[0]?.id || '',
-      photoUrl: farm?.mainPhotoUrl || '/images/story/farm-landscape.jpg',
+      photoUrl: resolveExperiencePhoto({
+        name: farm?.name ? `${farm.name}-new-${experiences.length + 1}` : `new-experience-${experiences.length + 1}`,
+      }),
     });
     setPhotoFile(null);
     setPhotoPreview('');
@@ -194,7 +201,12 @@ export default function OwnerExperiencesPage() {
       durationMinutes: String(experience.durationMinutes || 90),
       pricePerGuest: String(experience.pricePerGuest ?? ''),
       maxGuests: String(experience.maxGuests || 12),
-      photoUrl: experience.photoUrl || farm?.mainPhotoUrl || '/images/story/farm-landscape.jpg',
+      photoUrl: resolveExperiencePhoto({
+        name: experience.name,
+        id: experience.id,
+        categoryName: experience.categoryName,
+        photoUrl: experience.photoUrl,
+      }),
       status: experience.status || 'draft',
       description: experience.description || '',
     });
@@ -562,7 +574,14 @@ export default function OwnerExperiencesPage() {
                   key={experience.id}
                   className={`experience-admin-row${isSelected ? ' is-selected' : ''}`}
                 >
-                  <img src={experience.photoUrl} alt="" width="96" height="72" loading="lazy" />
+                  <img
+                    src={experience.photoUrl}
+                    alt=""
+                    width="96"
+                    height="72"
+                    loading="lazy"
+                    onError={(event) => handleImageFallbackError(event, FALLBACK_EXPERIENCE_PHOTO)}
+                  />
                   <div className="experience-admin-row__body">
                     <p className="experience-admin-row__title">{experience.name}</p>
                     <p className="experience-admin-row__meta">
@@ -1035,7 +1054,7 @@ export default function OwnerExperiencesPage() {
                       onChange={(event) =>
                         setDraft((current) => ({ ...current, photoUrl: event.target.value }))
                       }
-                      placeholder="/images/story/farm-landscape.jpg"
+                      placeholder="https://images.unsplash.com/..."
                       disabled={savingExperience}
                     />
                   </div>
@@ -1048,8 +1067,15 @@ export default function OwnerExperiencesPage() {
                   <div className="upload-preview-row">
                     <img
                       className="upload-preview-row__thumb"
-                      src={photoPreview || draft.photoUrl || '/images/story/farm-landscape.jpg'}
+                      src={
+                        photoPreview ||
+                        draft.photoUrl ||
+                        resolveExperiencePhoto({ name: draft.name })
+                      }
                       alt={draft.name ? `${draft.name} preview` : 'Experience photo preview'}
+                      onError={(event) =>
+                        handleImageFallbackError(event, FALLBACK_EXPERIENCE_PHOTO)
+                      }
                     />
                     <div className="upload-preview-row__meta">
                       <input

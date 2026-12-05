@@ -1,7 +1,6 @@
 import { supabase } from './supabase.js';
 import { formatPeso, formatSlotDate, formatTime } from './catalog.js';
-
-const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
+import { resolveExperiencePhoto } from './media.js';
 
 export const BOOKING_FEE = 100;
 
@@ -213,7 +212,11 @@ function normalizeBookingRow(row) {
     farmAddress: farm.address || '',
     experienceId: row.experience_id || experience.id || null,
     experienceName: experience.name || 'Farm experience',
-    photo: experience.photo_url || farm.main_photo_url || FALLBACK_PHOTO,
+    photo: resolveExperiencePhoto({
+      name: experience.name,
+      id: experience.id || row.experience_id,
+      photoUrl: experience.photo_url,
+    }),
     slotId: row.slot_id,
     slotDate: slot?.slot_date || null,
     slotStartsAt: slot?.starts_at || null,

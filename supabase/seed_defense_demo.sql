@@ -195,7 +195,7 @@ begin
       v_owner_maya_id, 'Hiraya Family Farm',
       'Family-run calamansi orchard and heritage cacao garden nestled in the cool uplands of Lipa.',
       'Lipa, Batangas', 'Batangas', 'Sitio Maligaya, Brgy. Talisay, Lipa City',
-      '13.9411° N, 121.1639° E', '/images/story/farm-landscape.jpg',
+      '13.9411° N, 121.1639° E', 'https://images.unsplash.com/photo-1795286822112-a17385ad8871?auto=format&fit=crop&w=1200&q=80',
       'approved', now() - interval '30 days', v_admin_id
     )
     returning id into v_hiraya_id;
@@ -218,7 +218,7 @@ begin
       v_owner_mateo_id, 'Luntian Grove',
       'Highland specialty coffee estate and mist-covered pine sanctuary overlooking Taal Ridge.',
       'Silang, Cavite', 'Cavite', 'Purok 4, Brgy. Bucal, Silang',
-      '14.2306° N, 120.9744° E', '/images/story/farm-growers.jpg',
+      '14.2306° N, 120.9744° E', 'https://images.unsplash.com/photo-1762686852371-763b689910b2?auto=format&fit=crop&w=1200&q=80',
       'approved', now() - interval '22 days', v_admin_id
     )
     returning id into v_luntian_id;
@@ -253,7 +253,7 @@ begin
       v_owner_bukid_id, 'Bukid & Bloom',
       'Organic edible flower terraces and lakeside herb kitchen at the foothills of Mount Makiling.',
       'Los Baños, Laguna', 'Laguna', 'Km. 63, Brgy. Putho-Tuntungin, Los Baños',
-      '14.1658° N, 121.2414° E', '/AgriVisit.jpg',
+      '14.1658° N, 121.2414° E', 'https://images.unsplash.com/photo-1696777654525-4d7329e4cc17?auto=format&fit=crop&w=1200&q=80',
       'approved', now() - interval '15 days', v_admin_id
     )
     returning id into v_bukid_id;
@@ -276,7 +276,7 @@ begin
       v_owner_amihan_id, 'Amihan Cacao & Mango Estate',
       'Single-origin criollo cacao fermentary and heritage carabao mango grove nestled along Padre Garcia foothills.',
       'Padre Garcia, Batangas', 'Batangas', 'Sitio Malaking Parang, Brgy. Banaba, Padre Garcia',
-      '13.8803° N, 121.2133° E', '/images/story/farm-landscape.jpg',
+      '13.8803° N, 121.2133° E', 'https://images.unsplash.com/photo-1781673232370-ece15536d3d3?auto=format&fit=crop&w=1200&q=80',
       'pending', now() - interval '18 hours'
     )
     returning id into v_amihan_id;
@@ -293,7 +293,7 @@ begin
       v_owner_tala_id, 'Tala Highland Apiaries',
       'Stingless bee sanctuary, raw wildflower honey tasting deck, and upland pollinator meadow in Alfonso.',
       'Alfonso, Cavite', 'Cavite', 'Purok 2, Brgy. Buck Estate, Alfonso',
-      '14.1394° N, 120.8550° E', '/images/admin/countryside.jpg',
+      '14.1394° N, 120.8550° E', 'https://images.unsplash.com/photo-1777136329498-e309891f5b61?auto=format&fit=crop&w=1200&q=80',
       'pending', now() - interval '6 hours'
     )
     returning id into v_tala_id;
@@ -314,7 +314,7 @@ begin
     values (
       v_hiraya_id, v_cat_picking, 'Orchard walk & calamansi picking',
       'Guided morning walk through heirloom citrus groves with a 2kg harvest basket and fresh honey-calamansi refresher.',
-      90, 650.00, 15, '/images/story/farm-landscape.jpg', 'published'
+      90, 650.00, 15, 'https://images.unsplash.com/photo-1710425923077-1a7120a69eaa?auto=format&fit=crop&w=1200&q=80', 'published'
     )
     returning id into v_exp_hiraya_orchard;
   end if;
@@ -326,7 +326,7 @@ begin
     values (
       v_hiraya_id, v_cat_workshops, 'Tablea roasting & cacao craft',
       'Roast, crack, and stone-grind Batangas criollo cacao beans into traditional tablea discs to take home.',
-      120, 850.00, 12, '/images/story/farm-growers.jpg', 'published'
+      120, 850.00, 12, 'https://images.unsplash.com/photo-1781453641893-e1f7e08f152a?auto=format&fit=crop&w=1200&q=80', 'published'
     )
     returning id into v_exp_hiraya_tablea;
   end if;
@@ -338,7 +338,7 @@ begin
     values (
       v_luntian_id, v_cat_tours, 'Barako shade-grown coffee trail',
       'Walk under towering madre de cacao trees to learn selective cherry harvesting, wet-milling, and pour-over cupping.',
-      120, 720.00, 14, '/images/story/farm-growers.jpg', 'published'
+      120, 720.00, 14, 'https://images.unsplash.com/photo-1746623691149-daeff6c67335?auto=format&fit=crop&w=1200&q=80', 'published'
     )
     returning id into v_exp_luntian_coffee;
   end if;
@@ -350,7 +350,7 @@ begin
     values (
       v_luntian_id, v_cat_table, 'Highland harvest brunch table',
       'Four-course seasonal brunch harvested at dawn and served outdoors beneath the Silang pine canopy.',
-      150, 950.00, 10, '/AgriVisit.jpg', 'published'
+      150, 950.00, 10, 'https://images.unsplash.com/photo-1758810742561-9d8732eeecd9?auto=format&fit=crop&w=1200&q=80', 'published'
     )
     returning id into v_exp_luntian_brunch;
   end if;
@@ -362,7 +362,7 @@ begin
     values (
       v_bukid_id, v_cat_picking, 'Edible bloom & herb foraging',
       'Snip butterfly pea, nasturtium, and culinary herbs along terraced beds followed by botanical tea blending.',
-      90, 580.00, 16, '/AgriVisit.jpg', 'published'
+      90, 580.00, 16, 'https://images.unsplash.com/photo-1784800973189-f5007969c947?auto=format&fit=crop&w=1200&q=80', 'published'
     )
     returning id into v_exp_bukid_bloom;
   else
@@ -376,7 +376,7 @@ begin
     values (
       v_bukid_id, v_cat_workshops, 'Natural botanical dyeing workshop',
       'Extract indigo and marigold pigments from farm-grown flora to dye a raw organic cotton tote bag.',
-      150, 920.00, 10, '/images/story/farm-landscape.jpg', 'published'
+      150, 920.00, 10, 'https://images.unsplash.com/photo-1685540466252-8c21e7c37624?auto=format&fit=crop&w=1200&q=80', 'published'
     )
     returning id into v_exp_bukid_dyeing;
   else

@@ -21,8 +21,7 @@ import {
   uploadFarmDocument,
 } from './storage.js';
 import { PHILIPPINE_PROVINCES } from '../data/philippines.js';
-
-const FALLBACK_PHOTO = '/images/story/farm-landscape.jpg';
+import { resolveExperiencePhoto, resolveFarmPhoto } from './media.js';
 
 export const PROVINCES = PHILIPPINE_PROVINCES;
 
@@ -115,7 +114,7 @@ function sortSlots(slots) {
   });
 }
 
-function normalizeOwnerExperience(row, farmPhoto = FALLBACK_PHOTO) {
+function normalizeOwnerExperience(row) {
   const slots = sortSlots(
     (row.experience_slots || []).map((slot) => normalizeOwnerSlot(slot, row.name))
   );
@@ -138,7 +137,12 @@ function normalizeOwnerExperience(row, farmPhoto = FALLBACK_PHOTO) {
     pricePerGuest: Number(row.price_per_guest ?? 0),
     priceLabel: formatPeso(row.price_per_guest),
     maxGuests: Number(row.max_guests ?? 1),
-    photoUrl: row.photo_url || farmPhoto || FALLBACK_PHOTO,
+    photoUrl: resolveExperiencePhoto({
+      name: row.name,
+      id: row.id,
+      categoryName,
+      photoUrl: row.photo_url,
+    }),
     status: row.status || 'draft',
     slots,
     openSlots,
@@ -385,9 +389,7 @@ export async function fetchOwnerWorkspace(ownerId) {
 
   const rawOpeningDays = openingDaysRes.data || [];
   const openingDays = buildDefaultOpeningDays(rawOpeningDays);
-  const experiences = (experiencesRes.data || []).map((row) =>
-    normalizeOwnerExperience(row, farmRow.main_photo_url)
-  );
+  const experiences = (experiencesRes.data || []).map((row) => normalizeOwnerExperience(row));
   const slots = sortSlots(experiences.flatMap((experience) => experience.slots));
   const bookings = (bookingsRes.data || []).map(normalizeOwnerBooking);
   const payments = bookings.map((booking) => booking.payment).filter(Boolean);
@@ -402,7 +404,11 @@ export async function fetchOwnerWorkspace(ownerId) {
     province: farmRow.province || 'Batangas',
     address: farmRow.address || '',
     pin: farmRow.pin || '',
-    mainPhotoUrl: farmRow.main_photo_url || FALLBACK_PHOTO,
+    mainPhotoUrl: resolveFarmPhoto({
+      name: farmRow.name,
+      id: farmRow.id,
+      mainPhotoUrl: farmRow.main_photo_url,
+    }),
     status: farmRow.status,
     rejectionNote: farmRow.rejection_note || '',
     approvedAt: farmRow.approved_at,
@@ -797,7 +803,10 @@ export function savePendingOwnerFarmDraft(email, payload) {
         province: String(payload?.province || 'Batangas').trim() || 'Batangas',
         address: String(payload?.address || '').trim(),
         pin: String(payload?.pin || '').trim(),
-        mainPhotoUrl: String(payload?.mainPhotoUrl || '').trim() || FALLBACK_PHOTO,
+        mainPhotoUrl: resolveFarmPhoto({
+          name: String(payload?.name || '').trim(),
+          mainPhotoUrl: String(payload?.mainPhotoUrl || '').trim(),
+        }),
         savedAt: new Date().toISOString(),
       })
     );
@@ -885,7 +894,11 @@ export async function ensureOwnerFarmSynced(user, account) {
         meta.farm_intro ||
         (farmName ? `${farmName} in ${farmCity || farmProvince}, ${farmProvince}` : '')
     ).trim();
-    const mainPhotoUrl = String(draft?.mainPhotoUrl || meta.farm_photo_url || FALLBACK_PHOTO).trim();
+    const mainPhotoUrl = resolveFarmPhoto({
+      name: farmName,
+      id: ownerId,
+      mainPhotoUrl: String(draft?.mainPhotoUrl || meta.farm_photo_url || '').trim(),
+    });
 
     if (farmName && farmCity && farmAddress) {
       const { data: savedData, error: saveError } = await saveOwnerFarm(

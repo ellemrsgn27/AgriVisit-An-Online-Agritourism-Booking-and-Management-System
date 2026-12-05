@@ -12,6 +12,12 @@ import {
   formatFarmLocation,
   getCategoryIcon,
 } from '../lib/catalog.js';
+import {
+  FALLBACK_EXPERIENCE_PHOTO,
+  FALLBACK_FARM_PHOTO,
+  handleImageFallbackError,
+  resolveFarmPhoto,
+} from '../lib/media.js';
 
 export default function HomePage() {
   const navigate = useNavigate();
@@ -116,11 +122,13 @@ export default function HomePage() {
   }, [farms]);
 
   const featuredFarm = farms[0] || null;
-  const rawHeroPhoto = featuredFarm?.photo || '';
-  const heroPhoto =
-    rawHeroPhoto && !rawHeroPhoto.toLowerCase().includes('agrivisit.jpg')
-      ? rawHeroPhoto
-      : '/images/story/farm-landscape.jpg';
+  const heroPhoto = featuredFarm
+    ? resolveFarmPhoto({
+        name: featuredFarm.name,
+        id: featuredFarm.id,
+        mainPhotoUrl: featuredFarm.photo,
+      })
+    : resolveFarmPhoto({ name: 'Hiraya Family Farm' });
 
   const visible = useMemo(() => {
     const filtered = experiences.filter(
@@ -187,6 +195,7 @@ export default function HomePage() {
               }
               width="715"
               height="475"
+              onError={(event) => handleImageFallbackError(event, FALLBACK_FARM_PHOTO)}
             />
           </div>
           <div className="home-hero__label hero-featured-card">
@@ -328,6 +337,7 @@ export default function HomePage() {
                       width="520"
                       height="300"
                       loading="lazy"
+                      onError={(event) => handleImageFallbackError(event, FALLBACK_EXPERIENCE_PHOTO)}
                     />
                     <span className="experience-card__tag">{item.categoryLabel}</span>
                     <button

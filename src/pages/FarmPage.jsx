@@ -5,6 +5,7 @@ import Icon from '../components/Icon.jsx';
 import FarmLocationMap from '../components/FarmLocationMap.jsx';
 import { fetchFarmDetail } from '../lib/catalog.js';
 import { fetchFarmReviews } from '../lib/reviews.js';
+import { handleImageFallbackError } from '../lib/media.js';
 
 const EMPTY_REVIEWS = {
   reviews: [],
@@ -134,6 +135,7 @@ export default function FarmPage() {
                 alt={`${farm.name} in ${farm.city}`}
                 width="760"
                 height="420"
+                onError={handleImageFallbackError}
               />
               <div className="farm-hero__summary">
                 <p className="farm-hero__tags">
