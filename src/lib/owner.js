@@ -12,6 +12,9 @@ import { getPaymentMethodLabel } from './bookings.js';
 import {
   createDocumentSignedUrl,
   FARM_DOCUMENTS_BUCKET,
+  fetchFarmVerificationMetadata,
+  listSubmittedFarmDocuments,
+  normalizeDocumentCategory,
   removeFarmVerificationMetadata,
   saveFarmVerificationMetadata,
   uploadFarmDocument,
@@ -671,6 +674,27 @@ export async function uploadVerificationDocument({
       data: null,
       error: new Error('[auth] Sign in before uploading verification documents.'),
     };
+  }
+
+  const targetCategory = normalizeDocumentCategory(docType);
+  if (farmId && (targetCategory === 'business_permit' || targetCategory === 'owner_id')) {
+    const storedDocuments = await fetchFarmVerificationMetadata(farmId);
+    const { data: existingDocs } = await listSubmittedFarmDocuments({
+      ownerId: activeOwnerId,
+      farmId,
+      storedDocuments,
+    });
+    const duplicate = (existingDocs || []).find(
+      (doc) => normalizeDocumentCategory(doc) === targetCategory
+    );
+    if (duplicate) {
+      return {
+        data: null,
+        error: new Error(
+          'Only 1 file is allowed per document type. Remove the existing file before uploading a new one.'
+        ),
+      };
+    }
   }
 
   const primaryFolder = farmId || activeOwnerId;

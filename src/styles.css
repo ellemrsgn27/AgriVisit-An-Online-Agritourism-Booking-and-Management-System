@@ -12886,3 +12886,12 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   }
 }
 
+.owner-doc-limit-note {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-brand);
+  font-weight: 500;
+}
+
+

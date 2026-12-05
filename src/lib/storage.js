@@ -233,12 +233,50 @@ export async function createDocumentSignedUrl(path, expiresInSeconds = 3600, opt
   };
 }
 
-function formatDocumentLabel(fileNameOrType = '') {
-  const lower = String(fileNameOrType).toLowerCase();
-  if (lower.includes('business-permit') || lower.includes('permit')) return 'Business permit';
-  if (lower.includes('owner-id') || lower.includes('owner_id') || lower.endsWith('id')) {
-    return 'Owner identification';
+export function normalizeDocumentCategory(docOrType) {
+  if (!docOrType) return 'other';
+  if (typeof docOrType === 'string') {
+    const lower = docOrType.toLowerCase();
+    if (
+      lower.includes('business-permit') ||
+      lower.includes('business_permit') ||
+      lower.includes('business permit') ||
+      lower.includes('permit')
+    ) {
+      return 'business_permit';
+    }
+    if (
+      lower.includes('owner-id') ||
+      lower.includes('owner_id') ||
+      lower.includes('owner identification') ||
+      /(?:^|[/\-_\s])owner[-_\s]?id(?:$|[\-.\s])/.test(lower) ||
+      lower.trim() === 'id'
+    ) {
+      return 'owner_id';
+    }
+    return 'other';
   }
+
+  const candidates = [
+    docOrType.type,
+    docOrType.label,
+    docOrType.path,
+    docOrType.name,
+  ].filter(Boolean);
+
+  for (const candidate of candidates) {
+    const resolved = normalizeDocumentCategory(String(candidate));
+    if (resolved !== 'other') {
+      return resolved;
+    }
+  }
+  return 'other';
+}
+
+function formatDocumentLabel(fileNameOrType = '') {
+  const category = normalizeDocumentCategory(fileNameOrType);
+  if (category === 'business_permit') return 'Business permit';
+  if (category === 'owner_id') return 'Owner identification';
   return 'Verification document';
 }
 

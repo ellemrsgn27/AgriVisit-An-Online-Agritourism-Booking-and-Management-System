@@ -18,6 +18,7 @@ import {
   fetchFarmVerificationMetadata,
   formatFileSize,
   listSubmittedFarmDocuments,
+  normalizeDocumentCategory,
   validateDocumentFile,
 } from '../../lib/storage.js';
 
@@ -165,6 +166,13 @@ export default function OwnerFarmProfilePage() {
     loadFarmDocuments(farm.id, account.id);
   }, [account?.id, farm?.id, loadFarmDocuments]);
 
+  const hasBusinessPermit = submittedDocs.some(
+    (doc) => normalizeDocumentCategory(doc) === 'business_permit'
+  );
+  const hasOwnerId = submittedDocs.some(
+    (doc) => normalizeDocumentCategory(doc) === 'owner_id'
+  );
+
   async function handleDocumentUpload(docType, event) {
     const file = event.target.files?.[0] || null;
     event.target.value = '';
@@ -172,6 +180,18 @@ export default function OwnerFarmProfilePage() {
 
     setDocError('');
     setDocNotice('');
+
+    const category = normalizeDocumentCategory(docType);
+    if (
+      (category === 'business_permit' && hasBusinessPermit) ||
+      (category === 'owner_id' && hasOwnerId)
+    ) {
+      setDocError(
+        'Only 1 file is allowed per document type. Remove the existing file before uploading a new one.'
+      );
+      return;
+    }
+
     const check = validateDocumentFile(file);
     if (!check.valid) {
       setDocError(check.error);
@@ -646,9 +666,15 @@ export default function OwnerFarmProfilePage() {
                         id="fp-doc-permit"
                         type="file"
                         accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                        disabled={Boolean(uploadingDocType) || saving}
+                        disabled={docsLoading || hasBusinessPermit || Boolean(uploadingDocType) || saving}
                         onChange={(event) => handleDocumentUpload('business-permit', event)}
                       />
+                      {hasBusinessPermit && (
+                        <p className="form-hint owner-doc-limit-note" role="status">
+                          Business permit uploaded (1/1) — remove the existing file above to replace
+                          it.
+                        </p>
+                      )}
                     </div>
                     <div className="form-field">
                       <label className="form-field__label" htmlFor="fp-doc-owner-id">
@@ -660,9 +686,14 @@ export default function OwnerFarmProfilePage() {
                         id="fp-doc-owner-id"
                         type="file"
                         accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-                        disabled={Boolean(uploadingDocType) || saving}
+                        disabled={docsLoading || hasOwnerId || Boolean(uploadingDocType) || saving}
                         onChange={(event) => handleDocumentUpload('owner-id', event)}
                       />
+                      {hasOwnerId && (
+                        <p className="form-hint owner-doc-limit-note" role="status">
+                          Owner ID uploaded (1/1) — remove the existing file above to replace it.
+                        </p>
+                      )}
                     </div>
                   </div>
                   <p className="form-hint">
