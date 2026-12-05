@@ -11,6 +11,12 @@ export function formatReviewDate(isoValue) {
   });
 }
 
+function isReviewVisible(row) {
+  if (!row) return false;
+  if (row.status === 'hidden' || row.is_visible === false) return false;
+  return true;
+}
+
 function normalizeReviewRow(row, reviewerNameMap = null) {
   const mappedName = reviewerNameMap?.get(row.id) || '';
   return {
@@ -21,6 +27,8 @@ function normalizeReviewRow(row, reviewerNameMap = null) {
     reviewerName: mappedName || 'Verified visitor',
     rating: Number(row.rating ?? 0),
     comment: row.comment || '',
+    isVisible: isReviewVisible(row),
+    status: isReviewVisible(row) ? 'published' : 'hidden',
     createdAt: row.created_at,
     dateLabel: formatReviewDate(row.created_at),
   };
@@ -64,7 +72,7 @@ export async function fetchFarmReviews(farmId) {
 
   const { data, error } = await supabase
     .from('reviews')
-    .select('id, booking_id, farm_id, tourist_id, rating, comment, created_at')
+    .select('*')
     .eq('farm_id', farmId)
     .order('created_at', { ascending: false });
 
@@ -72,7 +80,7 @@ export async function fetchFarmReviews(farmId) {
     return { data: null, error };
   }
 
-  const rows = data || [];
+  const rows = (data || []).filter(isReviewVisible);
   const reviewerNameMap = new Map();
 
   if (rows.length > 0) {
@@ -103,7 +111,7 @@ export async function fetchFarmReviews(farmId) {
 }
 
 export async function fetchFarmRatingSummaries(farmIds = null) {
-  let query = supabase.from('reviews').select('farm_id, rating');
+  let query = supabase.from('reviews').select('*');
 
   if (Array.isArray(farmIds) && farmIds.length > 0) {
     query = query.in('farm_id', farmIds);
@@ -116,7 +124,7 @@ export async function fetchFarmRatingSummaries(farmIds = null) {
   }
 
   const grouped = new Map();
-  (data || []).forEach((row) => {
+  (data || []).filter(isReviewVisible).forEach((row) => {
     if (!row.farm_id) return;
     if (!grouped.has(row.farm_id)) grouped.set(row.farm_id, []);
     grouped.get(row.farm_id).push(row);

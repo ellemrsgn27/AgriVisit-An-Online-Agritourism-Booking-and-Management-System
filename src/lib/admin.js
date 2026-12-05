@@ -26,6 +26,114 @@ export const FARM_STATUSES = [
   'suspended',
 ];
 
+export const REVIEW_STATUSES = ['published', 'hidden'];
+
+const ADMIN_ACTIVITY_STORAGE_KEY = 'agrivisit:admin:activity_logs';
+
+function isMissingRelationOrColumnError(error) {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase();
+  const message = String(error.message || '').toLowerCase();
+  return (
+    code === '42P01' ||
+    code === '42703' ||
+    code === 'PGRST204' ||
+    code === 'PGRST205' ||
+    message.includes('does not exist') ||
+    message.includes('could not find')
+  );
+}
+
+function readLocalActivityLogs() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(ADMIN_ACTIVITY_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalActivityLogs(entries = []) {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      ADMIN_ACTIVITY_STORAGE_KEY,
+      JSON.stringify(entries.slice(0, 40))
+    );
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+function normalizeActivityLog(row, accountMap = new Map()) {
+  const adminId = row.admin_id ?? row.adminId ?? null;
+  const adminAccount = adminId ? accountMap.get(adminId) || null : null;
+  return {
+    id: row.id || `${row.action}-${row.target_id || row.targetId || ''}-${row.created_at || row.createdAt || ''}`,
+    adminId,
+    adminName: row.adminName || adminAccount?.fullName || 'Administrator',
+    action: row.action || 'moderation_update',
+    targetType: row.target_type ?? row.targetType ?? 'review',
+    targetId: row.target_id ?? row.targetId ?? null,
+    summary: row.summary || 'Moderation action recorded',
+    details: row.details || {},
+    createdAt: row.created_at ?? row.createdAt ?? new Date().toISOString(),
+  };
+}
+
+export async function recordAdminActivityLog({
+  adminId = null,
+  action,
+  targetType = 'review',
+  targetId = null,
+  summary,
+  details = {},
+}) {
+  const createdAt = new Date().toISOString();
+  const localEntry = {
+    id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    admin_id: adminId || null,
+    action: action || 'moderation_update',
+    target_type: targetType,
+    target_id: targetId ? String(targetId) : null,
+    summary: summary || 'Moderation action recorded',
+    details,
+    created_at: createdAt,
+  };
+
+  const existingLocal = readLocalActivityLogs();
+  writeLocalActivityLogs([localEntry, ...existingLocal]);
+
+  try {
+    const { data, error } = await supabase
+      .from('admin_activity_logs')
+      .insert({
+        admin_id: adminId || null,
+        action: localEntry.action,
+        target_type: localEntry.target_type,
+        target_id: localEntry.target_id,
+        summary: localEntry.summary,
+        details: localEntry.details,
+      })
+      .select('id, admin_id, action, target_type, target_id, summary, details, created_at')
+      .single();
+
+    if (!error && data) {
+      return { data: normalizeActivityLog(data), error: null };
+    }
+    if (error && !isMissingRelationOrColumnError(error)) {
+      return { data: normalizeActivityLog(localEntry), error: null };
+    }
+  } catch {
+    // Fallback cleanly to local activity audit trail
+  }
+
+  return { data: normalizeActivityLog(localEntry), error: null };
+}
+
 function normalizeAccount(row) {
   const fullName = `${row.first_name || ''} ${row.last_name || ''}`.trim() || row.email || 'Account';
   return {
@@ -232,6 +340,8 @@ export async function fetchAdminWorkspace() {
     bookingsRes,
     paymentsRes,
     ticketsRes,
+    reviewsRes,
+    activityRes,
   ] = await Promise.all([
     supabase
       .from('accounts')
@@ -270,7 +380,19 @@ export async function fetchAdminWorkspace() {
       .from('tickets')
       .select('id, booking_id, code, issued_at, used_at')
       .order('issued_at', { ascending: false }),
+    supabase
+      .from('reviews')
+      .select('*')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('admin_activity_logs')
+      .select('id, admin_id, action, target_type, target_id, summary, details, created_at')
+      .order('created_at', { ascending: false })
+      .limit(25),
   ]);
+
+  const reviewsError =
+    reviewsRes.error && !isMissingRelationOrColumnError(reviewsRes.error) ? reviewsRes.error : null;
 
   const firstError =
     accountsRes.error ||
@@ -280,7 +402,8 @@ export async function fetchAdminWorkspace() {
     slotsRes.error ||
     bookingsRes.error ||
     paymentsRes.error ||
-    ticketsRes.error;
+    ticketsRes.error ||
+    reviewsError;
 
   if (firstError) {
     return { data: null, error: firstError };
@@ -426,6 +549,54 @@ export async function fetchAdminWorkspace() {
     };
   });
 
+  const bookingById = new Map(bookings.map((booking) => [booking.id, booking]));
+
+  const reviews = (reviewsRes.data || []).map((row) => {
+    const farm = farmMap.get(row.farm_id) || null;
+    const reviewer = row.tourist_id ? accountMap.get(row.tourist_id) || null : null;
+    const booking = row.booking_id ? bookingById.get(row.booking_id) || null : null;
+    const moderator = row.moderated_by ? accountMap.get(row.moderated_by) || null : null;
+    const isVisible = row.status !== 'hidden' && row.is_visible !== false;
+    const status = isVisible ? 'published' : 'hidden';
+
+    return {
+      id: row.id,
+      bookingId: row.booking_id,
+      bookingRef: booking?.ref || '',
+      experienceName: booking?.experienceName || '',
+      farmId: row.farm_id,
+      farmName: farm?.name || 'Unknown farm',
+      farmCity: farm?.city || '',
+      touristId: row.tourist_id,
+      reviewerName: reviewer?.fullName || booking?.guestName || 'Verified visitor',
+      reviewerEmail: reviewer?.email || booking?.guestEmail || '',
+      rating: Number(row.rating ?? 0),
+      comment: row.comment || '',
+      isVisible,
+      status,
+      moderatedAt: row.moderated_at || null,
+      moderatedBy: row.moderated_by || null,
+      moderatorName: moderator?.fullName || '',
+      createdAt: row.created_at,
+    };
+  });
+
+  const dbActivityLogs =
+    !activityRes.error && Array.isArray(activityRes.data) ? activityRes.data : [];
+  const mergedLogsMap = new Map();
+  [...dbActivityLogs, ...readLocalActivityLogs()].forEach((row) => {
+    const normalized = normalizeActivityLog(row, accountMap);
+    const dedupeKey = `${normalized.action}:${normalized.targetId || ''}:${String(
+      normalized.createdAt || ''
+    ).slice(0, 16)}`;
+    if (!mergedLogsMap.has(dedupeKey)) {
+      mergedLogsMap.set(dedupeKey, normalized);
+    }
+  });
+  const activityLogs = Array.from(mergedLogsMap.values())
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 25);
+
   return {
     data: {
       accounts,
@@ -436,6 +607,8 @@ export async function fetchAdminWorkspace() {
       bookings,
       payments,
       tickets,
+      reviews,
+      activityLogs,
     },
     error: null,
   };
@@ -725,4 +898,105 @@ export async function fetchAdminFarmDocuments(farm) {
 
 export async function getAdminFarmDocumentUrl(doc, options = {}) {
   return createDocumentSignedUrl(doc?.path, 3600, options);
+}
+
+export async function updateReviewStatus(
+  reviewId,
+  nextStatus,
+  { adminId = null, farmName = '', reviewerName = '' } = {}
+) {
+  if (!reviewId || !REVIEW_STATUSES.includes(nextStatus)) {
+    return {
+      data: null,
+      error: new Error('Invalid review ID or moderation status.'),
+    };
+  }
+
+  const nextVisible = nextStatus === 'published';
+  const nowIso = new Date().toISOString();
+  const payloads = [
+    {
+      is_visible: nextVisible,
+      status: nextStatus,
+      moderated_at: nowIso,
+      moderated_by: adminId || null,
+    },
+    {
+      is_visible: nextVisible,
+      status: nextStatus,
+    },
+    {
+      is_visible: nextVisible,
+    },
+    {
+      status: nextStatus,
+    },
+  ];
+
+  let updatedRow = null;
+  let lastError = null;
+
+  for (const payload of payloads) {
+    const { data, error } = await supabase
+      .from('reviews')
+      .update(payload)
+      .eq('id', reviewId)
+      .select('*')
+      .single();
+
+    if (!error) {
+      updatedRow = data;
+      lastError = null;
+      break;
+    }
+
+    lastError = error;
+    if (!isMissingRelationOrColumnError(error)) {
+      break;
+    }
+  }
+
+  if (lastError) {
+    if (isMissingRelationOrColumnError(lastError)) {
+      return {
+        data: null,
+        error: new Error(
+          'Review visibility columns are missing in Supabase. Run supabase/008_review_moderation.sql in Supabase SQL Editor first.'
+        ),
+      };
+    }
+    return { data: null, error: lastError };
+  }
+
+  const targetFarm = farmName || 'farm';
+  const targetReviewer = reviewerName || 'guest';
+  await recordAdminActivityLog({
+    adminId,
+    action: nextVisible ? 'review_restored' : 'review_hidden',
+    targetType: 'review',
+    targetId: reviewId,
+    summary: nextVisible
+      ? `Restored review by ${targetReviewer} on ${targetFarm}`
+      : `Hid review by ${targetReviewer} on ${targetFarm}`,
+    details: {
+      status: nextStatus,
+      is_visible: nextVisible,
+      farm_name: farmName || null,
+      reviewer_name: reviewerName || null,
+    },
+  });
+
+  return { data: updatedRow, error: null };
+}
+
+export async function toggleReviewVisibility(review, options = {}) {
+  if (!review?.id) {
+    return { data: null, error: new Error('Review ID is required.') };
+  }
+  const nextStatus = review.isVisible ? 'hidden' : 'published';
+  return updateReviewStatus(review.id, nextStatus, {
+    ...options,
+    farmName: options.farmName ?? review.farmName ?? '',
+    reviewerName: options.reviewerName ?? review.reviewerName ?? '',
+  });
 }
