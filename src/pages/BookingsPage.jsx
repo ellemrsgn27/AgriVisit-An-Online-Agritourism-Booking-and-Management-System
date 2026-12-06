@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { Check, Copy } from 'lucide-react';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -258,6 +259,7 @@ export default function BookingsPage() {
   const [tiersGuideOpen, setTiersGuideOpen] = useState(true);
   const [selectedId, setSelectedId] = useState(newBookingId);
   const [confirmationRef, setConfirmationRef] = useState(newBookingRef);
+  const [copiedTicketId, setCopiedTicketId] = useState(null);
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
@@ -413,6 +415,34 @@ export default function BookingsPage() {
   const tierVisitCount = completedCount;
   const { currentTier, nextTier, visitsRemaining, progressFraction } =
     getStewardTierState(tierVisitCount);
+
+  async function handleCopyTicketCode(booking) {
+    const codeText = booking?.ticket?.code || booking?.ref || '';
+    if (!codeText) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(codeText);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = codeText;
+        textarea.setAttribute('readonly', '');
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopiedTicketId(booking.id);
+      window.setTimeout(() => {
+        if (isMountedRef.current) {
+          setCopiedTicketId((current) => (current === booking.id ? null : current));
+        }
+      }, 2000);
+    } catch {
+      // Clipboard blocked; leave code selectable in place
+    }
+  }
 
   async function handleCancelBooking(bookingId) {
     if (!user?.id || cancellingId) return;
@@ -1017,18 +1047,47 @@ export default function BookingsPage() {
               <aside key={selected.id} className="booking-inspector" aria-live="polite">
                 {selected.hasQrPass ? (
                   <>
-                    <p className="booking-inspector__eyebrow">Your farm day pass</p>
+                    <div className="booking-pass__head">
+                      <p className="booking-inspector__eyebrow">Your farm day pass</p>
+                      <span className="booking-pass__badge">AGV-PASS</span>
+                    </div>
                     <h2 className="booking-inspector__title">{selected.farmName}</h2>
                     <p className="booking-inspector__experience">{selected.experienceName}</p>
-                    <QRCodeSVG
-                      className="booking-inspector__qr"
-                      value={ticketPayload(selected)}
-                      size={190}
-                      level="M"
-                      includeMargin
-                      aria-label={`QR ticket ${selected.ticket?.code || selected.ref || ''} for booking ${selected.ref || ''}`}
-                    />
-                    <p className="booking-pass__reference">{selected.ticket?.code || selected.ref}</p>
+                    <div className="booking-pass__qr-frame">
+                      <QRCodeSVG
+                        className="booking-inspector__qr"
+                        value={ticketPayload(selected)}
+                        size={175}
+                        level="M"
+                        bgColor="#ffffff"
+                        fgColor="#111d17"
+                        includeMargin
+                        aria-label={`QR ticket ${selected.ticket?.code || selected.ref || ''} for booking ${selected.ref || ''}`}
+                      />
+                    </div>
+                    <div className="booking-pass__code-row">
+                      <code className="booking-pass__reference">
+                        {selected.ticket?.code || selected.ref}
+                      </code>
+                      <button
+                        type="button"
+                        className={`booking-pass__copy${copiedTicketId === selected.id ? ' is-copied' : ''}`}
+                        onClick={() => handleCopyTicketCode(selected)}
+                        aria-label="Copy ticket pass code"
+                      >
+                        {copiedTicketId === selected.id ? (
+                          <>
+                            <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy size={14} strokeWidth={2} aria-hidden="true" />
+                            <span>Copy</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
                     <p className="booking-inspector__id">Booking ref: {selected.ref}</p>
                     <p className="booking-inspector__group">
                       {selected.guestLabel} · {selected.paymentMethodLabel} · {selected.totalLabel}

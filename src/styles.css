@@ -14414,5 +14414,549 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   }
 }
 
+/* ==========================================================================
+   Mobile UI Compaction & Responsive UX Upgrades (2026)
+   ========================================================================== */
 
+.table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 
+.discovery-filters__secondary {
+  display: contents;
+}
+
+.discovery-category-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 4px;
+}
+
+.discovery-category-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.discovery-category-chip {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.discovery-category-chip:hover {
+  border-color: var(--color-brand);
+  color: var(--color-brand-text);
+}
+
+.discovery-category-chip.is-active {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: #ffffff;
+}
+
+.discovery-category-chip__icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.filter-options__badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--color-brand);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.filter-options__toggle.has-active-filters {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+}
+
+.farm-mobile-bar {
+  display: none;
+}
+
+.booking-pass__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.booking-pass__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.booking-pass__qr-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  margin: 4px auto;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid rgba(17, 29, 23, 0.12);
+  box-shadow: 0 6px 18px rgba(17, 29, 23, 0.08);
+}
+
+.booking-pass__code-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.booking-pass__code-row .booking-pass__reference {
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.booking-pass__copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.booking-pass__copy:hover {
+  border-color: var(--color-brand);
+  color: var(--color-brand-text);
+}
+
+.booking-pass__copy.is-copied {
+  border-color: var(--color-brand);
+  background: var(--color-brand-soft);
+  color: var(--color-brand-text);
+}
+
+@media (max-width: 640px) {
+  :root {
+    --page-gutter: 12px;
+    --header-height: 54px;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  /* Proportional Mobile Typography */
+  h1,
+  .home-hero__heading,
+  .story-hero__heading,
+  .page-introduction__heading,
+  .farm-hero__name,
+  .auth-story__heading,
+  .auth-form-panel__heading,
+  .console-heading__title,
+  .about-hero__title {
+    font-size: clamp(1.38rem, 5.6vw, 1.75rem);
+    line-height: 1.2;
+  }
+
+  h2,
+  .home-discover__heading,
+  .story-section-heading,
+  .checkout-section__title,
+  .bookings-page__header .page-introduction__heading,
+  .section-heading__title,
+  .about-section__title {
+    font-size: clamp(1.18rem, 4.4vw, 1.3rem);
+    line-height: 1.24;
+  }
+
+  h3,
+  .experience-card__title,
+  .farm-card__title,
+  .farm-result-information__name,
+  .showcase-card__title,
+  .console-card__title,
+  .session-card__title,
+  .session-card__name {
+    font-size: 1.02rem;
+    line-height: 1.3;
+  }
+
+  .gate-panel__eyebrow,
+  .booking-inspector__eyebrow,
+  .about-section__kicker,
+  .about-hero__kicker,
+  .owner-status-banner__eyebrow,
+  .home-hero__label-kicker,
+  .console-navigation__group {
+    font-size: 0.72rem;
+  }
+
+  .metric-card__value,
+  .console-metric__value,
+  .stat-card__value,
+  .kpi-value {
+    font-size: clamp(1.4rem, 5vw, 1.6rem);
+    line-height: 1.15;
+  }
+
+  .console-card__text,
+  .session-card__text,
+  .review-entry__text,
+  .farm-card p,
+  .booking-entry__arrival,
+  .page-introduction__description,
+  .farm-hero__tagline {
+    font-size: 0.875rem;
+    line-height: 1.42;
+  }
+
+  /* Slim Header & Safe-Area Drawers */
+  .site-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+
+  .site-header__inner {
+    min-height: 54px;
+    height: 54px;
+    padding: 0 12px;
+    gap: 8px;
+    flex-wrap: nowrap;
+  }
+
+  .brand,
+  .brand__wordmark {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .brand__wordmark {
+    font-size: 1.12rem;
+  }
+
+  .console-topbar {
+    min-height: 54px;
+    padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 6px;
+  }
+
+  .mobile-nav-card {
+    padding-top: calc(16px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .console-sidebar {
+    padding-top: calc(18px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .avi-drawer {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Tighter Section & Card Spacing */
+  .page-shell {
+    padding: 14px 12px 22px;
+    gap: 16px;
+  }
+
+  .page-shell--with-mobile-bar {
+    padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .console-panel {
+    padding: 14px 12px 24px;
+    gap: 12px;
+  }
+
+  .console-card,
+  .experience-card,
+  .farm-card,
+  .showcase-card,
+  .booking-card,
+  .bookings-page .booking-entry,
+  .bookings-page .booking-entry--confirmed,
+  .booking-inspector,
+  .checkout-section,
+  .booking-summary,
+  .session-card,
+  .auth-form-panel,
+  .auth-story,
+  .page-introduction,
+  .bookings-page .page-introduction,
+  .console-heading,
+  .farm-hero,
+  .farm-impact,
+  .price-rating-panel {
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .farm-results__list,
+  .booking-list,
+  .console-grid,
+  .checkout-layout,
+  .farm-layout {
+    gap: 10px;
+  }
+
+  /* Card Image & Detail Hero Proportions */
+  .farm-card__photography,
+  .farm-card__photography img,
+  .experience-card__media,
+  .experience-card__media img {
+    width: 100%;
+    height: 168px;
+    max-height: 175px;
+    object-fit: cover;
+  }
+
+  .farm-hero__media,
+  .farm-hero__media img,
+  .farm-hero__photo {
+    height: 210px;
+    max-height: 220px;
+  }
+
+  /* Compact Controls & iOS Safe 16px Inputs */
+  .button,
+  .button--primary,
+  .button--ghost,
+  .booking-pass__download,
+  .impact-dialog__cta {
+    min-height: 40px;
+    padding: 9px 14px;
+    font-size: 0.85rem;
+  }
+
+  .status-pill,
+  .booking-status,
+  .badge {
+    min-height: 22px;
+    padding: 3px 8px;
+    font-size: 0.7rem;
+  }
+
+  input,
+  textarea,
+  select,
+  .input,
+  .input__control,
+  .form-field input,
+  .form-field select,
+  .form-field textarea,
+  .agri-picker .agri-custom-picker__trigger {
+    min-height: 42px;
+    font-size: 16px;
+  }
+
+  /* Collapsible Discovery Filters & Single-Row Category Chips */
+  .discovery-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  .discovery-filters__secondary {
+    display: none;
+  }
+
+  .discovery-filters__secondary.is-open {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 2px;
+  }
+
+  .discovery-filters__experience {
+    display: none;
+  }
+
+  .discovery-category-chips {
+    gap: 6px;
+    padding: 2px 0 4px;
+  }
+
+  .discovery-category-chip {
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+  }
+
+  .filter-options {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .filter-options__note {
+    display: none;
+  }
+
+  /* Sticky Bottom Booking Bar on Farm Detail Page */
+  .farm-mobile-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-border);
+    box-shadow: 0 -8px 24px rgba(17, 29, 23, 0.14);
+  }
+
+  .farm-mobile-bar__meta {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .farm-mobile-bar__price {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1.2;
+    color: var(--color-ink);
+  }
+
+  .farm-mobile-bar__price span {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--color-ink-muted);
+  }
+
+  .farm-mobile-bar__slot {
+    margin: 2px 0 0;
+    font-size: 0.75rem;
+    color: var(--color-ink-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .farm-mobile-bar__cta {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  /* Pocket-Sized Gate Pass & Compact Scanner Layout */
+  .booking-inspector {
+    gap: 10px;
+  }
+
+  .booking-pass__qr-frame {
+    padding: 8px;
+  }
+
+  .booking-inspector__qr {
+    width: 175px;
+    height: 175px;
+    max-width: 100%;
+  }
+
+  .gate-scanner .scanner-card__viewport {
+    max-height: 240px;
+    min-height: 188px;
+    aspect-ratio: 4 / 3;
+  }
+
+  .scanner-card,
+  .gate-ticket-station {
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .recent-arrivals-table-wrap,
+  .table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 480px) {
+  .console-card,
+  .experience-card,
+  .farm-card,
+  .booking-inspector,
+  .checkout-section,
+  .session-card,
+  .price-rating-panel {
+    padding: 12px;
+  }
+
+  .discovery-category-chips {
+    gap: 5px;
+  }
+
+  .farm-mobile-bar {
+    gap: 10px;
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .farm-mobile-bar__cta {
+    padding: 9px 13px;
+    font-size: 0.84rem;
+  }
+}

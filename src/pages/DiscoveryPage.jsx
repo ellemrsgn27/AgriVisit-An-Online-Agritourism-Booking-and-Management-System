@@ -53,7 +53,9 @@ export default function DiscoveryPage() {
   const [hoveredFarmId, setHoveredFarmId] = useState(null);
   const [focusRequest, setFocusRequest] = useState(null);
   const [mobileView, setMobileView] = useState('list');
-  const [filtersShown, setFiltersShown] = useState(true);
+  const [filtersShown, setFiltersShown] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 640 : true
+  );
   const [sortBy, setSortBy] = useState('recommended');
   const [form, setForm] = useState(() => ({
     location: searchParams.get('location') || '',
@@ -281,6 +283,13 @@ export default function DiscoveryPage() {
     setHoveredFarmId(null);
   };
 
+  const activeSecondaryFilterCount = [
+    Boolean(form.date),
+    Boolean(form.guests),
+    form.price !== 'any',
+    form.province !== 'any',
+  ].filter(Boolean).length;
+
   return (
     <Layout>
       <section className="view view--discovery is-active">
@@ -298,7 +307,7 @@ export default function DiscoveryPage() {
             className="discovery-filters"
             onSubmit={(event) => event.preventDefault()}
           >
-            <div className="form-field">
+            <div className="form-field discovery-filters__location">
               <label className="form-field__label" htmlFor="filter-location">
                 Location
               </label>
@@ -313,43 +322,45 @@ export default function DiscoveryPage() {
               />
             </div>
 
-            <div className="form-field">
-              <label className="form-field__label" htmlFor="filter-date">
-                Visit date
-              </label>
-              <DatePickerPopover
-                id="filter-date"
-                value={form.date}
-                onChange={(value) => updateField('date', value)}
-                availableDates={availableDates}
-                iconPosition="right"
-                ariaLabel="Visit date"
-              />
-            </div>
+            <div className={`discovery-filters__secondary${filtersShown ? ' is-open' : ''}`}>
+              <div className="form-field">
+                <label className="form-field__label" htmlFor="filter-date">
+                  Visit date
+                </label>
+                <DatePickerPopover
+                  id="filter-date"
+                  value={form.date}
+                  onChange={(value) => updateField('date', value)}
+                  availableDates={availableDates}
+                  iconPosition="right"
+                  ariaLabel="Visit date"
+                />
+              </div>
 
-            <div className="form-field">
-              <label className="form-field__label" htmlFor="filter-experience">
-                Experience
-              </label>
-              <CustomSelect
-                id="filter-experience"
-                value={form.experience}
-                onChange={(value) => updateField('experience', value)}
-                options={experienceOptions}
-                ariaLabel="Experience category"
-              />
-            </div>
+              <div className="form-field discovery-filters__experience">
+                <label className="form-field__label" htmlFor="filter-experience">
+                  Experience
+                </label>
+                <CustomSelect
+                  id="filter-experience"
+                  value={form.experience}
+                  onChange={(value) => updateField('experience', value)}
+                  options={experienceOptions}
+                  ariaLabel="Experience category"
+                />
+              </div>
 
-            <div className="form-field form-field--guests">
-              <label className="form-field__label" htmlFor="filter-guests">
-                Guests
-              </label>
-              <GuestsPickerPopover
-                id="filter-guests"
-                value={form.guests}
-                onChange={(value) => updateField('guests', value)}
-                ariaLabel="Guests"
-              />
+              <div className="form-field form-field--guests">
+                <label className="form-field__label" htmlFor="filter-guests">
+                  Guests
+                </label>
+                <GuestsPickerPopover
+                  id="filter-guests"
+                  value={form.guests}
+                  onChange={(value) => updateField('guests', value)}
+                  ariaLabel="Guests"
+                />
+              </div>
             </div>
 
             <button className="button button--primary discovery-filters__submit" type="submit">
@@ -358,20 +369,46 @@ export default function DiscoveryPage() {
             </button>
           </form>
 
+          <div
+            className="discovery-category-chips"
+            role="group"
+            aria-label="Filter farms by category"
+          >
+            {experienceOptions.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`discovery-category-chip${form.experience === option.value ? ' is-active' : ''}`}
+                aria-pressed={form.experience === option.value}
+                onClick={() => updateField('experience', option.value)}
+              >
+                <Icon className="discovery-category-chip__icon" name={option.icon} />
+                <span>{option.label}</span>
+              </button>
+            ))}
+          </div>
+
           <div className="filter-options">
             <span className="status-pill">
               <Icon className="status-pill__icon" name="check" />
               Verified farms only
             </span>
             <button
-              className="button button--ghost filter-options__toggle"
+              className={`button button--ghost filter-options__toggle${
+                activeSecondaryFilterCount > 0 ? ' has-active-filters' : ''
+              }`}
               type="button"
               aria-expanded={filtersShown}
               aria-controls="price-rating-panel"
               onClick={() => setFiltersShown((value) => !value)}
             >
               <Icon className="button__icon" name="sliders" />
-              <span>{filtersShown ? 'Filters shown' : 'Show filters'}</span>
+              <span>Filters</span>
+              {activeSecondaryFilterCount > 0 && (
+                <span className="filter-options__badge" aria-label={`${activeSecondaryFilterCount} active filters`}>
+                  {activeSecondaryFilterCount}
+                </span>
+              )}
             </button>
             <p className="filter-options__note">Search verified farms by location</p>
             <button

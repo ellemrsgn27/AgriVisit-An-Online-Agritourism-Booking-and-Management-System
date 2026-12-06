@@ -132,7 +132,7 @@ export default function FarmPage() {
 
   return (
     <Layout>
-      <div className="page-shell">
+      <div className={`page-shell${!loading && farm ? ' page-shell--with-mobile-bar' : ''}`}>
         <nav className="breadcrumb" aria-label="Breadcrumb">
           <Link to="/">Explore farms</Link>
           <span aria-hidden="true">/</span>
@@ -247,7 +247,7 @@ export default function FarmPage() {
               Experiences at this farm
             </h2>
 
-            <div className="farm-layout">
+            <div className="farm-layout" id="farm-experiences">
               <div className="farm-layout__main">
                 {farm.experiences.length === 0 ? (
                   <p className="catalog-state">
@@ -447,6 +447,41 @@ export default function FarmPage() {
           </>
         )}
       </div>
+
+      {!loading && farm && (
+        <div className="farm-mobile-bar" role="region" aria-label="Quick farm booking">
+          <div className="farm-mobile-bar__meta">
+            <p className="farm-mobile-bar__price">
+              {farm.priceLabel ? (
+                <>
+                  {farm.priceLabel} <span>/ guest</span>
+                </>
+              ) : (
+                'View sessions'
+              )}
+            </p>
+            <p className="farm-mobile-bar__slot">
+              {farm.nextSlot
+                ? `Next: ${farm.nextSlot.dateLabel} · ${farm.nextSlot.timeLabel}`
+                : 'See experiences & hours'}
+            </p>
+          </div>
+          {firstBookable ? (
+            <button
+              type="button"
+              className="button button--primary farm-mobile-bar__cta"
+              onClick={() => handleBookSlot(firstBookable.experience, firstBookable.slot)}
+              disabled={isNonTouristSignedIn}
+            >
+              {isNonTouristSignedIn ? 'Tourist required' : 'Book experience'}
+            </button>
+          ) : (
+            <a className="button button--primary farm-mobile-bar__cta" href="#farm-experiences">
+              Book experience
+            </a>
+          )}
+        </div>
+      )}
     </Layout>
   );
 }
