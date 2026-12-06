@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Bell, Check, CheckCircle2, ChevronRight } from 'lucide-react';
 
+const MAX_SEEN_SIGNATURES = 100;
+
 function readSeenState(storageKey) {
   if (!storageKey || typeof window === 'undefined') {
     return { lastSeenAt: null, seenSignatures: [], numericCounts: {} };
@@ -13,7 +15,9 @@ function readSeenState(storageKey) {
     const parsed = JSON.parse(raw);
     return {
       lastSeenAt: parsed?.lastSeenAt || null,
-      seenSignatures: Array.isArray(parsed?.seenSignatures) ? parsed.seenSignatures : [],
+      seenSignatures: Array.isArray(parsed?.seenSignatures)
+        ? parsed.seenSignatures.slice(-MAX_SEEN_SIGNATURES)
+        : [],
       numericCounts:
         parsed?.numericCounts && typeof parsed.numericCounts === 'object'
           ? parsed.numericCounts
@@ -27,7 +31,13 @@ function readSeenState(storageKey) {
 function writeSeenState(storageKey, state) {
   if (!storageKey || typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(storageKey, JSON.stringify(state));
+    const cappedState = {
+      ...state,
+      seenSignatures: Array.isArray(state?.seenSignatures)
+        ? state.seenSignatures.slice(-MAX_SEEN_SIGNATURES)
+        : [],
+    };
+    window.localStorage.setItem(storageKey, JSON.stringify(cappedState));
   } catch {
     // Ignore storage quota / private mode failures
   }
@@ -112,7 +122,10 @@ export default function NotificationBell({
 
   const markAllAsRead = useCallback(
     (sourceItems = items) => {
-      const seenSignatures = sourceItems.map(getItemSignature).filter(Boolean);
+      const seenSignatures = sourceItems
+        .map(getItemSignature)
+        .filter(Boolean)
+        .slice(-MAX_SEEN_SIGNATURES);
       const numericCounts = {};
       sourceItems.forEach((item) => {
         const contribution = getNumericContribution(item);

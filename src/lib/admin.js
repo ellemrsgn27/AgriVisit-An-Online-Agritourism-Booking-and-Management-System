@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js';
+import { sanitizeErrorMessage, supabase } from './supabase.js';
 import {
   formatDuration,
   formatPeso,
@@ -28,7 +28,12 @@ export const FARM_STATUSES = [
 
 export const REVIEW_STATUSES = ['published', 'hidden'];
 
-const ADMIN_ACTIVITY_STORAGE_KEY = 'agrivisit:admin:activity_logs';
+export const DEFAULT_PLATFORM_SETTINGS = {
+  autoPublishApprovedFarms: true,
+  requireVerificationDocs: true,
+  freeCancellationHours: 24,
+  platformBookingFee: 100,
+};
 
 function isMissingRelationOrColumnError(error) {
   if (!error) return false;
@@ -42,30 +47,6 @@ function isMissingRelationOrColumnError(error) {
     message.includes('does not exist') ||
     message.includes('could not find')
   );
-}
-
-function readLocalActivityLogs() {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(ADMIN_ACTIVITY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalActivityLogs(entries = []) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(
-      ADMIN_ACTIVITY_STORAGE_KEY,
-      JSON.stringify(entries.slice(0, 40))
-    );
-  } catch {
-    // Ignore storage quota / privacy mode errors
-  }
 }
 
 function normalizeActivityLog(row, accountMap = new Map()) {
@@ -92,49 +73,30 @@ export async function recordAdminActivityLog({
   summary,
   details = {},
 }) {
-  const createdAt = new Date().toISOString();
-  const localEntry = {
-    id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    admin_id: adminId || null,
-    action: action || 'moderation_update',
-    target_type: targetType,
-    target_id: targetId ? String(targetId) : null,
-    summary: summary || 'Moderation action recorded',
-    details,
-    created_at: createdAt,
-  };
+  const { data, error } = await supabase
+    .from('admin_activity_logs')
+    .insert({
+      admin_id: adminId || null,
+      action: action || 'moderation_update',
+      target_type: targetType,
+      target_id: targetId ? String(targetId) : null,
+      summary: summary || 'Moderation action recorded',
+      details,
+    })
+    .select('id, admin_id, action, target_type, target_id, summary, details, created_at')
+    .single();
 
-  const existingLocal = readLocalActivityLogs();
-  writeLocalActivityLogs([localEntry, ...existingLocal]);
-
-  try {
-    const { data, error } = await supabase
-      .from('admin_activity_logs')
-      .insert({
-        admin_id: adminId || null,
-        action: localEntry.action,
-        target_type: localEntry.target_type,
-        target_id: localEntry.target_id,
-        summary: localEntry.summary,
-        details: localEntry.details,
-      })
-      .select('id, admin_id, action, target_type, target_id, summary, details, created_at')
-      .single();
-
-    if (!error && data) {
-      return { data: normalizeActivityLog(data), error: null };
-    }
-    if (error && !isMissingRelationOrColumnError(error)) {
-      return { data: normalizeActivityLog(localEntry), error: null };
-    }
-  } catch {
-    // Fallback cleanly to local activity audit trail
+  if (error) {
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(error, 'Could not write to the compliance activity log.')
+      ),
+    };
   }
 
-  return { data: normalizeActivityLog(localEntry), error: null };
+  return { data: normalizeActivityLog(data), error: null };
 }
-
-const APPROVAL_AUDIT_STORAGE_KEY = 'agrivisit_admin_approval_logs';
 
 const APPROVAL_ACTION_META = {
   approved: { action: 'Approved farm', tone: 'valid', slug: 'farm_approved' },
@@ -145,30 +107,6 @@ const APPROVAL_ACTION_META = {
   owner_approved: { action: 'Approved owner account', tone: 'valid', slug: 'owner_approved' },
   owner_suspended: { action: 'Suspended owner account', tone: 'danger', slug: 'owner_suspended' },
 };
-
-function readLocalApprovalAuditLogs() {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = window.localStorage.getItem(APPROVAL_AUDIT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalApprovalAuditLogs(entries = []) {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.setItem(
-      APPROVAL_AUDIT_STORAGE_KEY,
-      JSON.stringify(entries.slice(0, 120))
-    );
-  } catch {
-    // Ignore storage quota / privacy mode errors
-  }
-}
 
 function inferApprovalTone(action = '', status = '') {
   const normalizedStatus = String(status || '').toLowerCase();
@@ -261,114 +199,81 @@ export async function recordApprovalAuditLog({
   const createdAt = new Date().toISOString();
   const resolvedTone = tone || inferApprovalTone(action, status);
   const trimmedNote = reviewerNote ? String(reviewerNote).trim() : '';
+  const actionLabel = action || 'Updated verification status';
 
-  const localEntry = {
-    id: `approval-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  const targetLabel = farmName || ownerName || 'registration';
+  const summary = `${actionLabel} — ${targetLabel}`;
+  const dbDetails = {
     farm_id: farmId || null,
     farm_name: farmName || '',
     account_id: accountId || null,
     owner_name: ownerName || '',
-    action: action || 'Updated verification status',
+    action_label: actionLabel,
     status: status || '',
     tone: resolvedTone,
     reviewer_note: trimmedNote,
-    admin_id: adminId || null,
     actor_name: actorName || 'Administrator',
     actor_email: actorEmail || '',
-    created_at: createdAt,
   };
 
-  const existingLocal = readLocalApprovalAuditLogs();
-  writeLocalApprovalAuditLogs([localEntry, ...existingLocal]);
+  const { data, error } = await supabase
+    .from('admin_activity_logs')
+    .insert({
+      admin_id: adminId || null,
+      action: actionLabel,
+      target_type: farmId ? 'farm' : 'owner_account',
+      target_id: farmId ? String(farmId) : accountId ? String(accountId) : null,
+      summary,
+      details: dbDetails,
+      created_at: createdAt,
+    })
+    .select('id, admin_id, action, target_type, target_id, summary, details, created_at')
+    .single();
 
-  const targetLabel = farmName || ownerName || 'registration';
-  const summary = `${localEntry.action} — ${targetLabel}`;
-  const dbDetails = {
-    farm_id: localEntry.farm_id,
-    farm_name: localEntry.farm_name,
-    account_id: localEntry.account_id,
-    owner_name: localEntry.owner_name,
-    action_label: localEntry.action,
-    status: localEntry.status,
-    tone: localEntry.tone,
-    reviewer_note: localEntry.reviewer_note,
-    actor_name: localEntry.actor_name,
-    actor_email: localEntry.actor_email,
-  };
-
-  for (const tableName of ['admin_activity_logs', 'activity_logs']) {
-    try {
-      const { data, error } = await supabase
-        .from(tableName)
-        .insert({
-          admin_id: adminId || null,
-          action: localEntry.action,
-          target_type: farmId ? 'farm' : 'owner_account',
-          target_id: farmId ? String(farmId) : accountId ? String(accountId) : null,
-          summary,
-          details: dbDetails,
-          created_at: createdAt,
-        })
-        .select('*')
-        .single();
-
-      if (!error && data) {
-        return { data: normalizeApprovalAuditEntry(data), error: null };
-      }
-      if (error && !isMissingRelationOrColumnError(error)) {
-        return { data: normalizeApprovalAuditEntry(localEntry), error: null };
-      }
-    } catch {
-      // Try next fallback table or keep local storage audit trail
-    }
+  if (error) {
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(error, 'Could not record the approval audit log entry.')
+      ),
+    };
   }
 
-  return { data: normalizeApprovalAuditEntry(localEntry), error: null };
+  return { data: normalizeApprovalAuditEntry(data), error: null };
 }
 
 export async function fetchApprovalAuditLogs({
   accountMap = new Map(),
   farmMap = new Map(),
 } = {}) {
-  let dbRows = [];
+  const { data, error } = await supabase
+    .from('admin_activity_logs')
+    .select('id, admin_id, action, target_type, target_id, summary, details, created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
 
-  for (const tableName of ['admin_activity_logs', 'activity_logs']) {
-    try {
-      const { data, error } = await supabase
-        .from(tableName)
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(100);
-
-      if (!error && Array.isArray(data)) {
-        dbRows = data.filter((row) => {
-          const type = String(row.target_type || '').toLowerCase();
-          const hasFarm = Boolean(row.farm_id || row.details?.farm_id);
-          const actionText = String(row.action || row.details?.action_label || '').toLowerCase();
-          return (
-            type === 'farm' ||
-            type === 'owner_account' ||
-            hasFarm ||
-            actionText.includes('farm') ||
-            actionText.includes('document') ||
-            actionText.includes('visit') ||
-            actionText.includes('owner')
-          );
-        });
-        break;
-      }
-      if (error && !isMissingRelationOrColumnError(error)) {
-        break;
-      }
-    } catch {
-      // Fallback to localStorage entries cleanly
-    }
+  if (error) {
+    console.error('[AgriVisit] Failed to load approval audit logs:', error);
+    return [];
   }
 
-  const localRows = readLocalApprovalAuditLogs();
-  const deduped = new Map();
+  const dbRows = (data || []).filter((row) => {
+    const type = String(row.target_type || '').toLowerCase();
+    const hasFarm = Boolean(row.farm_id || row.details?.farm_id);
+    const actionText = String(row.action || row.details?.action_label || '').toLowerCase();
+    return (
+      type === 'farm' ||
+      type === 'owner_account' ||
+      hasFarm ||
+      actionText.includes('farm') ||
+      actionText.includes('document') ||
+      actionText.includes('visit') ||
+      actionText.includes('owner')
+    );
+  });
 
-  [...dbRows, ...localRows].forEach((row) => {
+  const deduped = new Map();
+  dbRows.forEach((row) => {
     const normalized = normalizeApprovalAuditEntry(row, accountMap, farmMap);
     const tsBucket = String(normalized.createdAt || '').slice(0, 19);
     const dedupeKey = `${normalized.farmId || normalized.accountId || ''}:${normalized.action}:${tsBucket}`;
@@ -380,6 +285,89 @@ export async function fetchApprovalAuditLogs({
   return Array.from(deduped.values())
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
     .slice(0, 100);
+}
+
+export async function fetchPlatformSettings() {
+  const { data, error } = await supabase
+    .from('platform_settings')
+    .select('key, value, updated_at, updated_by')
+    .eq('key', 'policy_preferences')
+    .maybeSingle();
+
+  if (error) {
+    if (isMissingRelationOrColumnError(error)) {
+      return {
+        data: { ...DEFAULT_PLATFORM_SETTINGS },
+        updatedAt: null,
+        tableMissing: true,
+        error: null,
+      };
+    }
+    return {
+      data: { ...DEFAULT_PLATFORM_SETTINGS },
+      updatedAt: null,
+      tableMissing: false,
+      error: new Error(sanitizeErrorMessage(error, 'Could not load platform settings.')),
+    };
+  }
+
+  const stored = data?.value && typeof data.value === 'object' ? data.value : {};
+  return {
+    data: {
+      ...DEFAULT_PLATFORM_SETTINGS,
+      ...stored,
+    },
+    updatedAt: data?.updated_at || null,
+    tableMissing: false,
+    error: null,
+  };
+}
+
+export async function savePlatformSettings(preferences, adminId = null) {
+  const sanitizedPrefs = {
+    autoPublishApprovedFarms: Boolean(preferences?.autoPublishApprovedFarms),
+    requireVerificationDocs: Boolean(preferences?.requireVerificationDocs),
+    freeCancellationHours: Math.max(0, Math.min(168, Number(preferences?.freeCancellationHours ?? 24) || 0)),
+    platformBookingFee: Math.max(0, Math.min(5000, Number(preferences?.platformBookingFee ?? 100) || 0)),
+  };
+
+  const { data, error } = await supabase
+    .from('platform_settings')
+    .upsert(
+      {
+        key: 'policy_preferences',
+        value: sanitizedPrefs,
+        updated_at: new Date().toISOString(),
+        updated_by: adminId || null,
+      },
+      { onConflict: 'key' }
+    )
+    .select('key, value, updated_at, updated_by')
+    .single();
+
+  if (error) {
+    if (isMissingRelationOrColumnError(error)) {
+      return {
+        data: null,
+        error: new Error(
+          'Platform settings persistence is not yet enabled on this database. Apply the latest database migration to save policy changes.'
+        ),
+      };
+    }
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(error, 'Could not save platform settings right now.')),
+    };
+  }
+
+  return {
+    data: {
+      ...DEFAULT_PLATFORM_SETTINGS,
+      ...(data?.value || sanitizedPrefs),
+    },
+    updatedAt: data?.updated_at || new Date().toISOString(),
+    error: null,
+  };
 }
 
 function normalizeAccount(row) {
@@ -835,7 +823,7 @@ export async function fetchAdminWorkspace() {
   const dbActivityLogs =
     !activityRes.error && Array.isArray(activityRes.data) ? activityRes.data : [];
   const mergedLogsMap = new Map();
-  [...dbActivityLogs, ...readLocalActivityLogs()].forEach((row) => {
+  dbActivityLogs.forEach((row) => {
     const normalized = normalizeActivityLog(row, accountMap);
     const dedupeKey = `${normalized.action}:${normalized.targetId || ''}:${String(
       normalized.createdAt || ''
@@ -1288,11 +1276,14 @@ export async function updateReviewStatus(
       return {
         data: null,
         error: new Error(
-          'Review visibility columns are missing in Supabase. Run supabase/008_review_moderation.sql in Supabase SQL Editor first.'
+          'Review moderation is not yet enabled on this environment. Please contact your system administrator.'
         ),
       };
     }
-    return { data: null, error: lastError };
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(lastError, 'Could not update review visibility right now.')),
+    };
   }
 
   const targetFarm = farmName || 'farm';

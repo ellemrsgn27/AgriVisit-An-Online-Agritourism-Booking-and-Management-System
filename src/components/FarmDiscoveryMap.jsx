@@ -242,7 +242,7 @@ export default function FarmDiscoveryMap({
       <div
         ref={containerRef}
         className="farm-discovery-map__canvas"
-        aria-label="Interactive OpenStreetMap of verified farms in Batangas and Calabarzon"
+        aria-label="Interactive OpenStreetMap of verified farms across the Philippines"
       />
 
       <div className="farm-discovery-map__controls" aria-label="Map controls">
@@ -265,7 +265,7 @@ export default function FarmDiscoveryMap({
         <button
           className="farm-discovery-map__control"
           type="button"
-          aria-label="Recenter map on Batangas and Calabarzon"
+          aria-label="Recenter map on the Philippines"
           onClick={handleRecenter}
         >
           <Icon name="locate" />

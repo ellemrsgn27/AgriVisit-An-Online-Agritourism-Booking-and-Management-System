@@ -1,17 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { supabase } from '../../lib/supabase.js';
-import { fetchAdminWorkspace } from '../../lib/admin.js';
+import { sanitizeErrorMessage, supabase } from '../../lib/supabase.js';
+import {
+  DEFAULT_PLATFORM_SETTINGS,
+  fetchAdminWorkspace,
+  fetchPlatformSettings,
+  savePlatformSettings,
+} from '../../lib/admin.js';
 
-const INITIAL_POLICY_PREFS = {
-  requireOwnerApproval: true,
-  requireFarmApproval: true,
-  freeCancelHours: '48 hours',
-  manualGateFallback: true,
-  duplicateScanBlock: true,
-  defaultBookingFee: '₱100',
-};
+const INITIAL_POLICY_PREFS = DEFAULT_PLATFORM_SETTINGS;
 
 function formatDate(isoValue) {
   if (!isoValue) return '—';
@@ -31,6 +29,8 @@ export default function AdminSettingsPage() {
   const [error, setError] = useState('');
 
   const [prefs, setPrefs] = useState(INITIAL_POLICY_PREFS);
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [prefsError, setPrefsError] = useState('');
   const [prefsNotice, setPrefsNotice] = useState('');
 
   const [newPassword, setNewPassword] = useState('');
@@ -42,11 +42,24 @@ export default function AdminSettingsPage() {
   const loadSummary = useCallback(async () => {
     setLoading(true);
     setError('');
-    const { data, error: fetchError } = await fetchAdminWorkspace();
-    if (fetchError) {
-      setError(fetchError.message || 'We could not load database summary counts right now.');
+    const [workspaceRes, settingsRes] = await Promise.all([
+      fetchAdminWorkspace(),
+      fetchPlatformSettings(),
+    ]);
+    if (workspaceRes.error) {
+      setError(
+        sanitizeErrorMessage(
+          workspaceRes.error,
+          'We could not load database summary counts right now.'
+        )
+      );
       setLoading(false);
       return;
+    }
+
+    const data = workspaceRes.data;
+    if (settingsRes?.data) {
+      setPrefs(settingsRes.data);
     }
 
     setSummary({
@@ -73,12 +86,25 @@ export default function AdminSettingsPage() {
     async function run() {
       setLoading(true);
       setError('');
-      const { data, error: fetchError } = await fetchAdminWorkspace();
+      const [workspaceRes, settingsRes] = await Promise.all([
+        fetchAdminWorkspace(),
+        fetchPlatformSettings(),
+      ]);
       if (!active) return;
-      if (fetchError) {
-        setError(fetchError.message || 'We could not load database summary counts right now.');
+      if (workspaceRes.error) {
+        setError(
+          sanitizeErrorMessage(
+            workspaceRes.error,
+            'We could not load database summary counts right now.'
+          )
+        );
         setLoading(false);
         return;
+      }
+
+      const data = workspaceRes.data;
+      if (settingsRes?.data) {
+        setPrefs(settingsRes.data);
       }
 
       setSummary({
@@ -108,6 +134,28 @@ export default function AdminSettingsPage() {
   function togglePref(key) {
     setPrefs((current) => ({ ...current, [key]: !current[key] }));
     setPrefsNotice('');
+    setPrefsError('');
+  }
+
+  async function handlePersistPrefs(nextPrefs, successMessage) {
+    if (savingPrefs) return;
+    setSavingPrefs(true);
+    setPrefsError('');
+    setPrefsNotice('');
+    const { data, error: saveError } = await savePlatformSettings(nextPrefs, account?.id || null);
+    if (saveError) {
+      setPrefsError(
+        sanitizeErrorMessage(
+          saveError,
+          'Could not save platform settings right now. Please try again.'
+        )
+      );
+      setSavingPrefs(false);
+      return;
+    }
+    if (data) setPrefs(data);
+    setPrefsNotice(successMessage);
+    setSavingPrefs(false);
   }
 
   function handleExportSnapshot() {
@@ -138,8 +186,8 @@ export default function AdminSettingsPage() {
     setPasswordError('');
     setPasswordNotice('');
 
-    if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters long.');
+    if (newPassword.length < 12) {
+      setPasswordError('New password must be at least 12 characters long.');
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -153,7 +201,7 @@ export default function AdminSettingsPage() {
     });
 
     if (updateError) {
-      setPasswordError(updateError.message || 'Could not update password.');
+      setPasswordError(sanitizeErrorMessage(updateError, 'Could not update password.'));
       setUpdatingPassword(false);
       return;
     }
@@ -338,6 +386,12 @@ export default function AdminSettingsPage() {
             </div>
           </div>
 
+          {prefsError && (
+            <div className="auth-alert auth-alert--error" role="alert">
+              <span>{prefsError}</span>
+            </div>
+          )}
+
           {prefsNotice && (
             <div className="auth-alert auth-alert--success" role="status">
               <span>{prefsNotice}</span>
@@ -348,21 +402,25 @@ export default function AdminSettingsPage() {
             <button
               className="admin-button"
               type="button"
-              onClick={() => {
-                setPrefs(INITIAL_POLICY_PREFS);
-                setPrefsNotice('Reset policy preferences to platform defaults.');
-              }}
+              disabled={savingPrefs}
+              onClick={() =>
+                handlePersistPrefs(
+                  INITIAL_POLICY_PREFS,
+                  'Reset policy preferences to platform defaults.'
+                )
+              }
             >
               Reset defaults
             </button>
             <button
               className="admin-button admin-button--primary"
               type="button"
+              disabled={savingPrefs}
               onClick={() =>
-                setPrefsNotice('Session policy preferences updated for this workspace.')
+                handlePersistPrefs(prefs, 'Platform policy preferences saved.')
               }
             >
-              Apply preferences
+              {savingPrefs ? 'Saving…' : 'Save preferences'}
             </button>
           </div>
         </div>
@@ -395,7 +453,8 @@ export default function AdminSettingsPage() {
             <input
               id="st-password"
               type="password"
-              placeholder="Enter a new password (min 8 chars)"
+              minLength={12}
+              placeholder="Enter a new password (min 12 chars)"
               autoComplete="new-password"
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
@@ -408,6 +467,7 @@ export default function AdminSettingsPage() {
             <input
               id="st-password-confirm"
               type="password"
+              minLength={12}
               placeholder="Re-enter new password"
               autoComplete="new-password"
               value={confirmPassword}

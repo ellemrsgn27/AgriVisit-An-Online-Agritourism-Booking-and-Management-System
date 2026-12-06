@@ -7,7 +7,8 @@ import CustomSelect from '../../components/CustomSelect.jsx';
 import { CustomDatePicker, CustomTimePicker } from '../../components/CustomPickers.jsx';
 import { AviEmblem } from '../../components/AviOwnerDrawer.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { formatPeso, toIsoDateString } from '../../lib/catalog.js';
+import { formatPeso, isValidPhotoUrl, toIsoDateString } from '../../lib/catalog.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import {
   deleteExperienceSlot,
   fetchOwnerWorkspace,
@@ -88,6 +89,14 @@ export default function OwnerExperiencesPage() {
   const [actionNotice, setActionNotice] = useState('');
   const [actionError, setActionError] = useState('');
   const slotsPanelRef = useRef(null);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -100,8 +109,9 @@ export default function OwnerExperiencesPage() {
     setLoading(true);
     setLoadError('');
     const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (!isMountedRef.current) return;
     if (error) {
-      setLoadError(error.message || 'We could not load your experiences right now.');
+      setLoadError(sanitizeErrorMessage(error, 'We could not load your experiences right now.'));
       setLoading(false);
       return;
     }
@@ -126,7 +136,7 @@ export default function OwnerExperiencesPage() {
       const { data, error } = await fetchOwnerWorkspace(account.id);
       if (!active) return;
       if (error) {
-        setLoadError(error.message || 'We could not load your experiences right now.');
+        setLoadError(sanitizeErrorMessage(error, 'We could not load your experiences right now.'));
         setLoading(false);
         return;
       }
@@ -248,6 +258,7 @@ export default function OwnerExperiencesPage() {
         keywords,
         farmContext: { ...farm, experiences, categories },
       });
+      if (!isMountedRef.current) return;
       const matchedCategory = categories.find(
         (cat) => cat.name.toLowerCase() === String(generated.category || '').toLowerCase()
       );
@@ -261,9 +272,13 @@ export default function OwnerExperiencesPage() {
       }));
       setDraftNotice('Draft filled by AVI. Review and adjust any field before saving.');
     } catch (err) {
-      setDraftNotice(err?.message || 'Unable to draft experience right now. Please try again.');
+      if (isMountedRef.current) {
+        setDraftNotice(
+          sanitizeErrorMessage(err, 'Unable to draft experience right now. Please try again.')
+        );
+      }
     } finally {
-      setDrafting(false);
+      if (isMountedRef.current) setDrafting(false);
     }
   }
 
@@ -272,6 +287,12 @@ export default function OwnerExperiencesPage() {
     if (!farm?.id || savingExperience) return;
     if (!draft.name.trim() || !draft.categoryId) {
       setActionError('Please enter an experience title and choose a category.');
+      return;
+    }
+
+    if (!photoFile && draft.photoUrl.trim() && !isValidPhotoUrl(draft.photoUrl.trim())) {
+      setPhotoError('Experience photo URL must be a valid https:// link or site image path.');
+      setActionError('Experience photo URL must be a valid https:// link or site image path.');
       return;
     }
 
@@ -289,9 +310,11 @@ export default function OwnerExperiencesPage() {
         folder,
         draft.name.trim() || 'experience'
       );
+      if (!isMountedRef.current) return;
       if (uploadError) {
-        setPhotoError(uploadError.message || 'Could not upload experience photo.');
-        setActionError(uploadError.message || 'Could not upload experience photo.');
+        const msg = sanitizeErrorMessage(uploadError, 'Could not upload experience photo.');
+        setPhotoError(msg);
+        setActionError(msg);
         setSavingExperience(false);
         return;
       }
@@ -310,8 +333,12 @@ export default function OwnerExperiencesPage() {
       status: draft.status,
     });
 
+    if (!isMountedRef.current) return;
+
     if (error) {
-      setActionError(error.message || 'Could not save this experience. Please try again.');
+      setActionError(
+        sanitizeErrorMessage(error, 'Could not save this experience. Please try again.')
+      );
       setSavingExperience(false);
       return;
     }
@@ -353,8 +380,10 @@ export default function OwnerExperiencesPage() {
       status: nextStatus,
     });
 
+    if (!isMountedRef.current) return;
+
     if (error) {
-      setActionError(error.message || 'Could not update experience status.');
+      setActionError(sanitizeErrorMessage(error, 'Could not update experience status.'));
       setTogglingExpId(null);
       return;
     }
@@ -388,13 +417,16 @@ export default function OwnerExperiencesPage() {
       isOpen: true,
     });
 
+    if (!isMountedRef.current) return;
+
     if (error) {
-      setActionError(error.message || 'Could not create this time slot.');
+      setActionError(sanitizeErrorMessage(error, 'Could not create this time slot.'));
       setSavingSlot(false);
       return;
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setSlotForm((current) => ({ ...current, slotDate: '' }));
     setActionNotice(
       `Added slot on ${createdSlot.dateLabel} (${createdSlot.timeRangeLabel}) for "${selected.name}".`
@@ -418,13 +450,16 @@ export default function OwnerExperiencesPage() {
       isOpen: slot.isOpen,
     });
 
+    if (!isMountedRef.current) return;
+
     if (error) {
-      setActionError(error.message || 'Could not update slot capacity.');
+      setActionError(sanitizeErrorMessage(error, 'Could not update slot capacity.'));
       setBusySlotId(null);
       return;
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setActionNotice(`Updated capacity to ${nextCapacity} for ${slot.dateLabel} ${slot.timeLabel}.`);
     setBusySlotId(null);
   }
@@ -437,13 +472,15 @@ export default function OwnerExperiencesPage() {
     setActionNotice('');
 
     const { error } = await toggleSlotOpen(slot.id, nextOpen);
+    if (!isMountedRef.current) return;
     if (error) {
-      setActionError(error.message || 'Could not update slot status.');
+      setActionError(sanitizeErrorMessage(error, 'Could not update slot status.'));
       setBusySlotId(null);
       return;
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setActionNotice(
       nextOpen
         ? `Reopened ${slot.dateLabel} (${slot.timeLabel}).`
@@ -474,13 +511,15 @@ export default function OwnerExperiencesPage() {
     setActionNotice('');
 
     const { error } = await deleteExperienceSlot(slot.id);
+    if (!isMountedRef.current) return;
     if (error) {
-      setActionError(error.message || 'Could not remove this time slot.');
+      setActionError(sanitizeErrorMessage(error, 'Could not remove this time slot.'));
       setBusySlotId(null);
       return;
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setActionNotice(`Removed ${slot.dateLabel} (${slot.timeLabel}) slot.`);
     setBusySlotId(null);
   }

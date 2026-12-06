@@ -5,11 +5,11 @@ import Icon from '../../components/Icon.jsx';
 import { buildSixMonthSeries, MonthlyBarChart } from '../../components/AnalyticsCharts.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import {
   approveFarm,
   approveOwnerAccount,
   fetchAdminWorkspace,
-  updateAccountStatus,
   updateFarmStatus,
 } from '../../lib/admin.js';
 
@@ -53,7 +53,9 @@ export default function AdminOverviewPage() {
     setError('');
     const { data, error: fetchError } = await fetchAdminWorkspace();
     if (fetchError) {
-      setError(fetchError.message || 'We could not load platform overview metrics right now.');
+      setError(
+        sanitizeErrorMessage(fetchError, 'We could not load platform overview metrics right now.')
+      );
       setLoading(false);
       return;
     }
@@ -70,7 +72,9 @@ export default function AdminOverviewPage() {
       const { data, error: fetchError } = await fetchAdminWorkspace();
       if (!active) return;
       if (fetchError) {
-        setError(fetchError.message || 'We could not load platform overview metrics right now.');
+        setError(
+          sanitizeErrorMessage(fetchError, 'We could not load platform overview metrics right now.')
+        );
         setLoading(false);
         return;
       }
@@ -157,7 +161,7 @@ export default function AdminOverviewPage() {
     setError('');
     const { error: approveError } = await approveFarm(farm.id, account.id);
     if (approveError) {
-      setError(approveError.message || 'Could not approve farm.');
+      setError(sanitizeErrorMessage(approveError, 'Could not approve farm.'));
       setBusyAction('');
       return;
     }
@@ -177,7 +181,7 @@ export default function AdminOverviewPage() {
       'Additional verification details requested from overview.'
     );
     if (updateError) {
-      setError(updateError.message || 'Could not update farm status.');
+      setError(sanitizeErrorMessage(updateError, 'Could not update farm status.'));
       setBusyAction('');
       return;
     }
@@ -193,7 +197,7 @@ export default function AdminOverviewPage() {
     setError('');
     const { error: updateError } = await approveOwnerAccount(owner);
     if (updateError) {
-      setError(updateError.message || 'Could not approve owner account.');
+      setError(sanitizeErrorMessage(updateError, 'Could not approve owner account.'));
       setBusyAction('');
       return;
     }
@@ -298,7 +302,7 @@ export default function AdminOverviewPage() {
               <p className="admin-metric__value">{bookings.length}</p>
               <p className="admin-metric__note">
                 {bookings.filter((b) => b.status === 'confirmed').length} confirmed &middot;{' '}
-                {bookings.filter((b) => b.status === 'completed').length} completed
+                {bookings.filter((b) => b.status === 'completed' || b.status === 'checked_in').length} completed
               </p>
             </article>
             <article className="admin-metric">
@@ -460,8 +464,8 @@ export default function AdminOverviewPage() {
                         <Icon name="check" />
                         {busyAction === 'approve-owner' ? 'Approving…' : 'Approve owner account'}
                       </button>
-                      <Link className="admin-button" to="/admin/users">
-                        Review users
+                      <Link className="admin-button" to="/admin/approvals">
+                        Review approvals
                       </Link>
                     </div>
                   </>

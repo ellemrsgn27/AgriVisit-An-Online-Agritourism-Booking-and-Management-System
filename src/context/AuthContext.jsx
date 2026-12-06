@@ -136,7 +136,8 @@ export function AuthProvider({ children }) {
         return null;
       }
 
-      const shouldShowLoading = !silent && !initialHydrationDoneRef.current;
+      const needsAccountHydration = accountRef.current?.id !== userId;
+      const shouldShowLoading = !silent || needsAccountHydration;
       if (shouldShowLoading) {
         setAccountLoading(true);
       }
@@ -194,7 +195,7 @@ export function AuthProvider({ children }) {
         activeUserIdRef.current = initialUserId;
         sessionUserRef.current = initialSession?.user ?? null;
         setSession(initialSession);
-        if (initialUserId && !initialHydrationDoneRef.current) {
+        if (initialUserId && accountRef.current?.id !== initialUserId) {
           setAccountLoading(true);
         } else {
           initialHydrationDoneRef.current = true;
@@ -245,7 +246,7 @@ export function AuthProvider({ children }) {
         return;
       }
 
-      if (!initialHydrationDoneRef.current) {
+      if (accountRef.current?.id !== nextUserId) {
         setAccountLoading(true);
       }
       setSessionReady(true);
@@ -268,10 +269,11 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    const isDifferentAccount = accountRef.current?.id !== userId;
     loadAccount(userId, {
       retries: 4,
       delayMs: 250,
-      silent: initialHydrationDoneRef.current,
+      silent: initialHydrationDoneRef.current && !isDifferentAccount,
       sessionUser: session?.user ?? null,
     });
   }, [sessionReady, userId, session?.user, loadAccount]);
@@ -416,7 +418,10 @@ export function AuthProvider({ children }) {
   const user = session?.user ?? null;
   const role = normalizeAccountRole(account?.role);
   const status = account?.status ?? null;
-  const loading = !sessionReady || (!initialHydrationDoneRef.current && accountLoading);
+  const loading =
+    !sessionReady ||
+    (!initialHydrationDoneRef.current && accountLoading) ||
+    Boolean(userId && account?.id !== userId && accountLoading);
 
   return (
     <AuthContext.Provider

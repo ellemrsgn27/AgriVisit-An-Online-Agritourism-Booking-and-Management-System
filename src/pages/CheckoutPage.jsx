@@ -11,9 +11,11 @@ import {
 } from '../lib/catalog.js';
 import {
   BOOKING_FEE,
+  HARVESTER_LEVEL_2_MIN_VISITS,
   PAYMENT_OPTIONS,
   computeCancelFreeUntil,
   createTouristBooking,
+  fetchTouristCompletedVisitCount,
   formatCancelDeadline,
   isSlotInPast,
   isValidEmail,
@@ -90,6 +92,8 @@ export default function CheckoutPage() {
   const [guests, setGuests] = useState(draft?.guests ?? 2);
   const [payment, setPayment] = useState(draft?.payment || 'gcash');
   const [perkApplied, setPerkApplied] = useState(Boolean(draft?.perkApplied));
+  const [completedVisitCount, setCompletedVisitCount] = useState(0);
+  const [checkingPerkEligibility, setCheckingPerkEligibility] = useState(false);
 
   const [firstName, setFirstName] = useState(draft?.firstName || '');
   const [lastName, setLastName] = useState(draft?.lastName || '');
@@ -101,6 +105,36 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const prefilledUserRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) {
+      setCompletedVisitCount(0);
+      setPerkApplied(false);
+      setCheckingPerkEligibility(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setCheckingPerkEligibility(true);
+    fetchTouristCompletedVisitCount(user.id)
+      .then(({ count }) => {
+        if (!active) return;
+        const safeCount = Number(count || 0);
+        setCompletedVisitCount(safeCount);
+        if (safeCount < HARVESTER_LEVEL_2_MIN_VISITS) {
+          setPerkApplied(false);
+        }
+      })
+      .finally(() => {
+        if (active) setCheckingPerkEligibility(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   const loadFarmData = useCallback(
     async ({
@@ -353,8 +387,12 @@ export default function CheckoutPage() {
     setGuests((count) => Math.min(maxBookableGuests, Math.max(1, count + delta)));
   }
 
+  const isPerkEligible = Boolean(
+    user?.id && completedVisitCount >= HARVESTER_LEVEL_2_MIN_VISITS
+  );
+  const effectivePerkApplied = isPerkEligible && perkApplied;
   const pricePerGuest = selectedExperience?.price ?? 0;
-  const bookingFee = perkApplied ? 0 : BOOKING_FEE;
+  const bookingFee = effectivePerkApplied ? 0 : BOOKING_FEE;
   const total = guests > 0 ? guests * pricePerGuest + bookingFee : 0;
   const cancelDeadlineLabel = selectedSlot
     ? formatCancelDeadline(computeCancelFreeUntil(selectedSlot.slotDate, selectedSlot.startsAt))
@@ -412,7 +450,7 @@ export default function CheckoutPage() {
                 selectedDate: effectiveDate,
                 guests,
                 payment,
-                perkApplied,
+                perkApplied: effectivePerkApplied,
                 firstName,
                 lastName,
                 email,
@@ -476,7 +514,7 @@ export default function CheckoutPage() {
         guestEmail: normalizedEmail,
         guestPhone: normalizedPhone,
         guests,
-        bookingFee,
+        applyPerk: effectivePerkApplied,
         paymentMethod: payment,
       });
 
@@ -891,25 +929,33 @@ export default function CheckoutPage() {
                     <dt>Booking fee</dt>
                     <dd>{formatPeso(bookingFee)}</dd>
                   </div>
-                  {perkApplied && (
+                  {effectivePerkApplied && (
                     <div className="booking-summary__discount-row">
                       <dt>Harvester Level 2 perk</dt>
                       <dd>-{formatPeso(BOOKING_FEE)}</dd>
                     </div>
                   )}
                 </dl>
-                <label className={`booking-summary__perk${perkApplied ? ' is-applied' : ''}`}>
+                <label className={`booking-summary__perk${effectivePerkApplied ? ' is-applied' : ''}`}>
                   <input
                     type="checkbox"
-                    checked={perkApplied}
+                    checked={effectivePerkApplied}
                     onChange={(event) => {
+                      if (!isPerkEligible) return;
                       setPerkApplied(event.target.checked);
                       clearSelectionErrors();
                     }}
-                    disabled={submitting}
+                    disabled={submitting || !isPerkEligible || checkingPerkEligibility}
                   />
                   <span>Apply Harvester Level 2 Perk</span>
                 </label>
+                {!isPerkEligible && (
+                  <p className="booking-summary__note">
+                    {user
+                      ? `Complete ${HARVESTER_LEVEL_2_MIN_VISITS} verified farm visits to waive the ₱${BOOKING_FEE} booking fee (${completedVisitCount}/${HARVESTER_LEVEL_2_MIN_VISITS} completed).`
+                      : `Log in with ${HARVESTER_LEVEL_2_MIN_VISITS}+ completed farm visits to unlock the ₱${BOOKING_FEE} fee waiver.`}
+                  </p>
+                )}
                 <div className="booking-summary__total-row">
                   <p>Total</p>
                   <p>{formatPeso(total)}</p>

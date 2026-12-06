@@ -242,7 +242,7 @@ function normalizeBookingRow(row) {
     totalLabel: formatPeso(row.total),
     paymentMethod: row.payment_method,
     paymentMethodLabel: getPaymentMethodLabel(row.payment_method),
-    paymentStatus: payment?.status || (row.payment_method === 'cash' ? 'pending' : 'paid'),
+    paymentStatus: payment?.status || 'pending',
     paymentRef: payment?.provider_ref || null,
     paymentSummary: formatPaymentSummary(row, payment),
     detailSummary: detailParts.join(' · '),
@@ -263,6 +263,47 @@ function normalizeBookingRow(row) {
   };
 }
 
+export const HARVESTER_LEVEL_2_MIN_VISITS = 3;
+export const BOOKINGS_UPDATED_EVENT = 'agrivisit:bookings-updated';
+
+export function isCompletedBookingStatus(status) {
+  return status === 'completed' || status === 'checked_in';
+}
+
+export function notifyBookingsUpdated() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(BOOKINGS_UPDATED_EVENT));
+  }
+}
+
+function isMissingRpcError(error) {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase();
+  const message = String(error.message || '').toLowerCase();
+  return (
+    code === '42883' ||
+    code === 'PGRST202' ||
+    message.includes('could not find the function') ||
+    (message.includes('function') && message.includes('does not exist'))
+  );
+}
+
+export async function fetchTouristCompletedVisitCount(touristId) {
+  if (!touristId) return { count: 0, error: null };
+
+  const { count, error } = await supabase
+    .from('bookings')
+    .select('id', { count: 'exact', head: true })
+    .eq('tourist_id', touristId)
+    .in('status', ['completed', 'checked_in']);
+
+  if (error) {
+    return { count: 0, error };
+  }
+
+  return { count: Number(count || 0), error: null };
+}
+
 export async function createTouristBooking({
   userId,
   farmId,
@@ -273,7 +314,7 @@ export async function createTouristBooking({
   guestEmail,
   guestPhone,
   guests,
-  bookingFee,
+  applyPerk = false,
   paymentMethod,
 }) {
   if (!userId || !farmId || !experienceId || !slotId) {
@@ -325,6 +366,45 @@ export async function createTouristBooking({
     };
   }
 
+  // Primary path: atomic server-side RPC (enforces capacity lock, pricing, & perk eligibility server-side)
+  const { data: rpcResult, error: rpcError } = await supabase.rpc('create_tourist_booking_atomic', {
+    p_farm_id: farmId,
+    p_experience_id: experienceId,
+    p_slot_id: slotId,
+    p_guests: parsedGuests,
+    p_guest_first_name: trimmedFirstName,
+    p_guest_last_name: trimmedLastName,
+    p_guest_email: normalizedEmail,
+    p_guest_phone: normalizedPhone,
+    p_payment_method: paymentMethod,
+    p_apply_perk: Boolean(applyPerk),
+  });
+
+  if (!rpcError && rpcResult?.booking) {
+    notifyBookingsUpdated();
+    return {
+      data: {
+        booking: rpcResult.booking,
+        payment: rpcResult.payment || null,
+        ticket: rpcResult.ticket || null,
+      },
+      error: null,
+    };
+  }
+
+  if (rpcError && !isMissingRpcError(rpcError)) {
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(
+          rpcError,
+          'We could not complete your booking right now. Please try again.'
+        )
+      ),
+    };
+  }
+
+  // Backward-compatible fallback if 008_security_hardening.sql has not been executed yet
   const { data: existingActiveBooking } = await supabase
     .from('bookings')
     .select('id, ref, status')
@@ -442,7 +522,9 @@ export async function createTouristBooking({
     };
   }
 
-  const resolvedBookingFee = Number(bookingFee) === 0 ? 0 : BOOKING_FEE;
+  const { count: completedVisits } = await fetchTouristCompletedVisitCount(userId);
+  const canWaiveFee = Boolean(applyPerk) && completedVisits >= HARVESTER_LEVEL_2_MIN_VISITS;
+  const resolvedBookingFee = canWaiveFee ? 0 : BOOKING_FEE;
   const total = Number((parsedGuests * livePricePerGuest + resolvedBookingFee).toFixed(2));
   const cancelFreeUntil = computeCancelFreeUntil(liveSlot.slot_date, liveSlot.starts_at);
 
@@ -502,16 +584,15 @@ export async function createTouristBooking({
     };
   }
 
-  const isCash = paymentMethod === 'cash';
   const { data: insertedPayment, error: paymentError } = await supabase
     .from('payments')
     .insert({
       booking_id: insertedBooking.id,
       provider: paymentMethod,
-      provider_ref: generateProviderRef(paymentMethod),
+      provider_ref: null,
       amount: total,
-      status: isCash ? 'pending' : 'paid',
-      paid_at: isCash ? null : new Date().toISOString(),
+      status: 'pending',
+      paid_at: null,
     })
     .select('id, provider, provider_ref, amount, status, paid_at')
     .single();
@@ -533,6 +614,7 @@ export async function createTouristBooking({
     };
   }
 
+  notifyBookingsUpdated();
   return {
     data: { booking: insertedBooking, payment: insertedPayment },
     error: null,
@@ -616,6 +698,27 @@ export async function fetchTouristBookings(touristId) {
 }
 
 export async function cancelTouristBooking({ bookingId, touristId, reason = 'Cancelled by guest' }) {
+  // Primary path: atomic server-side RPC
+  const { data: rpcData, error: rpcError } = await supabase.rpc('cancel_tourist_booking_atomic', {
+    p_booking_id: bookingId,
+    p_reason: reason,
+  });
+
+  if (!rpcError && rpcData) {
+    notifyBookingsUpdated();
+    return { data: rpcData, error: null };
+  }
+
+  if (rpcError && !isMissingRpcError(rpcError)) {
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(rpcError, 'Could not cancel this booking right now. Please try again.')
+      ),
+    };
+  }
+
+  // Backward-compatible fallback if 008_security_hardening.sql has not been executed yet
   const { data: currentBooking, error: lookupError } = await supabase
     .from('bookings')
     .select('id, status, checked_in_at, tickets (used_at)')
@@ -680,6 +783,7 @@ export async function cancelTouristBooking({ bookingId, touristId, reason = 'Can
     };
   }
 
+  notifyBookingsUpdated();
   return { data, error: null };
 }
 
@@ -692,23 +796,36 @@ function toIcsTimestamp(slotDate, timeValue) {
   return parsed.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
+function escapeIcsText(value = '') {
+  return String(value ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/\r\n|\r|\n/g, '\\n')
+    .replace(/,/g, '\\,')
+    .replace(/;/g, '\\;');
+}
+
 export function buildCalendarDataUri(booking) {
   const dtStart = toIcsTimestamp(booking.slotDate, booking.slotStartsAt);
   const dtEnd = toIcsTimestamp(booking.slotDate, booking.slotEndsAt || booking.slotStartsAt);
+  const summary = escapeIcsText(`${booking.farmName || ''} - ${booking.experienceName || ''}`);
+  const location = booking.farmAddress ? escapeIcsText(booking.farmAddress) : '';
+  const description = escapeIcsText(
+    `Booking Ref ${booking.ref || ''}${booking.ticket?.code ? ` | Ticket ${booking.ticket.code}` : ''}`
+  );
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'BEGIN:VEVENT',
-    `SUMMARY:${booking.farmName} - ${booking.experienceName}`,
+    `SUMMARY:${summary}`,
     dtStart ? `DTSTART:${dtStart}` : null,
     dtEnd ? `DTEND:${dtEnd}` : null,
-    booking.farmAddress ? `LOCATION:${booking.farmAddress}` : null,
-    `DESCRIPTION:Booking Ref ${booking.ref}${booking.ticket?.code ? ` | Ticket ${booking.ticket.code}` : ''}`,
+    location ? `LOCATION:${location}` : null,
+    `DESCRIPTION:${description}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ].filter(Boolean);
 
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\n'))}`;
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\r\n'))}`;
 }
 
 export function buildQrPassPayload(ticketCodeOrRef) {

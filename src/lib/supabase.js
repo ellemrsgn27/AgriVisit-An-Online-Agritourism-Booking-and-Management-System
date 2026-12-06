@@ -32,6 +32,7 @@ const INTERNAL_ERROR_PATTERNS = [
   /relation\s+"[^"]+"/i,
   /column\s+"[^"]+"/i,
   /schema\s+"[^"]+"/i,
+  /schema\s+cache/i,
   /violates\s+(?:check|foreign key|unique|not-null)\s+constraint/i,
   /duplicate\s+key\s+value/i,
   /row-level\s+security/i,
@@ -44,6 +45,12 @@ const INTERNAL_ERROR_PATTERNS = [
   /invalid\s+input\s+syntax\s+for\s+type/i,
   /\[(?:storage|db)\.[a-z_]+/i,
   /\bpublic\.[a-z_]+\b/i,
+  /\bstorage\.objects\b/i,
+  /\bsupabase\/\d+_[a-z0-9_]+\.sql\b/i,
+  /\bfarm-(?:photos|documents)\b/i,
+  /\bexperience-photos\b/i,
+  /bucket\s+not\s+found/i,
+  /could\s+not\s+find\s+the\s+function/i,
 ];
 
 export function sanitizeErrorMessage(

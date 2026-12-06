@@ -41,6 +41,17 @@ function parseSafeRedirectTarget(location) {
   return null;
 }
 
+function canReturnForRole(accountRole, fromPath = '') {
+  if (!fromPath) return false;
+  return (
+    (accountRole === 'tourist' &&
+      !fromPath.startsWith('/admin') &&
+      !fromPath.startsWith('/owner')) ||
+    (accountRole === 'owner' && fromPath.startsWith('/owner')) ||
+    (accountRole === 'admin' && fromPath.startsWith('/admin') && fromPath !== '/admin/sign-in')
+  );
+}
+
 export default function LoginPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -95,21 +106,12 @@ export default function LoginPage() {
     if (accountRole === 'owner' && account.status === 'pending') return;
     if (account.status !== 'active') return;
 
-    if (returnTarget) {
-      const fromPath = returnTarget.pathname;
-      const canReturn =
-        (accountRole === 'tourist' &&
-          !fromPath.startsWith('/admin') &&
-          !fromPath.startsWith('/owner')) ||
-        (accountRole === 'owner' && fromPath.startsWith('/owner')) ||
-        (accountRole === 'admin' && fromPath.startsWith('/admin') && fromPath !== '/admin/sign-in');
-      if (canReturn) {
-        navigate(`${fromPath}${returnTarget.search || ''}`, {
-          replace: true,
-          state: returnTarget.state,
-        });
-        return;
-      }
+    if (returnTarget && canReturnForRole(accountRole, returnTarget.pathname)) {
+      navigate(`${returnTarget.pathname}${returnTarget.search || ''}`, {
+        replace: true,
+        state: returnTarget.state,
+      });
+      return;
     }
 
     navigate(getDefaultRouteForAccount(account), { replace: true });
@@ -237,21 +239,13 @@ export default function LoginPage() {
       return;
     }
 
-    if (returnTarget) {
-      const fromPath = returnTarget.pathname;
-      const canReturn =
-        (actualRole === 'tourist' &&
-          !fromPath.startsWith('/admin') &&
-          !fromPath.startsWith('/owner')) ||
-        (actualRole === 'owner' && fromPath.startsWith('/owner'));
-      if (canReturn) {
-        roleGuardActiveRef.current = false;
-        navigate(`${fromPath}${returnTarget.search || ''}`, {
-          replace: true,
-          state: returnTarget.state,
-        });
-        return;
-      }
+    if (returnTarget && canReturnForRole(actualRole, returnTarget.pathname)) {
+      roleGuardActiveRef.current = false;
+      navigate(`${returnTarget.pathname}${returnTarget.search || ''}`, {
+        replace: true,
+        state: returnTarget.state,
+      });
+      return;
     }
 
     roleGuardActiveRef.current = false;

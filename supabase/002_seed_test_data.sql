@@ -1,3 +1,8 @@
+-- 002_seed_test_data.sql
+-- Legacy standalone schema fixture data (public.accounts rows without paired auth.users entries).
+-- NOTE: For realistic end-to-end testing and defense demos with working login credentials,
+-- use `supabase/seed_defense_demo.sql` for auth-paired seeding instead.
+
 insert into public.accounts (id, first_name, last_name, email, phone, role, status) values
   ('11111111-1111-4111-8111-111111111101', 'Clara', 'Reyes', 'admin@agrivisit.ph', '09171000001', 'admin', 'active'),
   ('11111111-1111-4111-8111-111111111102', 'Maya', 'Santos', 'maya@hirayafarm.ph', '09171000002', 'owner', 'active'),

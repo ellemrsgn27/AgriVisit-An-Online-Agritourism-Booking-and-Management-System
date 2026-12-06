@@ -5,8 +5,10 @@ import {
   formatPeso,
   formatSlotDate,
   formatTime,
+  isValidPhotoUrl,
   normalizeOpeningDays,
   slugifyCategory,
+  toIsoDateString,
 } from './catalog.js';
 import { getPaymentMethodLabel } from './bookings.js';
 import {
@@ -533,7 +535,22 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
     const matchedProvince = PROVINCES.find(
       (item) => item.toLowerCase() === rawProvince.toLowerCase()
     );
-    const province = matchedProvince || 'Batangas';
+    if (!matchedProvince) {
+      return {
+        data: null,
+        error: new Error('Please select a valid Philippine province from the list.'),
+      };
+    }
+
+    const province = matchedProvince;
+    const rawMainPhotoUrl = String(farmPayload.mainPhotoUrl ?? farmPayload.main_photo_url ?? '').trim();
+    if (rawMainPhotoUrl && !isValidPhotoUrl(rawMainPhotoUrl)) {
+      return {
+        data: null,
+        error: new Error('Farm cover photo URL must start with https:// or be an uploaded image.'),
+      };
+    }
+
     const baseFields = {
       name: String(farmPayload.name || '').trim(),
       intro: String(farmPayload.intro || '').trim(),
@@ -541,7 +558,7 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
       province,
       address: String(farmPayload.address || '').trim(),
       pin: String(farmPayload.pin || '').trim() || null,
-      main_photo_url: String(farmPayload.mainPhotoUrl ?? farmPayload.main_photo_url ?? '').trim() || null,
+      main_photo_url: rawMainPhotoUrl || null,
     };
 
     if (!baseFields.name || !baseFields.intro || !baseFields.city || !baseFields.address) {
@@ -586,13 +603,6 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
       }
     }
 
-    const isProvinceConstraintError = (err) =>
-      Boolean(
-        err &&
-          (err.code === '23514' ||
-            String(err.message || '').toLowerCase().includes('farms_province_check'))
-      );
-
     const isMissingVerificationColumnError = (err) => {
       if (!err) return false;
       const msg = String(err.message || '').toLowerCase();
@@ -608,14 +618,6 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
       delete next.verification_documents;
       return next;
     };
-
-    const buildLegacyProvinceFields = (fields) => ({
-      ...fields,
-      province: 'Batangas',
-      address: fields.address.toLowerCase().includes(fields.province.toLowerCase())
-        ? fields.address
-        : `${fields.address}, ${fields.province}`,
-    });
 
     const FARM_SELECT_COLUMNS =
       'id, owner_id, name, intro, city, province, address, pin, main_photo_url, status, rejection_note, approved_at, approved_by, created_at';
@@ -645,33 +647,11 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
         error = retry.error;
       }
 
-      if (error && isProvinceConstraintError(error)) {
-        workingFields = buildLegacyProvinceFields(workingFields);
-        const retry = await supabase
-          .from('farms')
-          .update(workingFields)
-          .eq('id', targetFarmId)
-          .eq('owner_id', ownerId)
-          .select(FARM_SELECT_COLUMNS)
-          .single();
-        data = retry.data;
-        error = retry.error;
-
-        if (error && isMissingVerificationColumnError(error)) {
-          const retryWithoutDocs = await supabase
-            .from('farms')
-            .update(omitVerificationDocuments(workingFields))
-            .eq('id', targetFarmId)
-            .eq('owner_id', ownerId)
-            .select(FARM_SELECT_COLUMNS)
-            .single();
-          data = retryWithoutDocs.data;
-          error = retryWithoutDocs.error;
-        }
-      }
-
       if (error) {
-        return { data: null, error };
+        return {
+          data: null,
+          error: new Error(sanitizeErrorMessage(error, 'Could not save your farm profile right now.')),
+        };
       }
       savedFarm = data;
     } else {
@@ -700,35 +680,11 @@ export async function saveOwnerFarm(ownerId, farmPayload, openingDays = null) {
         error = retry.error;
       }
 
-      if (error && isProvinceConstraintError(error)) {
-        workingPayload = {
-          ...workingPayload,
-          ...buildLegacyProvinceFields(baseFields),
-        };
-        if (!Object.prototype.hasOwnProperty.call(baseFields, 'verification_documents')) {
-          workingPayload = omitVerificationDocuments(workingPayload);
-        }
-        const retry = await supabase
-          .from('farms')
-          .insert(workingPayload)
-          .select(FARM_SELECT_COLUMNS)
-          .single();
-        data = retry.data;
-        error = retry.error;
-
-        if (error && isMissingVerificationColumnError(error)) {
-          const retryWithoutDocs = await supabase
-            .from('farms')
-            .insert(omitVerificationDocuments(workingPayload))
-            .select(FARM_SELECT_COLUMNS)
-            .single();
-          data = retryWithoutDocs.data;
-          error = retryWithoutDocs.error;
-        }
-      }
-
       if (error) {
-        return { data: null, error };
+        return {
+          data: null,
+          error: new Error(sanitizeErrorMessage(error, 'Could not create your farm profile right now.')),
+        };
       }
       savedFarm = data;
     }
@@ -979,7 +935,7 @@ export async function uploadVerificationDocument({
   if (!activeOwnerId && !farmId) {
     return {
       data: null,
-      error: new Error('[auth] Sign in before uploading verification documents.'),
+      error: new Error('Sign in before uploading verification documents.'),
     };
   }
 
@@ -1010,10 +966,6 @@ export async function uploadVerificationDocument({
   if (uploadResult.error && farmId && activeOwnerId && primaryFolder !== activeOwnerId) {
     const errText = String(uploadResult.error.message || '').toLowerCase();
     if (errText.includes('row-level security') || errText.includes('policy')) {
-      console.warn(
-        `[VerificationUpload] storage.upload retry via owner folder (${activeOwnerId}) after farm folder denial:`,
-        uploadResult.error.message
-      );
       const fallbackResult = await uploadFarmDocument(file, activeOwnerId, docType);
       if (!fallbackResult.error) {
         uploadResult = fallbackResult;
@@ -1022,14 +974,14 @@ export async function uploadVerificationDocument({
   }
 
   if (uploadResult.error) {
-    console.error(
-      `[VerificationUpload] step="storage.upload" bucket="${FARM_DOCUMENTS_BUCKET}" folder="${primaryFolder}" error:`,
-      uploadResult.error
-    );
+    console.error('[VerificationUpload] Storage upload failed:', uploadResult.error);
     return {
       data: null,
       error: new Error(
-        `[storage.upload · bucket "${FARM_DOCUMENTS_BUCKET}"] ${uploadResult.error.message}`
+        sanitizeErrorMessage(
+          uploadResult.error,
+          'Could not upload your verification document right now. Please try again.'
+        )
       ),
     };
   }
@@ -1043,13 +995,15 @@ export async function uploadVerificationDocument({
     });
 
     if (metaError) {
-      console.error(
-        `[VerificationUpload] step="db.update" table="public.farms" column="verification_documents" farmId="${farmId}" error:`,
-        metaError
-      );
+      console.error('[VerificationUpload] Metadata update failed:', metaError);
       return {
         data: uploadedDoc,
-        error: new Error(`[db.update · table "public.farms"] ${metaError.message}`),
+        error: new Error(
+          sanitizeErrorMessage(
+            metaError,
+            'Your document was uploaded, but we could not update your farm verification record. Please refresh and try again.'
+          )
+        ),
       };
     }
   }
@@ -1073,7 +1027,7 @@ export async function removeVerificationDocument(farmId, doc, { ownerId = null }
   const bucket = doc?.bucket || FARM_DOCUMENTS_BUCKET;
 
   if (!farmId && !path) {
-    return { data: null, error: new Error('Missing farm ID and verification document path.') };
+    return { data: null, error: new Error('Missing verification document reference.') };
   }
 
   let activeOwnerId = ownerId;
@@ -1087,13 +1041,15 @@ export async function removeVerificationDocument(farmId, doc, { ownerId = null }
   if (path) {
     const { error: storageError } = await supabase.storage.from(bucket).remove([path]);
     if (storageError) {
-      console.error(
-        `[VerificationRemove] step="storage.remove" bucket="${bucket}" path="${path}" error:`,
-        storageError
-      );
+      console.error('[VerificationRemove] Storage remove failed:', storageError);
       return {
         data: null,
-        error: new Error(`[storage.remove · bucket "${bucket}"] ${storageError.message}`),
+        error: new Error(
+          sanitizeErrorMessage(
+            storageError,
+            'Could not remove this verification document. Approved farm documents are locked for compliance.'
+          )
+        ),
       };
     }
   }
@@ -1105,13 +1061,15 @@ export async function removeVerificationDocument(farmId, doc, { ownerId = null }
       { ownerId: activeOwnerId }
     );
     if (metaError) {
-      console.error(
-        `[VerificationRemove] step="db.update" table="public.farms" column="verification_documents" farmId="${farmId}" error:`,
-        metaError
-      );
+      console.error('[VerificationRemove] Metadata update failed:', metaError);
       return {
         data: remainingDocs || [],
-        error: new Error(`[db.update · table "public.farms"] ${metaError.message}`),
+        error: new Error(
+          sanitizeErrorMessage(
+            metaError,
+            'Could not update your verification document list right now.'
+          )
+        ),
       };
     }
     return { data: remainingDocs || [], error: null };
@@ -1125,6 +1083,14 @@ export async function saveOwnerExperience(farmId, experiencePayload) {
     return { data: null, error: new Error('Create your farm profile before adding experiences.') };
   }
 
+  const rawPhotoUrl = String(experiencePayload.photoUrl ?? experiencePayload.photo_url ?? '').trim();
+  if (rawPhotoUrl && !isValidPhotoUrl(rawPhotoUrl)) {
+    return {
+      data: null,
+      error: new Error('Experience photo URL must start with https:// or be an uploaded image.'),
+    };
+  }
+
   const fields = {
     category_id: experiencePayload.categoryId ?? experiencePayload.category_id,
     name: String(experiencePayload.name || '').trim(),
@@ -1132,7 +1098,7 @@ export async function saveOwnerExperience(farmId, experiencePayload) {
     duration_minutes: Math.max(15, Number(experiencePayload.durationMinutes ?? experiencePayload.duration_minutes ?? 90)),
     price_per_guest: Math.max(0, Number(experiencePayload.pricePerGuest ?? experiencePayload.price_per_guest ?? 0)),
     max_guests: Math.max(1, Number(experiencePayload.maxGuests ?? experiencePayload.max_guests ?? 10)),
-    photo_url: String(experiencePayload.photoUrl ?? experiencePayload.photo_url ?? '').trim() || null,
+    photo_url: rawPhotoUrl || null,
     status: experiencePayload.status === 'published' ? 'published' : 'draft',
   };
 
@@ -1165,7 +1131,12 @@ export async function saveOwnerExperience(farmId, experiencePayload) {
       `)
       .single();
 
-    if (error) return { data: null, error };
+    if (error) {
+      return {
+        data: null,
+        error: new Error(sanitizeErrorMessage(error, 'Could not update this experience right now.')),
+      };
+    }
     return { data: normalizeOwnerExperience(data), error: null };
   }
 
@@ -1191,8 +1162,22 @@ export async function saveOwnerExperience(farmId, experiencePayload) {
     `)
     .single();
 
-  if (error) return { data: null, error };
+  if (error) {
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(error, 'Could not create this experience right now.')),
+    };
+  }
   return { data: normalizeOwnerExperience(data), error: null };
+}
+
+function normalizeComparableTime(timeValue = '') {
+  const parts = String(timeValue || '').trim().split(':');
+  if (parts.length < 2) return null;
+  const hours = Number.parseInt(parts[0], 10);
+  const minutes = Number.parseInt(parts[1], 10);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+  return hours * 60 + minutes;
 }
 
 export async function saveExperienceSlot(experienceId, slotPayload) {
@@ -1202,9 +1187,9 @@ export async function saveExperienceSlot(experienceId, slotPayload) {
 
   const capacity = Math.max(1, Number(slotPayload.capacity ?? 1));
   const fields = {
-    slot_date: slotPayload.slotDate ?? slotPayload.slot_date,
-    starts_at: slotPayload.startsAt ?? slotPayload.starts_at,
-    ends_at: slotPayload.endsAt ?? slotPayload.ends_at,
+    slot_date: String(slotPayload.slotDate ?? slotPayload.slot_date ?? '').trim(),
+    starts_at: String(slotPayload.startsAt ?? slotPayload.starts_at ?? '').trim(),
+    ends_at: String(slotPayload.endsAt ?? slotPayload.ends_at ?? '').trim(),
     capacity,
     is_open: slotPayload.isOpen ?? slotPayload.is_open ?? true,
   };
@@ -1213,6 +1198,23 @@ export async function saveExperienceSlot(experienceId, slotPayload) {
     return {
       data: null,
       error: new Error('Slot date, start time, and end time are required.'),
+    };
+  }
+
+  const todayIso = toIsoDateString(new Date());
+  if (fields.slot_date < todayIso) {
+    return {
+      data: null,
+      error: new Error('Slot date cannot be in the past. Please choose today or a future date.'),
+    };
+  }
+
+  const startMinutes = normalizeComparableTime(fields.starts_at);
+  const endMinutes = normalizeComparableTime(fields.ends_at);
+  if (startMinutes === null || endMinutes === null || endMinutes <= startMinutes) {
+    return {
+      data: null,
+      error: new Error('End time must be later than the start time.'),
     };
   }
 
@@ -1232,7 +1234,10 @@ export async function saveExperienceSlot(experienceId, slotPayload) {
           error: new Error('Capacity cannot be less than the number of already booked guests.'),
         };
       }
-      return { data: null, error };
+      return {
+        data: null,
+        error: new Error(sanitizeErrorMessage(error, 'Could not update this time slot right now.')),
+      };
     }
 
     return { data: normalizeOwnerSlot(data), error: null };
@@ -1248,7 +1253,12 @@ export async function saveExperienceSlot(experienceId, slotPayload) {
     .select('id, experience_id, slot_date, starts_at, ends_at, capacity, booked_count, is_open')
     .single();
 
-  if (error) return { data: null, error };
+  if (error) {
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(error, 'Could not create this time slot right now.')),
+    };
+  }
   return { data: normalizeOwnerSlot(data), error: null };
 }
 
@@ -1260,7 +1270,12 @@ export async function toggleSlotOpen(slotId, isOpen) {
     .select('id, experience_id, slot_date, starts_at, ends_at, capacity, booked_count, is_open')
     .single();
 
-  if (error) return { data: null, error };
+  if (error) {
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(error, 'Could not update slot availability right now.')),
+    };
+  }
   return { data: normalizeOwnerSlot(data), error: null };
 }
 
@@ -1275,7 +1290,9 @@ export async function deleteExperienceSlot(slotId) {
     .eq('id', slotId)
     .maybeSingle();
 
-  if (fetchError) return { error: fetchError };
+  if (fetchError) {
+    return { error: new Error(sanitizeErrorMessage(fetchError, 'Could not load this slot right now.')) };
+  }
   if (!existing) return { error: new Error('Session slot not found.') };
   if ((existing.booked_count ?? 0) > 0) {
     return {
@@ -1294,18 +1311,31 @@ export async function deleteExperienceSlot(slotId) {
         ),
       };
     }
-    return { error };
+    return { error: new Error(sanitizeErrorMessage(error, 'Could not delete this slot right now.')) };
   }
 
   return { error: null };
 }
 
-export async function confirmOwnerBooking(bookingId, { markCashPaid = true } = {}) {
-  const { data: existing, error: fetchError } = await supabase
+function isMissingRpcError(error) {
+  if (!error) return false;
+  const code = String(error.code || '').toUpperCase();
+  const message = String(error.message || '').toLowerCase();
+  return (
+    code === '42883' ||
+    code === 'PGRST202' ||
+    message.includes('could not find the function') ||
+    (message.includes('function') && message.includes('does not exist'))
+  );
+}
+
+export async function confirmOwnerBooking(bookingId, { farmId = null, markCashPaid = true } = {}) {
+  let lookupQuery = supabase
     .from('bookings')
     .select(`
       id,
       ref,
+      farm_id,
       status,
       payment_method,
       payments (
@@ -1322,25 +1352,49 @@ export async function confirmOwnerBooking(bookingId, { markCashPaid = true } = {
         used_at
       )
     `)
-    .eq('id', bookingId)
-    .maybeSingle();
+    .eq('id', bookingId);
+
+  if (farmId) {
+    lookupQuery = lookupQuery.eq('farm_id', farmId);
+  }
+
+  const { data: existing, error: fetchError } = await lookupQuery.maybeSingle();
 
   if (fetchError) {
-    return { data: null, error: fetchError };
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(fetchError, 'Could not load booking details right now.')),
+    };
   }
   if (!existing) {
-    return { data: null, error: new Error('Booking not found.') };
+    return { data: null, error: new Error('Booking not found for this farm.') };
+  }
+  if (existing.status !== 'pending') {
+    return { data: null, error: new Error('Only pending bookings can be confirmed.') };
   }
 
-  const { data: updatedBooking, error: updateError } = await supabase
+  let updateQuery = supabase
     .from('bookings')
     .update({ status: 'confirmed' })
     .eq('id', bookingId)
+    .eq('status', 'pending');
+
+  if (farmId) {
+    updateQuery = updateQuery.eq('farm_id', farmId);
+  }
+
+  const { data: updatedBooking, error: updateError } = await updateQuery
     .select('id, ref, status')
-    .single();
+    .maybeSingle();
 
   if (updateError) {
-    return { data: null, error: updateError };
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(updateError, 'Could not confirm this booking right now.')),
+    };
+  }
+  if (!updatedBooking) {
+    return { data: null, error: new Error('This booking is no longer pending confirmation.') };
   }
 
   const payments = Array.isArray(existing.payments)
@@ -1365,7 +1419,10 @@ export async function confirmOwnerBooking(bookingId, { markCashPaid = true } = {
       .single();
 
     if (paymentError) {
-      return { data: { booking: updatedBooking, payment: null, ticket: null }, error: paymentError };
+      return {
+        data: { booking: updatedBooking, payment: null, ticket: null },
+        error: new Error(sanitizeErrorMessage(paymentError, 'Booking confirmed, but payment status could not be updated.')),
+      };
     }
     updatedPayment = paidRow;
   }
@@ -1400,7 +1457,7 @@ export async function confirmOwnerBooking(bookingId, { markCashPaid = true } = {
     if (ticketError) {
       return {
         data: { booking: updatedBooking, payment: updatedPayment, ticket: null },
-        error: ticketError,
+        error: new Error(sanitizeErrorMessage(ticketError, 'Booking confirmed, but QR ticket could not be issued.')),
       };
     }
   }
@@ -1415,32 +1472,60 @@ export async function confirmOwnerBooking(bookingId, { markCashPaid = true } = {
   };
 }
 
-export async function declineOwnerBooking(bookingId, reason = 'Declined by farm owner') {
-  const { data: existing, error: fetchError } = await supabase
+export async function declineOwnerBooking(
+  bookingId,
+  reason = 'Declined by farm owner',
+  { farmId = null } = {}
+) {
+  let lookupQuery = supabase
     .from('bookings')
-    .select('id, status, payment_method, payments (id, provider, status)')
-    .eq('id', bookingId)
-    .maybeSingle();
+    .select('id, farm_id, status, payment_method, payments (id, provider, status)')
+    .eq('id', bookingId);
+
+  if (farmId) {
+    lookupQuery = lookupQuery.eq('farm_id', farmId);
+  }
+
+  const { data: existing, error: fetchError } = await lookupQuery.maybeSingle();
 
   if (fetchError) {
-    return { data: null, error: fetchError };
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(fetchError, 'Could not load booking details right now.')),
+    };
   }
   if (!existing) {
-    return { data: null, error: new Error('Booking not found.') };
+    return { data: null, error: new Error('Booking not found for this farm.') };
+  }
+  if (existing.status !== 'pending') {
+    return { data: null, error: new Error('Only pending bookings can be declined.') };
   }
 
-  const { data: updatedBooking, error: updateError } = await supabase
+  let updateQuery = supabase
     .from('bookings')
     .update({
       status: 'declined',
       cancellation_reason: reason,
     })
     .eq('id', bookingId)
+    .eq('status', 'pending');
+
+  if (farmId) {
+    updateQuery = updateQuery.eq('farm_id', farmId);
+  }
+
+  const { data: updatedBooking, error: updateError } = await updateQuery
     .select('id, status, cancellation_reason')
-    .single();
+    .maybeSingle();
 
   if (updateError) {
-    return { data: null, error: updateError };
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(updateError, 'Could not decline this booking right now.')),
+    };
+  }
+  if (!updatedBooking) {
+    return { data: null, error: new Error('This booking is no longer pending confirmation.') };
   }
 
   const payments = Array.isArray(existing.payments)
@@ -1464,46 +1549,101 @@ export async function declineOwnerBooking(bookingId, reason = 'Declined by farm 
   return { data: updatedBooking, error: null };
 }
 
-export async function checkInTicket(ticketId, farmId = null) {
-  const nowIso = new Date().toISOString();
-
-  if (farmId) {
-    const { data: ticketLookup, error: lookupError } = await supabase
+export async function checkInTicket(ticketId, farmId = null, ticketCode = null) {
+  let resolvedCode = String(ticketCode || '').trim();
+  if (!resolvedCode && ticketId && farmId) {
+    const { data: codeLookup } = await supabase
       .from('tickets')
-      .select('id, booking_id, bookings (id, farm_id)')
+      .select('code')
       .eq('id', ticketId)
       .maybeSingle();
+    if (codeLookup?.code) {
+      resolvedCode = codeLookup.code;
+    }
+  }
 
-    if (lookupError) {
+  // Primary path: atomic server-side check-in RPC
+  if (farmId && resolvedCode) {
+    const { data: rpcData, error: rpcError } = await supabase.rpc('check_in_ticket_atomic', {
+      p_farm_id: farmId,
+      p_ticket_code: resolvedCode,
+    });
+
+    if (!rpcError && rpcData?.booking) {
       return {
-        data: null,
-        error: new Error(sanitizeErrorMessage(lookupError, 'Check-in failed. Please try again.')),
+        data: {
+          ticket: rpcData.ticket || null,
+          booking: rpcData.booking,
+        },
+        error: null,
       };
     }
 
-    const linkedBooking = Array.isArray(ticketLookup?.bookings)
-      ? ticketLookup.bookings[0]
-      : ticketLookup?.bookings;
-
-    if (!ticketLookup || !linkedBooking || linkedBooking.farm_id !== farmId) {
+    if (rpcError && !isMissingRpcError(rpcError)) {
       return {
         data: null,
-        error: new Error('Invalid ticket for this farm.'),
+        error: new Error(sanitizeErrorMessage(rpcError, 'Check-in failed. Please try again.')),
       };
     }
+  }
+
+  // Backward-compatible fallback if 008_security_hardening.sql has not been executed yet
+  const nowIso = new Date().toISOString();
+
+  const { data: ticketLookup, error: lookupError } = await supabase
+    .from('tickets')
+    .select('id, booking_id, used_at, bookings (id, farm_id, status)')
+    .eq('id', ticketId)
+    .maybeSingle();
+
+  if (lookupError) {
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(lookupError, 'Check-in failed. Please try again.')),
+    };
+  }
+
+  const linkedBooking = Array.isArray(ticketLookup?.bookings)
+    ? ticketLookup.bookings[0]
+    : ticketLookup?.bookings;
+
+  if (!ticketLookup || !linkedBooking || (farmId && linkedBooking.farm_id !== farmId)) {
+    return {
+      data: null,
+      error: new Error('Invalid ticket for this farm.'),
+    };
+  }
+
+  if (ticketLookup.used_at) {
+    return {
+      data: null,
+      error: new Error('This QR pass has already been checked in.'),
+    };
+  }
+
+  if (linkedBooking.status !== 'confirmed') {
+    return {
+      data: null,
+      error: new Error('Only confirmed bookings can be checked in at the gate.'),
+    };
   }
 
   const { data: ticketRow, error: ticketError } = await supabase
     .from('tickets')
     .update({ used_at: nowIso })
     .eq('id', ticketId)
+    .is('used_at', null)
     .select('id, booking_id, code, issued_at, used_at')
-    .single();
+    .maybeSingle();
 
-  if (ticketError) {
+  if (ticketError || !ticketRow) {
     return {
       data: null,
-      error: new Error(sanitizeErrorMessage(ticketError, 'Check-in failed. Please try again.')),
+      error: new Error(
+        ticketError
+          ? sanitizeErrorMessage(ticketError, 'Check-in failed. Please try again.')
+          : 'This QR pass has already been checked in.'
+      ),
     };
   }
 
@@ -1513,7 +1653,8 @@ export async function checkInTicket(ticketId, farmId = null) {
       status: 'completed',
       checked_in_at: nowIso,
     })
-    .eq('id', ticketRow.booking_id);
+    .eq('id', ticketRow.booking_id)
+    .eq('status', 'confirmed');
 
   if (farmId) {
     bookingQuery = bookingQuery.eq('farm_id', farmId);
@@ -1534,12 +1675,15 @@ export async function checkInTicket(ticketId, farmId = null) {
     };
   }
 
-  await supabase
+  const { error: paymentError } = await supabase
     .from('payments')
     .update({ status: 'paid', paid_at: nowIso })
     .eq('booking_id', ticketRow.booking_id)
-    .eq('provider', 'cash')
     .eq('status', 'pending');
+
+  if (paymentError) {
+    console.error('[AgriVisit] Payment status update after check-in failed:', paymentError);
+  }
 
   return {
     data: { ticket: ticketRow, booking: bookingRow },
@@ -1556,7 +1700,8 @@ export async function completeBooking(bookingId, farmId = null) {
       status: 'completed',
       checked_in_at: nowIso,
     })
-    .eq('id', bookingId);
+    .eq('id', bookingId)
+    .in('status', ['confirmed', 'checked_in']);
 
   if (farmId) {
     bookingQuery = bookingQuery.eq('farm_id', farmId);
@@ -1571,8 +1716,8 @@ export async function completeBooking(bookingId, farmId = null) {
       data: null,
       error: new Error(
         bookingError
-          ? sanitizeErrorMessage(bookingError, 'Check-in failed. Please try again.')
-          : 'Invalid ticket for this farm.'
+          ? sanitizeErrorMessage(bookingError, 'Could not mark this booking completed right now.')
+          : 'Only confirmed or checked-in bookings for this farm can be completed.'
       ),
     };
   }
@@ -1585,12 +1730,15 @@ export async function completeBooking(bookingId, farmId = null) {
     .select('id, booking_id, code, issued_at, used_at')
     .maybeSingle();
 
-  await supabase
+  const { error: paymentError } = await supabase
     .from('payments')
     .update({ status: 'paid', paid_at: nowIso })
     .eq('booking_id', bookingId)
-    .eq('provider', 'cash')
     .eq('status', 'pending');
+
+  if (paymentError) {
+    console.error('[AgriVisit] Payment status update on booking completion failed:', paymentError);
+  }
 
   return {
     data: { booking: bookingRow, ticket: ticketRow || null },

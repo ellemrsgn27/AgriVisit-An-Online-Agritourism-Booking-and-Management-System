@@ -267,6 +267,7 @@ export default function AdminUsersPage() {
               { value: 'all', label: 'All statuses' },
               { value: 'active', label: 'Active' },
               { value: 'pending', label: 'Pending' },
+              { value: 'rejected', label: 'Rejected' },
               { value: 'suspended', label: 'Suspended' },
             ]}
           />

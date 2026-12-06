@@ -29,13 +29,12 @@ function readRecoveryUrlState() {
       })
     : '';
 
-  const hasRecoveryParams =
+  const hasRecoveryToken =
     Boolean(searchParams.get('code')) ||
-    Boolean(hashParams.get('access_token')) ||
-    searchParams.get('type') === 'recovery' ||
-    hashParams.get('type') === 'recovery';
+    Boolean(hashParams.get('access_token') && hashParams.get('type') === 'recovery') ||
+    Boolean(searchParams.get('token_hash') && searchParams.get('type') === 'recovery');
 
-  return { urlError, hasRecoveryParams };
+  return { urlError, hasRecoveryToken };
 }
 
 export default function ResetPasswordPage() {
@@ -67,7 +66,7 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     let active = true;
     let fallbackTimer = null;
-    const { urlError, hasRecoveryParams } = readRecoveryUrlState();
+    const { urlError, hasRecoveryToken } = readRecoveryUrlState();
 
     if (urlError) {
       setInvalidMessage(urlError);
@@ -88,23 +87,21 @@ export default function ResetPasswordPage() {
       if (!active || viewStateRef.current === 'success') return;
       if (event === 'PASSWORD_RECOVERY') {
         updateViewState('ready');
-      } else if (event === 'SIGNED_IN' && hasRecoveryParams && session?.user) {
+      } else if (event === 'SIGNED_IN' && hasRecoveryToken && session?.user) {
         updateViewState('ready');
       }
     });
 
-    supabase.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!active || viewStateRef.current === 'success') return;
-        const activeSession = data?.session ?? null;
+    if (hasRecoveryToken) {
+      supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (!active || viewStateRef.current === 'success') return;
+          if (data?.session?.user) {
+            updateViewState('ready');
+            return;
+          }
 
-        if (activeSession?.user && hasRecoveryParams) {
-          updateViewState('ready');
-          return;
-        }
-
-        if (hasRecoveryParams) {
           fallbackTimer = window.setTimeout(async () => {
             if (!active || viewStateRef.current !== 'checking') return;
             const { data: retryData } = await supabase.auth.getSession();
@@ -115,18 +112,17 @@ export default function ResetPasswordPage() {
               updateViewState('invalid');
             }
           }, 1500);
-          return;
-        }
-
-        fallbackTimer = window.setTimeout(() => {
-          if (!active || viewStateRef.current !== 'checking') return;
+        })
+        .catch(() => {
+          if (!active || viewStateRef.current === 'success') return;
           updateViewState('invalid');
-        }, 250);
-      })
-      .catch(() => {
-        if (!active || viewStateRef.current === 'success') return;
+        });
+    } else {
+      fallbackTimer = window.setTimeout(() => {
+        if (!active || viewStateRef.current !== 'checking') return;
         updateViewState('invalid');
-      });
+      }, 300);
+    }
 
     return () => {
       active = false;
@@ -147,8 +143,8 @@ export default function ResetPasswordPage() {
     event.preventDefault();
     setError('');
 
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters long.');
+    if (newPassword.length < 12) {
+      setError('Password must be at least 12 characters long.');
       return;
     }
 
@@ -279,7 +275,7 @@ export default function ResetPasswordPage() {
               <>
                 <h1 className="auth-form-panel__heading">Set a new password.</h1>
                 <p className="auth-form-panel__text">
-                  Enter a new password of at least 6 characters for your AgriVisit account.
+                  Enter a new password of at least 12 characters for your AgriVisit account.
                 </p>
 
                 {error && (
@@ -296,7 +292,7 @@ export default function ResetPasswordPage() {
                     <PasswordInput
                       id="reset-new-password"
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={12}
                       value={newPassword}
                       onChange={(event) => setNewPassword(event.target.value)}
                       disabled={submitting}
@@ -310,7 +306,7 @@ export default function ResetPasswordPage() {
                     <PasswordInput
                       id="reset-confirm-password"
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={12}
                       value={confirmPassword}
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       disabled={submitting}

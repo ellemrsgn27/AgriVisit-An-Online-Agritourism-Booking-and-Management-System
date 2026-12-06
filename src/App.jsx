@@ -26,6 +26,7 @@ import AdminSettingsPage from './pages/admin/AdminSettingsPage.jsx';
 import FarmPage from './pages/FarmPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
 import BookingsPage from './pages/BookingsPage.jsx';
+import LegalPage from './pages/LegalPage.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
 const TouristOnly = ({ children }) => (
@@ -56,6 +57,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<DiscoveryPage />} />
       <Route path="/about" element={<HomePage />} />
+      <Route path="/terms" element={<LegalPage section="terms" />} />
+      <Route path="/privacy" element={<LegalPage section="privacy" />} />
       <Route path="/discovery" element={<RedirectToExplore />} />
       <Route path="/explore" element={<RedirectToExplore />} />
       <Route path="/farms" element={<RedirectToExplore />} />

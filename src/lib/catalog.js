@@ -188,6 +188,18 @@ export function matchesDateFilter(openSlots = [], dateFilter = '') {
   );
 }
 
+export function isValidPhotoUrl(url) {
+  const cleaned = String(url || '').trim();
+  if (!cleaned) return true;
+  if (/^\/(?!\/)[^\s]+$/.test(cleaned)) return true;
+  try {
+    const parsed = new URL(cleaned);
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function parseCoordinates(pin, province) {
   if (pin) {
     const dmsMatch = String(pin).match(
@@ -198,14 +210,24 @@ export function parseCoordinates(pin, province) {
       let longitude = Number.parseFloat(dmsMatch[3]);
       if (dmsMatch[2]?.toUpperCase() === 'S') latitude = -Math.abs(latitude);
       if (dmsMatch[4]?.toUpperCase() === 'W') longitude = -Math.abs(longitude);
-      if (!Number.isNaN(latitude) && !Number.isNaN(longitude)) {
+      if (
+        Number.isFinite(latitude) &&
+        Number.isFinite(longitude) &&
+        latitude >= -90 &&
+        latitude <= 90 &&
+        longitude >= -180 &&
+        longitude <= 180
+      ) {
         return { latitude, longitude };
       }
     }
   }
-  const [latitude, longitude] =
-    PROVINCE_COORDINATES[province] || PROVINCE_COORDINATES.Batangas;
-  return { latitude, longitude };
+  const coords = PROVINCE_COORDINATES[province];
+  if (Array.isArray(coords) && coords.length === 2) {
+    return { latitude: coords[0], longitude: coords[1] };
+  }
+  // Neutral geographic center of the Philippines when province is unknown
+  return { latitude: 12.8797, longitude: 121.774 };
 }
 
 export function formatOpeningHoursSummary(openingDays = []) {

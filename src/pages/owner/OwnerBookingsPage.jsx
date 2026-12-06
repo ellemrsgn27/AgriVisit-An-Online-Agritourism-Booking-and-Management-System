@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Check, Copy, Mail, MessageSquare, Phone, X } from 'lucide-react';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import {
   completeBooking,
   confirmOwnerBooking,
@@ -23,6 +24,7 @@ const TABS = [
 const STATUS_LABEL = {
   pending: 'Awaiting reply',
   confirmed: 'Confirmed',
+  checked_in: 'Checked in',
   completed: 'Checked in',
   cancelled: 'Cancelled',
   declined: 'Declined',
@@ -65,6 +67,9 @@ function buildMessageTemplates(booking, farm) {
 
 function matchesTab(booking, tabKey) {
   if (tabKey === 'all') return true;
+  if (tabKey === 'completed') {
+    return booking.status === 'completed' || booking.status === 'checked_in';
+  }
   if (tabKey === 'closed') {
     return booking.status === 'cancelled' || booking.status === 'declined';
   }
@@ -88,6 +93,14 @@ export default function OwnerBookingsPage() {
   const [messageSubject, setMessageSubject] = useState('');
   const [messageBody, setMessageBody] = useState('');
   const [toast, setToast] = useState('');
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const showToast = useCallback((text) => {
     setToast(text);
@@ -120,8 +133,9 @@ export default function OwnerBookingsPage() {
     setLoading(true);
     setLoadError('');
     const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (!isMountedRef.current) return;
     if (error) {
-      setLoadError(error.message || 'We could not load your farm bookings right now.');
+      setLoadError(sanitizeErrorMessage(error, 'We could not load your farm bookings right now.'));
       setLoading(false);
       return;
     }
@@ -145,7 +159,7 @@ export default function OwnerBookingsPage() {
       const { data, error } = await fetchOwnerWorkspace(account.id);
       if (!active) return;
       if (error) {
-        setLoadError(error.message || 'We could not load your farm bookings right now.');
+        setLoadError(sanitizeErrorMessage(error, 'We could not load your farm bookings right now.'));
         setLoading(false);
         return;
       }
@@ -170,7 +184,9 @@ export default function OwnerBookingsPage() {
 
   const pendingCount = rows.filter((booking) => booking.status === 'pending').length;
   const confirmedCount = rows.filter((booking) => booking.status === 'confirmed').length;
-  const completedCount = rows.filter((booking) => booking.status === 'completed').length;
+  const completedCount = rows.filter(
+    (booking) => booking.status === 'completed' || booking.status === 'checked_in'
+  ).length;
   const activeGuestCount = rows
     .filter((booking) => booking.status !== 'cancelled' && booking.status !== 'declined')
     .reduce((sum, booking) => sum + booking.guests, 0);
@@ -236,14 +252,18 @@ export default function OwnerBookingsPage() {
     setNotice('');
     setActionError('');
 
-    const { data, error } = await confirmOwnerBooking(booking.id);
+    const { data, error } = await confirmOwnerBooking(booking.id, { farmId: farm?.id });
+    if (!isMountedRef.current) return;
     if (error) {
-      setActionError(error.message || 'Could not confirm this booking. Please try again.');
+      setActionError(
+        sanitizeErrorMessage(error, 'Could not confirm this booking. Please try again.')
+      );
       setBusyAction('');
       return;
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setNotice(
       data?.ticket?.code
         ? `Booking ${booking.ref} confirmed and QR pass ${data.ticket.code} issued.`
@@ -258,14 +278,18 @@ export default function OwnerBookingsPage() {
     setNotice('');
     setActionError('');
 
-    const { error } = await declineOwnerBooking(booking.id);
+    const { error } = await declineOwnerBooking(booking.id, { farmId: farm?.id });
+    if (!isMountedRef.current) return;
     if (error) {
-      setActionError(error.message || 'Could not decline this booking. Please try again.');
+      setActionError(
+        sanitizeErrorMessage(error, 'Could not decline this booking. Please try again.')
+      );
       setBusyAction('');
       return;
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setNotice(`Booking ${booking.ref} declined and session slots released.`);
     setBusyAction('');
   }
@@ -276,14 +300,16 @@ export default function OwnerBookingsPage() {
     setNotice('');
     setActionError('');
 
-    const { error } = await completeBooking(booking.id);
+    const { error } = await completeBooking(booking.id, farm?.id);
+    if (!isMountedRef.current) return;
     if (error) {
-      setActionError(error.message || 'Could not mark this booking completed.');
+      setActionError(sanitizeErrorMessage(error, 'Could not mark this booking completed.'));
       setBusyAction('');
       return;
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setNotice(`Booking ${booking.ref} marked as checked in and completed.`);
     setBusyAction('');
   }
@@ -402,7 +428,11 @@ export default function OwnerBookingsPage() {
                   </span>
                   <span
                     className={`booking-status booking-status--${
-                      booking.status === 'declined' ? 'cancelled' : booking.status
+                      booking.status === 'declined'
+                        ? 'cancelled'
+                        : booking.status === 'checked_in'
+                          ? 'checked-in'
+                          : booking.status
                     }`}
                   >
                     {STATUS_LABEL[booking.status] || booking.status}
@@ -419,7 +449,11 @@ export default function OwnerBookingsPage() {
                 <p className="owner-booking-inspector__ref">{selected.ref}</p>
                 <span
                   className={`booking-status booking-status--${
-                    selected.status === 'declined' ? 'cancelled' : selected.status
+                    selected.status === 'declined'
+                      ? 'cancelled'
+                      : selected.status === 'checked_in'
+                        ? 'checked-in'
+                        : selected.status
                   }`}
                 >
                   {STATUS_LABEL[selected.status] || selected.status}

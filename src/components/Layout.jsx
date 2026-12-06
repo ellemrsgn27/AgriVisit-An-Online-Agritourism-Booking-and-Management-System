@@ -23,7 +23,7 @@ import {
   normalizeAccountRole,
   useAuth,
 } from '../context/AuthContext.jsx';
-import { fetchTouristBookings } from '../lib/bookings.js';
+import { BOOKINGS_UPDATED_EVENT, fetchTouristBookings } from '../lib/bookings.js';
 import BrandLogo from './BrandLogo.jsx';
 import NotificationBell from './NotificationBell.jsx';
 import ProfileMenu from './ProfileMenu.jsx';
@@ -75,8 +75,13 @@ export default function Layout({ children }) {
       setNotifLoading(false);
     }
     loadUserNotifications();
+    const handleBookingsUpdated = () => {
+      loadUserNotifications();
+    };
+    window.addEventListener(BOOKINGS_UPDATED_EVENT, handleBookingsUpdated);
     return () => {
       active = false;
+      window.removeEventListener(BOOKINGS_UPDATED_EVENT, handleBookingsUpdated);
     };
   }, [user?.id, normalizedRole]);
 
@@ -478,7 +483,9 @@ export default function Layout({ children }) {
             <Link to="/experiences">Experiences</Link>
             <Link to="/about">About &amp; How It Works</Link>
             <Link to="/story">Our story</Link>
-            <Link to="/owner/register">List your farm</Link>
+            <Link to="/register/owner">List your farm</Link>
+            <Link to="/terms">Terms</Link>
+            <Link to="/privacy">Privacy</Link>
           </nav>
         </div>
       </footer>

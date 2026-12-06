@@ -26,6 +26,11 @@ export default function TouristRegisterPage() {
     setError('');
     setConfirmationMessage('');
 
+    if (password.length < 12) {
+      setError('Password must be at least 12 characters long.');
+      return;
+    }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match. Please re-enter your password.');
       return;
@@ -211,7 +216,7 @@ export default function TouristRegisterPage() {
                   required
                 />
                 <span>
-                  I agree to the <a href="#terms">Terms of service</a> and <a href="#privacy">Privacy policy</a>.
+                  I agree to the <Link to="/terms">Terms of service</Link> and <Link to="/privacy">Privacy policy</Link>.
                 </span>
               </label>
 

@@ -350,11 +350,20 @@ function PlannerInner() {
     [catalogState.items],
   );
 
+  const messageCounterRef = useRef(0);
+  const createMessageId = (prefix) => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}-${crypto.randomUUID()}`;
+    }
+    messageCounterRef.current += 1;
+    return `${prefix}-${Date.now()}-${messageCounterRef.current}`;
+  };
+
   async function send(text) {
     const trimmed = text.trim();
     if (!trimmed || thinking) return;
 
-    const userMsg = { id: `u-${Date.now()}`, role: 'user', text: trimmed };
+    const userMsg = { id: createMessageId('u'), role: 'user', text: trimmed };
     const nextHistory = [...messages.filter((m) => m.id !== 'welcome'), userMsg];
     setMessages((m) => [...m, userMsg]);
     setInput('');
@@ -394,7 +403,7 @@ function PlannerInner() {
     setMessages((m) => [
       ...m,
       {
-        id: `a-${Date.now()}`,
+        id: createMessageId('a'),
         role: 'assistant',
         text: result.message,
         recommendations: result.recommendations,

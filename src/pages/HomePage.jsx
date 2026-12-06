@@ -105,7 +105,7 @@ export default function HomePage() {
                 <span>Browse verified farms</span>
                 <ArrowRight size={16} strokeWidth={2.1} aria-hidden="true" />
               </Link>
-              <Link className="button button--ghost" to="/owner/register">
+              <Link className="button button--ghost" to="/register/owner">
                 Partner as a farm owner
               </Link>
             </div>
@@ -166,7 +166,7 @@ export default function HomePage() {
                 Everything independent Philippine farms need to welcome guests without inbox chaos.
               </p>
             </div>
-            <Link className="button button--primary" to="/owner/register">
+            <Link className="button button--primary" to="/register/owner">
               Partner as a farm owner
             </Link>
           </div>
@@ -229,7 +229,7 @@ export default function HomePage() {
             <Link className="button button--primary" to="/">
               Browse verified farms
             </Link>
-            <Link className="about-cta-band__secondary" to="/owner/register">
+            <Link className="about-cta-band__secondary" to="/register/owner">
               Partner as a farm owner
             </Link>
           </div>

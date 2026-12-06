@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -6,9 +6,11 @@ import { buildSixMonthSeries, MonthlyBarChart } from '../../components/Analytics
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchOwnerWorkspace } from '../../lib/owner.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 
 const BOOKING_STATUS_LABEL = {
   confirmed: 'Not checked in',
+  checked_in: 'Checked in',
   completed: 'Checked in',
   pending: 'Pending',
   cancelled: 'Cancelled',
@@ -43,14 +45,25 @@ export default function OwnerOverviewPage() {
   const [workspace, setWorkspace] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const loadWorkspace = useCallback(async () => {
     if (!account?.id) return;
     setLoading(true);
     setError('');
     const { data, error: fetchError } = await fetchOwnerWorkspace(account.id);
+    if (!isMountedRef.current) return;
     if (fetchError) {
-      setError(fetchError.message || 'We could not load your owner workspace right now.');
+      setError(
+        sanitizeErrorMessage(fetchError, 'We could not load your owner workspace right now.')
+      );
       setLoading(false);
       return;
     }
@@ -68,7 +81,9 @@ export default function OwnerOverviewPage() {
       const { data, error: fetchError } = await fetchOwnerWorkspace(account.id);
       if (!active) return;
       if (fetchError) {
-        setError(fetchError.message || 'We could not load your owner workspace right now.');
+        setError(
+          sanitizeErrorMessage(fetchError, 'We could not load your owner workspace right now.')
+        );
         setLoading(false);
         return;
       }
@@ -97,10 +112,17 @@ export default function OwnerOverviewPage() {
     (booking) => booking.status === 'pending' || booking.status === 'confirmed'
   );
   const pendingCount = bookings.filter((booking) => booking.status === 'pending').length;
-  const completedCount = bookings.filter((booking) => booking.status === 'completed').length;
+  const completedCount = bookings.filter(
+    (booking) => booking.status === 'completed' || booking.status === 'checked_in'
+  ).length;
 
   const grossRevenue = bookings
-    .filter((booking) => booking.status === 'confirmed' || booking.status === 'completed')
+    .filter(
+      (booking) =>
+        booking.status === 'confirmed' ||
+        booking.status === 'checked_in' ||
+        booking.status === 'completed'
+    )
     .reduce((sum, booking) => sum + booking.total, 0);
   const paidRevenue = bookings
     .filter((booking) => booking.payment?.status === 'paid')
@@ -110,7 +132,10 @@ export default function OwnerOverviewPage() {
     () =>
       buildSixMonthSeries(
         bookings.filter(
-          (booking) => booking.status === 'confirmed' || booking.status === 'completed'
+          (booking) =>
+            booking.status === 'confirmed' ||
+            booking.status === 'checked_in' ||
+            booking.status === 'completed'
         ),
         {
           getDate: (booking) => booking.slotDate || booking.createdAt,
@@ -264,7 +289,7 @@ export default function OwnerOverviewPage() {
                       </span>
                       <span
                         className={`booking-status booking-status--${
-                          booking.status === 'completed'
+                          booking.status === 'completed' || booking.status === 'checked_in'
                             ? 'checked-in'
                             : booking.status === 'pending'
                               ? 'pending'

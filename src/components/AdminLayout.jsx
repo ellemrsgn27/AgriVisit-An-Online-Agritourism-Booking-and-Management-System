@@ -200,9 +200,15 @@ export default function AdminLayout({ title, crumb, children }) {
         </nav>
 
         <div className="admin-help">
-          <p>Platform status: all systems healthy</p>
-          <NavLink to="/admin/reports" onClick={() => setDrawerOpen(false)}>
-            View activity log ↗
+          <p>
+            {notifLoading
+              ? 'Checking live review queue…'
+              : unreadCount > 0
+                ? `${unreadCount} pending ${unreadCount === 1 ? 'review' : 'reviews'} in queue`
+                : 'All review queues clear'}
+          </p>
+          <NavLink to="/admin/approvals" onClick={() => setDrawerOpen(false)}>
+            Open review queue ↗
           </NavLink>
           <NavLink className="admin-help__site" to="/" onClick={() => setDrawerOpen(false)}>
             View public website ↗

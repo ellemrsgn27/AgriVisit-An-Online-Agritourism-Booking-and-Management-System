@@ -10,6 +10,7 @@ import {
 } from '../../components/AnalyticsCharts.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchAdminWorkspace } from '../../lib/admin.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 
 const PERIOD_OPTIONS = [
   { value: 'all', label: 'All time' },
@@ -51,7 +52,7 @@ export default function AdminReportsPage() {
     setError('');
     const { data, error: fetchError } = await fetchAdminWorkspace();
     if (fetchError) {
-      setError(fetchError.message || 'We could not load system reports right now.');
+      setError(sanitizeErrorMessage(fetchError, 'We could not load system reports right now.'));
       setLoading(false);
       return;
     }
@@ -68,7 +69,7 @@ export default function AdminReportsPage() {
       const { data, error: fetchError } = await fetchAdminWorkspace();
       if (!active) return;
       if (fetchError) {
-        setError(fetchError.message || 'We could not load system reports right now.');
+        setError(sanitizeErrorMessage(fetchError, 'We could not load system reports right now.'));
         setLoading(false);
         return;
       }
@@ -175,7 +176,7 @@ export default function AdminReportsPage() {
   }, [activeBookings]);
 
   const statusDistribution = useMemo(() => {
-    const statuses = ['confirmed', 'completed', 'pending', 'cancelled', 'declined'];
+    const statuses = ['confirmed', 'checked_in', 'completed', 'pending', 'cancelled', 'declined'];
     const total = filteredBookings.length || 1;
     return statuses.map((status) => {
       const count = filteredBookings.filter((booking) => booking.status === status).length;

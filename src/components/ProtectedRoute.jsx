@@ -41,7 +41,7 @@ export default function ProtectedRoute({
     );
   }
 
-  if (!account) {
+  if (!account || account.id !== user.id) {
     return (
       <Navigate
         to={redirectTo}

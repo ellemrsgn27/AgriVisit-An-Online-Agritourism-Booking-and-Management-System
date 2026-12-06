@@ -18,7 +18,7 @@ import {
   uploadVerificationDocument,
 } from '../lib/owner.js';
 import { parseCoordinates } from '../lib/catalog.js';
-import { supabase } from '../lib/supabase.js';
+import { sanitizeErrorMessage, supabase } from '../lib/supabase.js';
 import {
   formatFileSize,
   saveFarmVerificationMetadata,
@@ -140,6 +140,11 @@ export default function OwnerRegisterPage() {
       setError('');
       setUploadStatus('');
 
+      if (password.length < 12) {
+        setError('Password must be at least 12 characters long.');
+        return;
+      }
+
       if (password !== confirmPassword) {
         setError('Passwords do not match. Please re-enter your password.');
         return;
@@ -179,10 +184,13 @@ export default function OwnerRegisterPage() {
       }
 
       const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(' ');
-      const normalizedProvince =
-        PHILIPPINE_PROVINCES.find(
-          (item) => item.toLowerCase() === String(farmProvince || '').trim().toLowerCase()
-        ) || 'Batangas';
+      const normalizedProvince = PHILIPPINE_PROVINCES.find(
+        (item) => item.toLowerCase() === String(farmProvince || '').trim().toLowerCase()
+      );
+      if (!normalizedProvince) {
+        setError('Please select a valid Philippine province for your farm.');
+        return;
+      }
       const { latitude, longitude } = parseCoordinates(farmPin.trim(), normalizedProvince);
       const farmDraftPayload = {
         name: farmName.trim(),
@@ -298,7 +306,10 @@ export default function OwnerRegisterPage() {
 
         if (accountSyncError) {
           setError(
-            `Account created, but setting up your owner profile failed: ${accountSyncError.message}`
+            sanitizeErrorMessage(
+              accountSyncError,
+              'Account created, but setting up your owner profile failed. Please try again.'
+            )
           );
           setUploadStatus('');
           return;
@@ -314,7 +325,12 @@ export default function OwnerRegisterPage() {
             'farm-cover'
           );
           if (photoError) {
-            setError(`Account created, but farm photo upload failed: ${photoError.message}`);
+            setError(
+              sanitizeErrorMessage(
+                photoError,
+                'Account created, but farm photo upload failed. Please try again.'
+              )
+            );
             setUploadStatus('');
             return;
           }
@@ -329,7 +345,12 @@ export default function OwnerRegisterPage() {
           docType: 'business-permit',
         });
         if (permitRes.error) {
-          setError(`Account created, but business permit upload failed: ${permitRes.error.message}`);
+          setError(
+            sanitizeErrorMessage(
+              permitRes.error,
+              'Account created, but business permit upload failed. Please try again.'
+            )
+          );
           setUploadStatus('');
           return;
         }
@@ -341,7 +362,12 @@ export default function OwnerRegisterPage() {
           docType: 'owner-id',
         });
         if (idRes.error) {
-          setError(`Account created, but owner ID upload failed: ${idRes.error.message}`);
+          setError(
+            sanitizeErrorMessage(
+              idRes.error,
+              'Account created, but owner ID upload failed. Please try again.'
+            )
+          );
           setUploadStatus('');
           return;
         }
@@ -398,7 +424,10 @@ export default function OwnerRegisterPage() {
             );
             if (updateRecheckError) {
               setError(
-                `Verification documents were uploaded, but updating your farm listing failed: ${updateRecheckError.message}`
+                sanitizeErrorMessage(
+                  updateRecheckError,
+                  'Verification documents were uploaded, but updating your farm listing failed. Please try again.'
+                )
               );
               setUploadStatus('');
               return;
@@ -428,7 +457,10 @@ export default function OwnerRegisterPage() {
               }
             } else {
               setError(
-                `Verification documents were uploaded, but creating your farm listing failed: ${farmSaveError?.message || rpcError?.message || 'Unable to save farm record.'}`
+                sanitizeErrorMessage(
+                  farmSaveError || rpcError,
+                  'Verification documents were uploaded, but creating your farm listing failed. Please try again.'
+                )
               );
               setUploadStatus('');
               return;
@@ -436,7 +468,10 @@ export default function OwnerRegisterPage() {
           }
         } else {
           setError(
-            `Verification documents were uploaded, but updating your farm listing failed: ${farmSaveError?.message || 'Unable to save farm record.'}`
+            sanitizeErrorMessage(
+              farmSaveError,
+              'Verification documents were uploaded, but updating your farm listing failed. Please try again.'
+            )
           );
           setUploadStatus('');
           return;
@@ -449,7 +484,10 @@ export default function OwnerRegisterPage() {
           });
           if (metaError) {
             setError(
-              `Farm listing saved, but attaching verification document metadata failed: ${metaError.message}`
+              sanitizeErrorMessage(
+                metaError,
+                'Farm listing saved, but attaching verification document metadata failed. Please try again.'
+              )
             );
             setUploadStatus('');
             return;
@@ -473,7 +511,7 @@ export default function OwnerRegisterPage() {
             email: email.trim(),
             farmName: farmName.trim(),
             farmCity: farmCity.trim(),
-            farmProvince,
+            farmProvince: normalizedProvince,
             uploadedDocuments: hasSession
               ? uploadedDocs.map((doc) => doc.name || '').filter(Boolean)
               : [],
@@ -483,7 +521,12 @@ export default function OwnerRegisterPage() {
         },
       });
     } catch (unexpectedError) {
-      setError(unexpectedError?.message || 'Registration could not be completed. Please try again.');
+      setError(
+        sanitizeErrorMessage(
+          unexpectedError,
+          'Registration could not be completed. Please try again.'
+        )
+      );
       setUploadStatus('');
     } finally {
       if (registrationStarted) {
@@ -809,7 +852,7 @@ export default function OwnerRegisterPage() {
               <label className="reg-check">
                 <input type="checkbox" disabled={submitting} required />
                 <span>
-                  I agree to the <a href="#terms">Terms of service</a> and <a href="#privacy">Privacy policy</a>.
+                  I agree to the <Link to="/terms">Terms of service</Link> and <Link to="/privacy">Privacy policy</Link>.
                 </span>
               </label>
 

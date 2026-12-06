@@ -190,6 +190,7 @@ export default function OwnerQrCheckinPage() {
   const [decodingImage, setDecodingImage] = useState(false);
   const [scanSuccessLabel, setScanSuccessLabel] = useState('');
 
+  const isMountedRef = useRef(true);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -226,12 +227,16 @@ export default function OwnerQrCheckinPage() {
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
-    setCameraActive(false);
-    setCameraStarting(false);
+    if (isMountedRef.current) {
+      setCameraActive(false);
+      setCameraStarting(false);
+    }
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       stopCamera();
       if (highlightTimerRef.current) {
         window.clearTimeout(highlightTimerRef.current);
@@ -248,7 +253,9 @@ export default function OwnerQrCheckinPage() {
       window.clearTimeout(highlightTimerRef.current);
     }
     highlightTimerRef.current = window.setTimeout(() => {
-      setVerificationHighlighted(false);
+      if (isMountedRef.current) {
+        setVerificationHighlighted(false);
+      }
     }, 2200);
   }, []);
 
@@ -260,9 +267,9 @@ export default function OwnerQrCheckinPage() {
 
     window.requestAnimationFrame(() => {
       scrollTimerRef.current = window.setTimeout(() => {
+        if (!isMountedRef.current) return;
         const target = verifyButtonRef.current || verifyFormRef.current;
         if (!target) return;
-        target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
         const rect = target.getBoundingClientRect();
         const absoluteTop = window.scrollY + rect.top - Math.max(96, window.innerHeight * 0.35);
         window.scrollTo({ top: Math.max(0, absoluteTop), behavior: 'smooth' });
@@ -304,7 +311,7 @@ export default function OwnerQrCheckinPage() {
 
     setSelectedId(found.id);
     const prefix = sourceLabel ? `${sourceLabel}: ` : '';
-    if (found.status === 'completed' || found.ticket?.usedAt) {
+    if (found.status === 'checked_in' || found.status === 'completed' || found.ticket?.usedAt) {
       setNote(
         `${prefix}Already checked in${
           found.checkedInAt || found.ticket?.usedAt
@@ -333,6 +340,7 @@ export default function OwnerQrCheckinPage() {
     setLoading(true);
     setLoadError('');
     const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (!isMountedRef.current) return;
     if (error) {
       setLoadError(sanitizeErrorMessage(error, 'We could not load gate passes right now.'));
       setLoading(false);
@@ -349,7 +357,10 @@ export default function OwnerQrCheckinPage() {
     setSelectedId((current) => {
       if (current && loadedBookings.some((item) => item.id === current)) return current;
       const firstActive = loadedBookings.find(
-        (item) => item.status === 'confirmed' || item.status === 'completed'
+        (item) =>
+          item.status === 'confirmed' ||
+          item.status === 'checked_in' ||
+          item.status === 'completed'
       );
       return firstActive?.id || null;
     });
@@ -382,7 +393,10 @@ export default function OwnerQrCheckinPage() {
       const normalizedParam = normalizeLookupInput(ticketParam);
       if (!normalizedParam) {
         const firstActive = loadedBookings.find(
-          (item) => item.status === 'confirmed' || item.status === 'completed'
+          (item) =>
+            item.status === 'confirmed' ||
+            item.status === 'checked_in' ||
+            item.status === 'completed'
         );
         if (firstActive) {
           setSelectedId(firstActive.id);
@@ -435,6 +449,11 @@ export default function OwnerQrCheckinPage() {
         });
       }
 
+      if (!isMountedRef.current) {
+        stream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
       streamRef.current = stream;
       setCameraActive(true);
       setCameraStarting(false);
@@ -442,6 +461,7 @@ export default function OwnerQrCheckinPage() {
       const nativeDetector = createNativeQrDetector();
 
       window.requestAnimationFrame(() => {
+        if (!isMountedRef.current) return;
         const video = videoRef.current;
         if (!video || !streamRef.current) return;
         video.srcObject = streamRef.current;
@@ -452,7 +472,7 @@ export default function OwnerQrCheckinPage() {
         }
 
         scanTimerRef.current = window.setInterval(async () => {
-          if (scanBusyRef.current) return;
+          if (scanBusyRef.current || !isMountedRef.current) return;
           const activeVideo = videoRef.current;
           const canvas = canvasRef.current;
           if (!activeVideo || !canvas || activeVideo.readyState < 2) return;
@@ -492,7 +512,7 @@ export default function OwnerQrCheckinPage() {
               }
             }
 
-            if (decodedText) {
+            if (decodedText && isMountedRef.current) {
               const normalized = normalizeLookupInput(decodedText);
               const now = Date.now();
               if (
@@ -512,8 +532,11 @@ export default function OwnerQrCheckinPage() {
         }, 250);
       });
     } catch {
+      stream?.getTracks().forEach((track) => track.stop());
       stopCamera();
-      setCameraError(CAMERA_UNAVAILABLE_MSG);
+      if (isMountedRef.current) {
+        setCameraError(CAMERA_UNAVAILABLE_MSG);
+      }
     }
   }, [cameraActive, cameraStarting, stopCamera, verifyCode, scrollToVerifyPass]);
 
@@ -527,6 +550,7 @@ export default function OwnerQrCheckinPage() {
     setDecodingImage(true);
     try {
       const decoded = await decodeImageFile(file);
+      if (!isMountedRef.current) return;
       if (!decoded) {
         setCameraError(
           'No QR code detected in that image — try a clearer pass screenshot or enter the code on the right.'
@@ -539,20 +563,30 @@ export default function OwnerQrCheckinPage() {
       stopCamera();
       scrollToVerifyPass();
     } catch {
-      setCameraError(
-        'Could not read that image file — try a PNG or JPG screenshot of the QR pass.'
-      );
+      if (isMountedRef.current) {
+        setCameraError(
+          'Could not read that image file — try a PNG or JPG screenshot of the QR pass.'
+        );
+      }
     } finally {
-      setDecodingImage(false);
+      if (isMountedRef.current) {
+        setDecodingImage(false);
+      }
     }
   }
 
   const selected = rows.find((booking) => booking.id === selectedId) || null;
   const gateBookings = rows.filter(
-    (booking) => booking.status === 'confirmed' || booking.status === 'completed'
+    (booking) =>
+      booking.status === 'confirmed' ||
+      booking.status === 'checked_in' ||
+      booking.status === 'completed'
   );
   const checkedInCount = gateBookings.filter(
-    (booking) => booking.status === 'completed' || Boolean(booking.ticket?.usedAt)
+    (booking) =>
+      booking.status === 'checked_in' ||
+      booking.status === 'completed' ||
+      Boolean(booking.ticket?.usedAt)
   ).length;
 
   function handleLookup(event) {
@@ -571,7 +605,11 @@ export default function OwnerQrCheckinPage() {
       return;
     }
 
-    if (selected.status === 'completed' || selected.ticket?.usedAt) {
+    if (
+      selected.status === 'checked_in' ||
+      selected.status === 'completed' ||
+      selected.ticket?.usedAt
+    ) {
       setNote(`${selected.guestName} is already checked in.`);
       setNoteTone('warning');
       return;
@@ -586,8 +624,10 @@ export default function OwnerQrCheckinPage() {
     setNote('');
 
     const result = selected.ticket?.id
-      ? await checkInTicket(selected.ticket.id, farm.id)
+      ? await checkInTicket(selected.ticket.id, farm.id, selected.ticket.code)
       : await completeBooking(selected.id, farm.id);
+
+    if (!isMountedRef.current) return;
 
     if (result.error) {
       setNote(sanitizeErrorMessage(result.error, 'Check-in failed. Please try again.'));
@@ -597,13 +637,17 @@ export default function OwnerQrCheckinPage() {
     }
 
     await loadWorkspace();
+    if (!isMountedRef.current) return;
     setNote(`${selected.guestName} (${selected.guests} guests) checked in. Welcome to the farm!`);
     setNoteTone('success');
     setCheckingIn(false);
   }
 
   const isCheckedIn = Boolean(
-    selected && (selected.status === 'completed' || selected.ticket?.usedAt)
+    selected &&
+      (selected.status === 'checked_in' ||
+        selected.status === 'completed' ||
+        selected.ticket?.usedAt)
   );
   const isValidReady = Boolean(selected && selected.status === 'confirmed' && !isCheckedIn);
   const checkedInTimestamp = selected
@@ -929,7 +973,10 @@ export default function OwnerQrCheckinPage() {
                   </thead>
                   <tbody>
                     {gateBookings.map((arrival) => {
-                      const used = arrival.status === 'completed' || Boolean(arrival.ticket?.usedAt);
+                      const used =
+                        arrival.status === 'checked_in' ||
+                        arrival.status === 'completed' ||
+                        Boolean(arrival.ticket?.usedAt);
                       return (
                         <tr
                           key={arrival.id}

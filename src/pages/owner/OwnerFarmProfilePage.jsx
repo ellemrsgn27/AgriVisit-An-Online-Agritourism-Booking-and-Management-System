@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
@@ -7,6 +7,8 @@ import { CustomTimePicker } from '../../components/CustomPickers.jsx';
 import MapPinPicker from '../../components/MapPinPicker.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
+import { isValidPhotoUrl } from '../../lib/catalog.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import {
   buildDefaultOpeningDays,
   fetchOwnerWorkspace,
@@ -71,6 +73,14 @@ export default function OwnerFarmProfilePage() {
   const [removingDocPath, setRemovingDocPath] = useState('');
   const [docError, setDocError] = useState('');
   const [docNotice, setDocNotice] = useState('');
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const hydrate = useCallback((workspaceData) => {
     const loadedFarm = workspaceData?.farm || null;
@@ -108,8 +118,9 @@ export default function OwnerFarmProfilePage() {
       farmId: targetFarmId,
       storedDocuments,
     });
+    if (!isMountedRef.current) return;
     if (error) {
-      setDocError(error.message || 'Could not load uploaded verification documents.');
+      setDocError(sanitizeErrorMessage(error, 'Could not load uploaded verification documents.'));
       setSubmittedDocs([]);
     } else {
       const withSignedUrls = await Promise.all(
@@ -122,6 +133,7 @@ export default function OwnerFarmProfilePage() {
           };
         })
       );
+      if (!isMountedRef.current) return;
       setSubmittedDocs(withSignedUrls);
       window.dispatchEvent(new CustomEvent('agrivisit:farm-docs-updated'));
     }
@@ -133,8 +145,9 @@ export default function OwnerFarmProfilePage() {
     setLoading(true);
     setLoadError('');
     const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (!isMountedRef.current) return;
     if (error) {
-      setLoadError(error.message || 'We could not load your farm profile right now.');
+      setLoadError(sanitizeErrorMessage(error, 'We could not load your farm profile right now.'));
       setLoading(false);
       return;
     }
@@ -152,7 +165,7 @@ export default function OwnerFarmProfilePage() {
       const { data, error } = await fetchOwnerWorkspace(account.id);
       if (!active) return;
       if (error) {
-        setLoadError(error.message || 'We could not load your farm profile right now.');
+        setLoadError(sanitizeErrorMessage(error, 'We could not load your farm profile right now.'));
         setLoading(false);
         return;
       }
@@ -221,16 +234,18 @@ export default function OwnerFarmProfilePage() {
       ownerId: account.id,
       docType,
     });
+    if (!isMountedRef.current) return;
     if (uploadError) {
-      setDocError(uploadError.message || 'Could not upload verification document.');
+      setDocError(sanitizeErrorMessage(uploadError, 'Could not upload verification document.'));
       if (uploadedDoc) {
         await loadFarmDocuments(farm.id, account.id);
       }
-      setUploadingDocType('');
+      if (isMountedRef.current) setUploadingDocType('');
       return;
     }
 
     await loadFarmDocuments(farm.id, account.id);
+    if (!isMountedRef.current) return;
     setDocNotice(`Uploaded ${uploadedDoc.label || file.name} for administrator review.`);
     setUploadingDocType('');
   }
@@ -241,10 +256,13 @@ export default function OwnerFarmProfilePage() {
     setViewingDocPath(doc.path);
 
     const { data, error } = await getVerificationDocumentUrl(doc);
+    if (!isMountedRef.current) return;
     setViewingDocPath('');
 
     if (error || !data?.signedUrl) {
-      setDocError(error?.message || 'Could not open this verification document right now.');
+      setDocError(
+        sanitizeErrorMessage(error, 'Could not open this verification document right now.')
+      );
       return;
     }
 
@@ -266,8 +284,10 @@ export default function OwnerFarmProfilePage() {
       ownerId: account?.id,
     });
 
+    if (!isMountedRef.current) return;
+
     if (removeError) {
-      setDocError(removeError.message || 'Could not remove verification document.');
+      setDocError(sanitizeErrorMessage(removeError, 'Could not remove verification document.'));
       setRemovingDocPath('');
       return;
     }
@@ -314,6 +334,11 @@ export default function OwnerFarmProfilePage() {
       return;
     }
 
+    if (form.mainPhotoUrl.trim() && !isValidPhotoUrl(form.mainPhotoUrl.trim())) {
+      setSaveError('Farm photo URL must be a valid https:// link or site image path.');
+      return;
+    }
+
     setSaving(true);
     const isNew = !farm?.id;
     const { data, error } = await saveOwnerFarm(
@@ -325,8 +350,12 @@ export default function OwnerFarmProfilePage() {
       openingDays
     );
 
+    if (!isMountedRef.current) return;
+
     if (error) {
-      setSaveError(error.message || 'Could not save your farm profile. Please try again.');
+      setSaveError(
+        sanitizeErrorMessage(error, 'Could not save your farm profile. Please try again.')
+      );
       setSaving(false);
       return;
     }

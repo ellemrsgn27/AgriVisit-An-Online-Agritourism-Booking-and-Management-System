@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
 import { fetchOwnerWorkspace } from '../../lib/owner.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 
 const RANGE_OPTIONS = [
   { value: 'all', label: 'All time' },
@@ -53,14 +54,23 @@ export default function OwnerRevenuePage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [range, setRange] = useState('all');
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const loadWorkspace = useCallback(async () => {
     if (!account?.id) return;
     setLoading(true);
     setLoadError('');
     const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (!isMountedRef.current) return;
     if (error) {
-      setLoadError(error.message || 'We could not load revenue data right now.');
+      setLoadError(sanitizeErrorMessage(error, 'We could not load revenue data right now.'));
       setLoading(false);
       return;
     }
@@ -80,7 +90,7 @@ export default function OwnerRevenuePage() {
       const { data, error } = await fetchOwnerWorkspace(account.id);
       if (!active) return;
       if (error) {
-        setLoadError(error.message || 'We could not load revenue data right now.');
+        setLoadError(sanitizeErrorMessage(error, 'We could not load revenue data right now.'));
         setLoading(false);
         return;
       }
@@ -104,7 +114,10 @@ export default function OwnerRevenuePage() {
   const revenueBookings = useMemo(
     () =>
       filteredBookings.filter(
-        (booking) => booking.status === 'confirmed' || booking.status === 'completed'
+        (booking) =>
+          booking.status === 'confirmed' ||
+          booking.status === 'checked_in' ||
+          booking.status === 'completed'
       ),
     [filteredBookings]
   );
@@ -126,7 +139,9 @@ export default function OwnerRevenuePage() {
     0
   );
   const guestsHosted = revenueBookings.reduce((sum, booking) => sum + booking.guests, 0);
-  const completedCount = filteredBookings.filter((booking) => booking.status === 'completed').length;
+  const completedCount = filteredBookings.filter(
+    (booking) => booking.status === 'completed' || booking.status === 'checked_in'
+  ).length;
 
   const paymentMethodBreakdown = useMemo(() => {
     const groups = [

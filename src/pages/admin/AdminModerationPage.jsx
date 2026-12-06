@@ -4,6 +4,7 @@ import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import {
   fetchAdminWorkspace,
   updateExperienceStatus,
@@ -14,6 +15,7 @@ const BOOKING_COLUMNS = { gridTemplateColumns: '1fr 1.2fr 0.7fr 0.7fr' };
 
 const BOOKING_STATUS_TONE = {
   confirmed: 'valid',
+  checked_in: 'valid',
   completed: 'valid',
   pending: 'pending',
   cancelled: 'danger',
@@ -68,7 +70,7 @@ export default function AdminModerationPage() {
     setError('');
     const { data, error: fetchError } = await fetchAdminWorkspace();
     if (fetchError) {
-      setError(fetchError.message || 'We could not load moderation data right now.');
+      setError(sanitizeErrorMessage(fetchError, 'We could not load moderation data right now.'));
       setLoading(false);
       return;
     }
@@ -94,7 +96,7 @@ export default function AdminModerationPage() {
       const { data, error: fetchError } = await fetchAdminWorkspace();
       if (!active) return;
       if (fetchError) {
-        setError(fetchError.message || 'We could not load moderation data right now.');
+        setError(sanitizeErrorMessage(fetchError, 'We could not load moderation data right now.'));
         setLoading(false);
         return;
       }
@@ -180,7 +182,7 @@ export default function AdminModerationPage() {
     });
 
     if (updateError) {
-      setError(updateError.message || 'Could not update review visibility.');
+      setError(sanitizeErrorMessage(updateError, 'Could not update review visibility.'));
       setUpdatingReviewId(null);
       return;
     }
@@ -203,7 +205,7 @@ export default function AdminModerationPage() {
 
     const { error: updateError } = await updateExperienceStatus(experience.id, nextStatus);
     if (updateError) {
-      setError(updateError.message || 'Could not update experience status.');
+      setError(sanitizeErrorMessage(updateError, 'Could not update experience status.'));
       setUpdatingExpId(null);
       return;
     }

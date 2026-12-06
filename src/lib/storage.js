@@ -36,8 +36,9 @@ export function validateImageFile(file) {
     return { valid: false, error: 'Please select an image file.' };
   }
   const ext = getFileExtension(file.name);
-  const typeValid = file.type ? IMAGE_MIME_TYPES.has(file.type) : IMAGE_EXTENSIONS.has(ext);
-  if (!typeValid && !IMAGE_EXTENSIONS.has(ext)) {
+  const extValid = IMAGE_EXTENSIONS.has(ext);
+  const mimeValid = file.type ? IMAGE_MIME_TYPES.has(file.type.toLowerCase()) : true;
+  if (!extValid || !mimeValid) {
     return {
       valid: false,
       error: 'Unsupported image format. Please choose a JPG, PNG, or WebP file.',
@@ -60,8 +61,9 @@ export function validateDocumentFile(file) {
     return { valid: false, error: 'Please select a verification document.' };
   }
   const ext = getFileExtension(file.name);
-  const typeValid = file.type ? DOCUMENT_MIME_TYPES.has(file.type) : DOCUMENT_EXTENSIONS.has(ext);
-  if (!typeValid && !DOCUMENT_EXTENSIONS.has(ext)) {
+  const extValid = DOCUMENT_EXTENSIONS.has(ext);
+  const mimeValid = file.type ? DOCUMENT_MIME_TYPES.has(file.type.toLowerCase()) : true;
+  if (!extValid || !mimeValid) {
     return {
       valid: false,
       error: 'Unsupported document format. Please upload a PDF, JPG, PNG, or WebP file.',
@@ -215,14 +217,6 @@ export async function createDocumentSignedUrl(path, expiresInSeconds = 3600, opt
   if (!error && data?.signedUrl) {
     return {
       data: { signedUrl: data.signedUrl },
-      error: null,
-    };
-  }
-
-  const fallbackUrl = getPublicStorageUrl(FARM_DOCUMENTS_BUCKET, path);
-  if (!error && fallbackUrl) {
-    return {
-      data: { signedUrl: fallbackUrl },
       error: null,
     };
   }

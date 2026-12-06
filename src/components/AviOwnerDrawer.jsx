@@ -82,12 +82,21 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, loading, open]);
 
+  const messageCounterRef = useRef(0);
+  const createMessageId = (prefix) => {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return `${prefix}-${crypto.randomUUID()}`;
+    }
+    messageCounterRef.current += 1;
+    return `${prefix}-${Date.now()}-${messageCounterRef.current}`;
+  };
+
   async function sendPrompt(text) {
     const cleaned = text.trim();
     if (!cleaned || loading) return;
 
     const userMessage = {
-      id: `user-${Date.now()}`,
+      id: createMessageId('user'),
       role: 'user',
       text: cleaned,
     };
@@ -101,7 +110,7 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
       setMessages((prev) => [
         ...prev,
         {
-          id: `avi-${Date.now()}`,
+          id: createMessageId('avi'),
           role: 'assistant',
           text: response.reply,
           actionLabel: response.actionLabel,
@@ -113,7 +122,7 @@ export default function AviOwnerDrawer({ open, onClose, farmContext }) {
       setMessages((prev) => [
         ...prev,
         {
-          id: `avi-err-${Date.now()}`,
+          id: createMessageId('avi-err'),
           role: 'assistant',
           text: isSafety
             ? err.message

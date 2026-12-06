@@ -139,8 +139,8 @@ export default function AdminSignInPage() {
       <footer className="admin-signin__footer">
         <p>&copy; 2026 AgriVisit. Growing good things, together.</p>
         <div>
-          <span>Privacy policy</span>
-          <span>Terms of service</span>
+          <NavLink to="/privacy">Privacy policy</NavLink>
+          <NavLink to="/terms">Terms of service</NavLink>
         </div>
       </footer>
     </div>

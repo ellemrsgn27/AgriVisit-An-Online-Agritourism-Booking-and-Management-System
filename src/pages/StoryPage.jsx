@@ -65,7 +65,7 @@ export default function StoryPage() {
               AgriVisit brings local farms and curious people together — with authentic experiences and a simpler
               way to organize every visit.
             </p>
-            <Link className="our-story__button our-story__button--solid" to="/discovery">
+            <Link className="our-story__button our-story__button--solid" to="/">
               Find your farm day →
             </Link>
           </div>

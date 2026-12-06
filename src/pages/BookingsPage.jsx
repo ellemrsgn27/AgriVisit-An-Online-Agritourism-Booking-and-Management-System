@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -11,6 +11,7 @@ import {
   buildQrPassPayload,
   cancelTouristBooking,
   fetchTouristBookings,
+  isCompletedBookingStatus,
 } from '../lib/bookings.js';
 import { sanitizeErrorMessage } from '../lib/supabase.js';
 import { fetchTouristReviews, submitTouristReview } from '../lib/reviews.js';
@@ -264,6 +265,15 @@ export default function BookingsPage() {
   const [reviewError, setReviewError] = useState('');
   const [reviewNotice, setReviewNotice] = useState('');
 
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const loadBookings = useCallback(async () => {
     if (!user?.id) {
       setBookings([]);
@@ -279,6 +289,8 @@ export default function BookingsPage() {
       fetchTouristBookings(user.id),
       fetchTouristReviews(user.id),
     ]);
+
+    if (!isMountedRef.current) return;
 
     if (bookingsRes.error) {
       setError('We could not load your bookings right now. Please try again.');
@@ -374,7 +386,7 @@ export default function BookingsPage() {
   }, [impactOpen]);
 
   const upcomingCount = bookings.filter((booking) => booking.tabGroup === 'upcoming').length;
-  const completedCount = bookings.filter((booking) => booking.status === 'completed').length;
+  const completedCount = bookings.filter((booking) => isCompletedBookingStatus(booking.status)).length;
   const supportedBookings = bookings.filter(
     (booking) => booking.status !== 'cancelled' && booking.status !== 'declined'
   );
@@ -384,7 +396,6 @@ export default function BookingsPage() {
     (sum, booking) => sum + Math.max(1, Number(booking.guests) || 1),
     0
   );
-  const activeVisitCount = completedCount + upcomingCount;
   const carbonSavedKg = supportedBookings.reduce(
     (sum, booking) => sum + 4.5 * Math.max(1, Number(booking.guests) || 1),
     0
@@ -396,7 +407,7 @@ export default function BookingsPage() {
   const directFarmerSupport = Math.round(supportedTotal * 0.92);
   const foodMilesAvoidedKm = supportedBookings.length * 42;
   const reusablePacksCount = supportedGuests * 3;
-  const tierVisitCount = Math.max(activeVisitCount, completedCount);
+  const tierVisitCount = completedCount;
   const { currentTier, nextTier, visitsRemaining, progressFraction } =
     getStewardTierState(tierVisitCount);
 
@@ -416,6 +427,8 @@ export default function BookingsPage() {
       touristId: user.id,
       reason: 'Cancelled by guest',
     });
+
+    if (!isMountedRef.current) return;
 
     if (cancelError) {
       setActionError(
@@ -446,7 +459,9 @@ export default function BookingsPage() {
 
   async function handleSubmitReview(event) {
     event.preventDefault();
-    if (!user?.id || !selected || selected.status !== 'completed' || submittingReview) return;
+    if (!user?.id || !selected || !isCompletedBookingStatus(selected.status) || submittingReview) {
+      return;
+    }
 
     setReviewError('');
     setReviewNotice('');
@@ -459,6 +474,8 @@ export default function BookingsPage() {
       rating: reviewRating,
       comment: reviewComment,
     });
+
+    if (!isMountedRef.current) return;
 
     if (submitError) {
       setReviewError(
@@ -960,7 +977,7 @@ export default function BookingsPage() {
                         {cancellingId === booking.id ? 'Cancelling…' : 'Cancel booking'}
                       </button>
                     )}
-                    {booking.status === 'completed' &&
+                    {isCompletedBookingStatus(booking.status) &&
                       (reviewsByBookingId[booking.id] ? (
                         <button
                           type="button"
@@ -978,7 +995,7 @@ export default function BookingsPage() {
                           Rate visit
                         </button>
                       ))}
-                    {(booking.status === 'completed' ||
+                    {(isCompletedBookingStatus(booking.status) ||
                       booking.status === 'cancelled' ||
                       booking.status === 'declined') && (
                       <Link
@@ -1102,7 +1119,7 @@ export default function BookingsPage() {
                       </div>
                     )}
 
-                    {selected.status === 'completed' && (
+                    {isCompletedBookingStatus(selected.status) && (
                       <>
                         <div className="booking-inspector__next-step">
                           <strong>Visit completed</strong>

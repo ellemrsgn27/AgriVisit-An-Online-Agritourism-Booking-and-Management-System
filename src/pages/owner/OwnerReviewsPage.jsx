@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
 import OwnerLayout from '../../components/OwnerLayout.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { fetchOwnerWorkspace } from '../../lib/owner.js';
 import { computeRatingSummary, fetchFarmReviews } from '../../lib/reviews.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 
 export default function OwnerReviewsPage() {
   const { account } = useAuth();
@@ -13,14 +14,23 @@ export default function OwnerReviewsPage() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const loadWorkspace = useCallback(async () => {
     if (!account?.id) return;
     setLoading(true);
     setLoadError('');
     const { data, error } = await fetchOwnerWorkspace(account.id);
+    if (!isMountedRef.current) return;
     if (error) {
-      setLoadError(error.message || 'We could not load your farm details right now.');
+      setLoadError(sanitizeErrorMessage(error, 'We could not load your farm details right now.'));
       setLoading(false);
       return;
     }
@@ -28,6 +38,7 @@ export default function OwnerReviewsPage() {
     let farmReviews = [];
     if (data.farm?.id) {
       const { data: reviewData } = await fetchFarmReviews(data.farm.id);
+      if (!isMountedRef.current) return;
       farmReviews = reviewData?.reviews || [];
     }
 
@@ -47,7 +58,7 @@ export default function OwnerReviewsPage() {
       const { data, error } = await fetchOwnerWorkspace(account.id);
       if (!active) return;
       if (error) {
-        setLoadError(error.message || 'We could not load your farm details right now.');
+        setLoadError(sanitizeErrorMessage(error, 'We could not load your farm details right now.'));
         setLoading(false);
         return;
       }
@@ -71,7 +82,9 @@ export default function OwnerReviewsPage() {
     };
   }, [account?.id]);
 
-  const completedVisits = bookings.filter((booking) => booking.status === 'completed');
+  const completedVisits = bookings.filter(
+    (booking) => booking.status === 'completed' || booking.status === 'checked_in'
+  );
   const ratingSummary = computeRatingSummary(reviews);
 
   return (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
 import Icon from '../../components/Icon.jsx';
 import { getCategoryIcon } from '../../lib/catalog.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import {
   createCategory,
   fetchAdminWorkspace,
@@ -28,7 +29,7 @@ export default function AdminCategoriesPage() {
     setError('');
     const { data, error: fetchError } = await fetchAdminWorkspace();
     if (fetchError) {
-      setError(fetchError.message || 'We could not load categories right now.');
+      setError(sanitizeErrorMessage(fetchError, 'We could not load categories right now.'));
       setLoading(false);
       return;
     }
@@ -48,7 +49,7 @@ export default function AdminCategoriesPage() {
       const { data, error: fetchError } = await fetchAdminWorkspace();
       if (!active) return;
       if (fetchError) {
-        setError(fetchError.message || 'We could not load categories right now.');
+        setError(sanitizeErrorMessage(fetchError, 'We could not load categories right now.'));
         setLoading(false);
         return;
       }
@@ -101,7 +102,7 @@ export default function AdminCategoriesPage() {
     if (editingId) {
       const { error: updateError } = await updateCategory(editingId, { name: trimmed });
       if (updateError) {
-        setError(updateError.message || 'Could not rename category.');
+        setError(sanitizeErrorMessage(updateError, 'Could not rename category.'));
         setSaving(false);
         return;
       }
@@ -115,7 +116,7 @@ export default function AdminCategoriesPage() {
 
     const { error: createError } = await createCategory(trimmed);
     if (createError) {
-      setError(createError.message || 'Could not create category.');
+      setError(sanitizeErrorMessage(createError, 'Could not create category.'));
       setSaving(false);
       return;
     }
@@ -137,7 +138,7 @@ export default function AdminCategoriesPage() {
       isArchived: nextArchived,
     });
     if (updateError) {
-      setError(updateError.message || 'Could not update category archive status.');
+      setError(sanitizeErrorMessage(updateError, 'Could not update category archive status.'));
       setBusyCategoryId(null);
       return;
     }
