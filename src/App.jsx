@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import HomePage from './pages/HomePage.jsx';
 import StoryPage from './pages/StoryPage.jsx';
 import DiscoveryPage from './pages/DiscoveryPage.jsx';
@@ -27,6 +27,7 @@ import FarmPage from './pages/FarmPage.jsx';
 import CheckoutPage from './pages/CheckoutPage.jsx';
 import BookingsPage from './pages/BookingsPage.jsx';
 import LegalPage from './pages/LegalPage.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
 const TouristOnly = ({ children }) => (
@@ -53,46 +54,54 @@ function RedirectToExplore() {
 }
 
 export default function App() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   return (
-    <Routes>
-      <Route path="/" element={<DiscoveryPage />} />
-      <Route path="/about" element={<HomePage />} />
-      <Route path="/terms" element={<LegalPage section="terms" />} />
-      <Route path="/privacy" element={<LegalPage section="privacy" />} />
-      <Route path="/discovery" element={<RedirectToExplore />} />
-      <Route path="/explore" element={<RedirectToExplore />} />
-      <Route path="/farms" element={<RedirectToExplore />} />
-      <Route path="/story" element={<StoryPage />} />
-      <Route path="/experiences" element={<ExperiencesPage />} />
-      <Route path="/farm" element={<FarmPage />} />
-      <Route path="/farm/:farmId" element={<FarmPage />} />
-      <Route path="/checkout" element={<TouristOnly><CheckoutPage /></TouristOnly>} />
-      <Route path="/bookings" element={<TouristOnly><BookingsPage /></TouristOnly>} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route path="/register/tourist" element={<TouristRegisterPage />} />
-      <Route path="/register/owner" element={<OwnerRegisterPage />} />
-      <Route path="/owner/register" element={<Navigate to="/register/owner" replace />} />
-      <Route path="/pending" element={<PendingApprovalPage />} />
-      <Route path="/owner" element={<OwnerOnly><Navigate to="/owner/overview" replace /></OwnerOnly>} />
-      <Route path="/owner/overview" element={<OwnerOnly><OwnerOverviewPage /></OwnerOnly>} />
-      <Route path="/owner/farm-profile" element={<OwnerOnly><OwnerFarmProfilePage /></OwnerOnly>} />
-      <Route path="/owner/experiences" element={<OwnerOnly><OwnerExperiencesPage /></OwnerOnly>} />
-      <Route path="/owner/bookings" element={<OwnerOnly><OwnerBookingsPage /></OwnerOnly>} />
-      <Route path="/owner/checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
-      <Route path="/owner/qr-checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
-      <Route path="/owner/reviews" element={<OwnerOnly><OwnerReviewsPage /></OwnerOnly>} />
-      <Route path="/owner/revenue" element={<OwnerOnly><OwnerRevenuePage /></OwnerOnly>} />
-      <Route path="/admin" element={<AdminOnly><Navigate to="/admin/overview" replace /></AdminOnly>} />
-      <Route path="/admin/sign-in" element={<AdminSignInPage />} />
-      <Route path="/admin/overview" element={<AdminOnly><AdminOverviewPage /></AdminOnly>} />
-      <Route path="/admin/approvals" element={<AdminOnly><AdminApprovalsPage /></AdminOnly>} />
-      <Route path="/admin/users" element={<AdminOnly><AdminUsersPage /></AdminOnly>} />
-      <Route path="/admin/categories" element={<AdminOnly><AdminCategoriesPage /></AdminOnly>} />
-      <Route path="/admin/moderation" element={<AdminOnly><AdminModerationPage /></AdminOnly>} />
-      <Route path="/admin/reports" element={<AdminOnly><AdminReportsPage /></AdminOnly>} />
-      <Route path="/admin/settings" element={<AdminOnly><AdminSettingsPage /></AdminOnly>} />
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <ErrorBoundary
+      resetKey={`${location.pathname}${location.search}`}
+      onGoHome={() => navigate('/', { replace: true })}
+    >
+      <Routes>
+        <Route path="/" element={<DiscoveryPage />} />
+        <Route path="/about" element={<HomePage />} />
+        <Route path="/terms" element={<LegalPage section="terms" />} />
+        <Route path="/privacy" element={<LegalPage section="privacy" />} />
+        <Route path="/discovery" element={<RedirectToExplore />} />
+        <Route path="/explore" element={<RedirectToExplore />} />
+        <Route path="/farms" element={<RedirectToExplore />} />
+        <Route path="/story" element={<StoryPage />} />
+        <Route path="/experiences" element={<ExperiencesPage />} />
+        <Route path="/farm" element={<FarmPage />} />
+        <Route path="/farm/:farmId" element={<FarmPage />} />
+        <Route path="/checkout" element={<TouristOnly><CheckoutPage /></TouristOnly>} />
+        <Route path="/bookings" element={<TouristOnly><BookingsPage /></TouristOnly>} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/register/tourist" element={<TouristRegisterPage />} />
+        <Route path="/register/owner" element={<OwnerRegisterPage />} />
+        <Route path="/owner/register" element={<Navigate to="/register/owner" replace />} />
+        <Route path="/pending" element={<PendingApprovalPage />} />
+        <Route path="/owner" element={<OwnerOnly><Navigate to="/owner/overview" replace /></OwnerOnly>} />
+        <Route path="/owner/overview" element={<OwnerOnly><OwnerOverviewPage /></OwnerOnly>} />
+        <Route path="/owner/farm-profile" element={<OwnerOnly><OwnerFarmProfilePage /></OwnerOnly>} />
+        <Route path="/owner/experiences" element={<OwnerOnly><OwnerExperiencesPage /></OwnerOnly>} />
+        <Route path="/owner/bookings" element={<OwnerOnly><OwnerBookingsPage /></OwnerOnly>} />
+        <Route path="/owner/checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
+        <Route path="/owner/qr-checkin" element={<OwnerOnly><OwnerQrCheckinPage /></OwnerOnly>} />
+        <Route path="/owner/reviews" element={<OwnerOnly><OwnerReviewsPage /></OwnerOnly>} />
+        <Route path="/owner/revenue" element={<OwnerOnly><OwnerRevenuePage /></OwnerOnly>} />
+        <Route path="/admin" element={<AdminOnly><Navigate to="/admin/overview" replace /></AdminOnly>} />
+        <Route path="/admin/sign-in" element={<AdminSignInPage />} />
+        <Route path="/admin/overview" element={<AdminOnly><AdminOverviewPage /></AdminOnly>} />
+        <Route path="/admin/approvals" element={<AdminOnly><AdminApprovalsPage /></AdminOnly>} />
+        <Route path="/admin/users" element={<AdminOnly><AdminUsersPage /></AdminOnly>} />
+        <Route path="/admin/categories" element={<AdminOnly><AdminCategoriesPage /></AdminOnly>} />
+        <Route path="/admin/moderation" element={<AdminOnly><AdminModerationPage /></AdminOnly>} />
+        <Route path="/admin/reports" element={<AdminOnly><AdminReportsPage /></AdminOnly>} />
+        <Route path="/admin/settings" element={<AdminOnly><AdminSettingsPage /></AdminOnly>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </ErrorBoundary>
   );
 }

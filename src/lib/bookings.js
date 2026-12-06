@@ -805,6 +805,7 @@ function escapeIcsText(value = '') {
 }
 
 export function buildCalendarDataUri(booking) {
+  if (!booking) return '#';
   const dtStart = toIcsTimestamp(booking.slotDate, booking.slotStartsAt);
   const dtEnd = toIcsTimestamp(booking.slotDate, booking.slotEndsAt || booking.slotStartsAt);
   const summary = escapeIcsText(`${booking.farmName || ''} - ${booking.experienceName || ''}`);

@@ -299,14 +299,15 @@ export default function BookingsPage() {
       return;
     }
 
-    setBookings(bookingsRes.data);
+    const safeBookings = Array.isArray(bookingsRes.data) ? bookingsRes.data : [];
+    setBookings(safeBookings);
     setReviewsByBookingId(reviewsRes.data || {});
     setSelectedId((current) => {
-      if (current && bookingsRes.data.some((item) => item.id === current)) return current;
-      if (newBookingId && bookingsRes.data.some((item) => item.id === newBookingId)) {
+      if (current && safeBookings.some((item) => item.id === current)) return current;
+      if (newBookingId && safeBookings.some((item) => item.id === newBookingId)) {
         return newBookingId;
       }
-      return bookingsRes.data[0]?.id || null;
+      return safeBookings[0]?.id || null;
     });
     setLoading(false);
   }, [user?.id, newBookingId]);
@@ -338,14 +339,15 @@ export default function BookingsPage() {
         return;
       }
 
-      setBookings(bookingsRes.data);
+      const safeBookings = Array.isArray(bookingsRes.data) ? bookingsRes.data : [];
+      setBookings(safeBookings);
       setReviewsByBookingId(reviewsRes.data || {});
       setSelectedId((current) => {
-        if (current && bookingsRes.data.some((item) => item.id === current)) return current;
-        if (newBookingId && bookingsRes.data.some((item) => item.id === newBookingId)) {
+        if (current && safeBookings.some((item) => item.id === current)) return current;
+        if (newBookingId && safeBookings.some((item) => item.id === newBookingId)) {
           return newBookingId;
         }
-        return bookingsRes.data[0]?.id || null;
+        return safeBookings[0]?.id || null;
       });
       setLoading(false);
     }
@@ -387,6 +389,7 @@ export default function BookingsPage() {
 
   const upcomingCount = bookings.filter((booking) => booking.tabGroup === 'upcoming').length;
   const completedCount = bookings.filter((booking) => isCompletedBookingStatus(booking.status)).length;
+  const activeVisitCount = completedCount + upcomingCount;
   const supportedBookings = bookings.filter(
     (booking) => booking.status !== 'cancelled' && booking.status !== 'declined'
   );
@@ -1023,15 +1026,15 @@ export default function BookingsPage() {
                       size={190}
                       level="M"
                       includeMargin
-                      aria-label={`QR ticket ${selected.ticket.code} for booking ${selected.ref}`}
+                      aria-label={`QR ticket ${selected.ticket?.code || selected.ref || ''} for booking ${selected.ref || ''}`}
                     />
-                    <p className="booking-pass__reference">{selected.ticket.code}</p>
+                    <p className="booking-pass__reference">{selected.ticket?.code || selected.ref}</p>
                     <p className="booking-inspector__id">Booking ref: {selected.ref}</p>
                     <p className="booking-inspector__group">
                       {selected.guestLabel} · {selected.paymentMethodLabel} · {selected.totalLabel}
                     </p>
                     <span className="booking-pass__status">
-                      {selected.ticket.usedAt ? 'Checked in' : 'Valid · Not checked in'}
+                      {selected.ticket?.usedAt ? 'Checked in' : 'Valid · Not checked in'}
                     </span>
                     <p className="booking-entry__arrival">
                       Arrive by {selected.arrivalTimeLabel} at the main gate
@@ -1042,7 +1045,7 @@ export default function BookingsPage() {
                     <div className="booking-inspector__quick-links">
                       <a
                         href={buildCalendarDataUri(selected)}
-                        download={`${selected.ref.toLowerCase()}.ics`}
+                        download={`${(selected.ref || 'booking').toLowerCase()}.ics`}
                       >
                         Add to calendar
                       </a>
