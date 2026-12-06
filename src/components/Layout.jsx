@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronRight,
   Compass,
+  Info,
   LayoutDashboard,
   LogIn,
   LogOut,
@@ -185,6 +186,7 @@ export default function Layout({ children }) {
     const items = [
       { to: '/', label: 'Explore farms', end: true, icon: Compass },
       { to: '/experiences', label: 'Experiences', icon: Sprout },
+      { to: '/about', label: 'About', icon: Info },
       { to: '/story', label: 'Our story', icon: BookOpen },
     ];
     if (showBookingsNav) {
@@ -220,6 +222,9 @@ export default function Layout({ children }) {
             </NavLink>
             <NavLink className="primary-navigation__link" to="/experiences">
               Experiences
+            </NavLink>
+            <NavLink className="primary-navigation__link" to="/about">
+              About
             </NavLink>
             <NavLink className="primary-navigation__link" to="/story">
               Our story
@@ -471,8 +476,9 @@ export default function Layout({ children }) {
           <nav className="service-footer__links" aria-label="Footer">
             <Link to="/">Explore farms</Link>
             <Link to="/experiences">Experiences</Link>
+            <Link to="/about">About &amp; How It Works</Link>
             <Link to="/story">Our story</Link>
-            <Link to="/register/owner">Register your farm</Link>
+            <Link to="/owner/register">List your farm</Link>
           </nav>
         </div>
       </footer>

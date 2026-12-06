@@ -69,6 +69,7 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/register/tourist" element={<TouristRegisterPage />} />
       <Route path="/register/owner" element={<OwnerRegisterPage />} />
+      <Route path="/owner/register" element={<Navigate to="/register/owner" replace />} />
       <Route path="/pending" element={<PendingApprovalPage />} />
       <Route path="/owner" element={<OwnerOnly><Navigate to="/owner/overview" replace /></OwnerOnly>} />
       <Route path="/owner/overview" element={<OwnerOnly><OwnerOverviewPage /></OwnerOnly>} />
