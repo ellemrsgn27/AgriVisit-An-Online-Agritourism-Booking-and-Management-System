@@ -27,3 +27,60 @@ export async function checkSupabaseConnection() {
   console.info('[Supabase] Connected cleanly. Categories check:', data);
   return { ok: true, data };
 }
+
+const INTERNAL_ERROR_PATTERNS = [
+  /relation\s+"[^"]+"/i,
+  /column\s+"[^"]+"/i,
+  /schema\s+"[^"]+"/i,
+  /violates\s+(?:check|foreign key|unique|not-null)\s+constraint/i,
+  /duplicate\s+key\s+value/i,
+  /row-level\s+security/i,
+  /\brls\b/i,
+  /\bpgrst\d*\b/i,
+  /\bsqlstate\b/i,
+  /\bpostgres(?:ql)?\b/i,
+  /\bjwt\b/i,
+  /permission\s+denied\s+for/i,
+  /invalid\s+input\s+syntax\s+for\s+type/i,
+  /\[(?:storage|db)\.[a-z_]+/i,
+  /\bpublic\.[a-z_]+\b/i,
+];
+
+export function sanitizeErrorMessage(
+  error,
+  fallback = 'Something went wrong. Please try again.'
+) {
+  if (!error) return fallback;
+
+  console.error('[AgriVisit]', error);
+
+  const raw =
+    typeof error === 'string'
+      ? error.trim()
+      : String(error?.message || '').trim();
+
+  if (!raw) return fallback;
+
+  const lower = raw.toLowerCase();
+  if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+    return 'Unable to reach AgriVisit right now. Check your connection and try again.';
+  }
+
+  if (
+    error?.code &&
+    /^(?:22|23|42|PGRST)/i.test(String(error.code))
+  ) {
+    return fallback;
+  }
+
+  if (INTERNAL_ERROR_PATTERNS.some((pattern) => pattern.test(raw))) {
+    return fallback;
+  }
+
+  if (raw.length > 220) {
+    return fallback;
+  }
+
+  return raw;
+}
+

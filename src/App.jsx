@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import HomePage from './pages/HomePage.jsx';
 import StoryPage from './pages/StoryPage.jsx';
 import DiscoveryPage from './pages/DiscoveryPage.jsx';
@@ -29,33 +29,41 @@ import BookingsPage from './pages/BookingsPage.jsx';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 
 const TouristOnly = ({ children }) => (
-  <ProtectedRoute allowedRoles={['tourist', 'owner']} redirectTo="/login">
+  <ProtectedRoute allowedRoles={['tourist']} redirectTo="/login">
     {children}
   </ProtectedRoute>
 );
 
 const OwnerOnly = ({ children }) => (
-  <ProtectedRoute allowedRoles={['owner', 'admin']} redirectTo="/login">
+  <ProtectedRoute allowedRoles={['owner']} redirectTo="/login">
     {children}
   </ProtectedRoute>
 );
 
 const AdminOnly = ({ children }) => (
-  <ProtectedRoute allowedRoles={['admin']} redirectTo="/login">
+  <ProtectedRoute allowedRoles={['admin']} redirectTo="/admin/sign-in">
     {children}
   </ProtectedRoute>
 );
 
+function RedirectToExplore() {
+  const { search } = useLocation();
+  return <Navigate to={`/${search || ''}`} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<DiscoveryPage />} />
+      <Route path="/about" element={<HomePage />} />
+      <Route path="/discovery" element={<RedirectToExplore />} />
+      <Route path="/explore" element={<RedirectToExplore />} />
+      <Route path="/farms" element={<RedirectToExplore />} />
       <Route path="/story" element={<StoryPage />} />
-      <Route path="/discovery" element={<DiscoveryPage />} />
       <Route path="/experiences" element={<ExperiencesPage />} />
       <Route path="/farm" element={<FarmPage />} />
       <Route path="/farm/:farmId" element={<FarmPage />} />
-      <Route path="/checkout" element={<CheckoutPage />} />
+      <Route path="/checkout" element={<TouristOnly><CheckoutPage /></TouristOnly>} />
       <Route path="/bookings" element={<TouristOnly><BookingsPage /></TouristOnly>} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />

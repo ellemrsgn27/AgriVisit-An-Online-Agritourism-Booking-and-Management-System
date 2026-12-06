@@ -8,10 +8,11 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { formatPeso } from '../lib/catalog.js';
 import {
   buildCalendarDataUri,
-  buildCheckinQrUrl,
+  buildQrPassPayload,
   cancelTouristBooking,
   fetchTouristBookings,
 } from '../lib/bookings.js';
+import { sanitizeErrorMessage } from '../lib/supabase.js';
 import { fetchTouristReviews, submitTouristReview } from '../lib/reviews.js';
 import { FALLBACK_EXPERIENCE_PHOTO, handleImageFallbackError } from '../lib/media.js';
 
@@ -224,7 +225,18 @@ function StewardEmblem({ variant = 'seedling', size = 34 }) {
 }
 
 function ticketPayload(booking) {
-  return buildCheckinQrUrl(booking.ticket?.code || booking.ref);
+  return buildQrPassPayload(booking.ticket?.code || booking.ref);
+}
+
+function canCancelBooking(booking) {
+  if (!booking || !booking.canCancel) return false;
+  if (['checked_in', 'completed', 'cancelled', 'declined'].includes(booking.status)) {
+    return false;
+  }
+  if (booking.checkedInAt || booking.ticket?.usedAt) {
+    return false;
+  }
+  return true;
 }
 
 export default function BookingsPage() {
@@ -390,6 +402,12 @@ export default function BookingsPage() {
 
   async function handleCancelBooking(bookingId) {
     if (!user?.id || cancellingId) return;
+    const targetBooking = bookings.find((booking) => booking.id === bookingId);
+    if (!canCancelBooking(targetBooking)) {
+      setActionError('This booking can no longer be cancelled.');
+      return;
+    }
+
     setActionError('');
     setCancellingId(bookingId);
 
@@ -400,7 +418,9 @@ export default function BookingsPage() {
     });
 
     if (cancelError) {
-      setActionError(cancelError.message || 'Could not cancel this booking. Please try again.');
+      setActionError(
+        sanitizeErrorMessage(cancelError, 'Could not cancel this booking. Please try again.')
+      );
       setCancellingId(null);
       return;
     }
@@ -441,7 +461,9 @@ export default function BookingsPage() {
     });
 
     if (submitError) {
-      setReviewError(submitError.message || 'Could not submit your review. Please try again.');
+      setReviewError(
+        sanitizeErrorMessage(submitError, 'Could not submit your review. Please try again.')
+      );
       setSubmittingReview(false);
       return;
     }
@@ -860,7 +882,7 @@ export default function BookingsPage() {
 
                 <Link
                   className="button button--primary impact-dialog__cta"
-                  to="/discovery"
+                  to="/"
                   onClick={() => setImpactOpen(false)}
                 >
                   Book another farm to level up
@@ -877,7 +899,7 @@ export default function BookingsPage() {
         ) : bookings.length === 0 && !error ? (
           <div className="catalog-empty">
             <p>You haven&rsquo;t booked a farm visit yet. Explore verified farms to reserve your first slot.</p>
-            <Link className="button button--primary" to="/discovery">
+            <Link className="button button--primary" to="/">
               Explore verified farms
             </Link>
           </div>
@@ -928,7 +950,7 @@ export default function BookingsPage() {
                         View pass
                       </button>
                     )}
-                    {booking.canCancel && (
+                    {canCancelBooking(booking) && (
                       <button
                         type="button"
                         className="booking-card-action booking-card-action--danger"
@@ -961,7 +983,7 @@ export default function BookingsPage() {
                       booking.status === 'declined') && (
                       <Link
                         className="booking-card-action"
-                        to={booking.farmId ? `/farm/${booking.farmId}` : '/discovery'}
+                        to={booking.farmId ? `/farm/${booking.farmId}` : '/'}
                       >
                         Book again
                       </Link>
@@ -1010,7 +1032,7 @@ export default function BookingsPage() {
                       {selected.farmId && (
                         <Link to={`/farm/${selected.farmId}`}>View farm details</Link>
                       )}
-                      {selected.canCancel && !selected.ticket.usedAt && (
+                      {canCancelBooking(selected) && (
                         <button
                           type="button"
                           className="booking-card-action booking-card-action--danger"
@@ -1051,7 +1073,7 @@ export default function BookingsPage() {
                         <dt>Payment</dt>
                         <dd>{selected.paymentSummary}</dd>
                       </div>
-                      {selected.canCancel && selected.cancelFreeUntilLabel && (
+                      {canCancelBooking(selected) && selected.cancelFreeUntilLabel && (
                         <div>
                           <dt>Free cancellation</dt>
                           <dd>Until {selected.cancelFreeUntilLabel}</dd>
@@ -1067,7 +1089,7 @@ export default function BookingsPage() {
                           Your digital Farm Day Pass will appear here automatically as soon as the
                           host confirms your session.
                         </p>
-                        {selected.canCancel && (
+                        {canCancelBooking(selected) && (
                           <button
                             type="button"
                             className="booking-card-action booking-card-action--danger"
@@ -1087,7 +1109,7 @@ export default function BookingsPage() {
                           <p>Thank you for supporting {selected.farmName}.</p>
                           <Link
                             className="booking-card-action"
-                            to={selected.farmId ? `/farm/${selected.farmId}` : '/discovery'}
+                            to={selected.farmId ? `/farm/${selected.farmId}` : '/'}
                           >
                             Book again
                           </Link>
@@ -1206,7 +1228,7 @@ export default function BookingsPage() {
                         <p>{selected.paymentSummary}</p>
                         <Link
                           className="booking-card-action"
-                          to={selected.farmId ? `/farm/${selected.farmId}` : '/discovery'}
+                          to={selected.farmId ? `/farm/${selected.farmId}` : '/'}
                         >
                           Book again
                         </Link>

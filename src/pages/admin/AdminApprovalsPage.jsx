@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
+import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -13,6 +14,7 @@ import {
   updateAccountStatus,
   updateFarmStatus,
 } from '../../lib/admin.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import { formatFileSize } from '../../lib/storage.js';
 import { PHILIPPINE_PROVINCES } from '../../data/philippines.js';
 
@@ -95,6 +97,7 @@ export default function AdminApprovalsPage() {
   const [selectedFarmId, setSelectedFarmId] = useState(null);
   const [note, setNote] = useState('');
   const [busyAction, setBusyAction] = useState('');
+  const [confirmAction, setConfirmAction] = useState(null);
 
   const [documents, setDocuments] = useState([]);
   const [docsLoading, setDocsLoading] = useState(false);
@@ -116,7 +119,7 @@ export default function AdminApprovalsPage() {
     setError('');
     const { data, error: fetchError } = await fetchAdminApprovalQueue();
     if (fetchError) {
-      setError(fetchError.message || 'We could not load farm approvals right now.');
+      setError(sanitizeErrorMessage(fetchError, 'We could not load farm approvals right now.'));
       setLoading(false);
       return;
     }
@@ -143,7 +146,7 @@ export default function AdminApprovalsPage() {
       const { data, error: fetchError } = await fetchAdminApprovalQueue();
       if (!active) return;
       if (fetchError) {
-        setError(fetchError.message || 'We could not load farm approvals right now.');
+        setError(sanitizeErrorMessage(fetchError, 'We could not load farm approvals right now.'));
         setLoading(false);
         return;
       }
@@ -204,7 +207,7 @@ export default function AdminApprovalsPage() {
       const { data, error: listError } = await fetchAdminFarmDocuments(selectedFarm);
       if (!active) return;
       if (listError) {
-        setDocsError(listError.message || 'Could not load submitted documents.');
+        setDocsError(sanitizeErrorMessage(listError, 'Could not load submitted documents.'));
         setDocuments([]);
       } else {
         setDocuments(data || []);
@@ -247,7 +250,9 @@ export default function AdminApprovalsPage() {
     setBusyDocPath('');
 
     if (signError || !data?.signedUrl) {
-      setDocsError(signError?.message || 'Could not generate a signed link for this document.');
+      setDocsError(
+        sanitizeErrorMessage(signError, 'Could not generate a signed link for this document.')
+      );
       return;
     }
 
@@ -274,7 +279,9 @@ export default function AdminApprovalsPage() {
     setBusyDocPath('');
 
     if (signError || !data?.signedUrl) {
-      setDocsError(signError?.message || 'Could not generate a download link for this document.');
+      setDocsError(
+        sanitizeErrorMessage(signError, 'Could not generate a download link for this document.')
+      );
       return;
     }
 
@@ -300,7 +307,7 @@ export default function AdminApprovalsPage() {
       actorEmail,
     });
     if (approveError) {
-      setError(approveError.message || 'Could not approve this farm.');
+      setError(sanitizeErrorMessage(approveError, 'Could not approve this farm.'));
       setBusyAction('');
       return;
     }
@@ -310,27 +317,27 @@ export default function AdminApprovalsPage() {
     setBusyAction('');
   }
 
-  async function handleFarmStatusChange(nextStatus, label) {
-    if (!selectedFarm || busyAction) return;
+  async function handleFarmStatusChange(nextStatus, label, targetFarm = selectedFarm) {
+    if (!targetFarm || busyAction) return;
     setBusyAction(nextStatus);
     setError('');
     setNotice('');
 
-    const { error: updateError } = await updateFarmStatus(selectedFarm.id, nextStatus, note, {
+    const { error: updateError } = await updateFarmStatus(targetFarm.id, nextStatus, note, {
       adminId: actorId,
-      farmName: selectedFarm.name,
-      ownerName: selectedFarm.ownerName,
+      farmName: targetFarm.name,
+      ownerName: targetFarm.ownerName,
       actorName,
       actorEmail,
     });
     if (updateError) {
-      setError(updateError.message || 'Could not update farm status.');
+      setError(sanitizeErrorMessage(updateError, 'Could not update farm status.'));
       setBusyAction('');
       return;
     }
 
     await loadWorkspace();
-    setNotice(`Updated "${selectedFarm.name}" to ${label}.`);
+    setNotice(`Updated "${targetFarm.name}" to ${label}.`);
     setBusyAction('');
   }
 
@@ -347,7 +354,7 @@ export default function AdminApprovalsPage() {
         actorEmail,
       });
       if (approveError) {
-        setError(approveError.message || 'Could not approve farm owner account.');
+        setError(sanitizeErrorMessage(approveError, 'Could not approve farm owner account.'));
         setBusyAction('');
         return;
       }
@@ -374,7 +381,7 @@ export default function AdminApprovalsPage() {
       actorEmail,
     });
     if (updateError) {
-      setError(updateError.message || 'Could not update owner account status.');
+      setError(sanitizeErrorMessage(updateError, 'Could not update owner account status.'));
       setBusyAction('');
       return;
     }
@@ -382,6 +389,17 @@ export default function AdminApprovalsPage() {
     await loadWorkspace();
     setNotice(`Suspended farm owner account for ${owner.fullName}.`);
     setBusyAction('');
+  }
+
+  async function handleConfirmDestructiveAction() {
+    if (!confirmAction || busyAction) return;
+    const pending = confirmAction;
+    setConfirmAction(null);
+    if (pending.type === 'farm_suspend' && pending.farm) {
+      await handleFarmStatusChange('suspended', 'Suspended', pending.farm);
+    } else if (pending.type === 'owner_suspend' && pending.owner) {
+      await handleOwnerAccountAction(pending.owner, 'suspended');
+    }
   }
 
   return (
@@ -725,7 +743,9 @@ export default function AdminApprovalsPage() {
                       className="admin-button admin-button--destructive"
                       type="button"
                       disabled={Boolean(busyAction)}
-                      onClick={() => handleFarmStatusChange('suspended', 'Suspended')}
+                      onClick={() =>
+                        setConfirmAction({ type: 'farm_suspend', farm: selectedFarm })
+                      }
                     >
                       Suspend / reject
                     </button>
@@ -837,7 +857,9 @@ export default function AdminApprovalsPage() {
                             className="admin-button admin-button--destructive"
                             type="button"
                             disabled={Boolean(busyAction)}
-                            onClick={() => handleOwnerAccountAction(owner, 'suspended')}
+                            onClick={() =>
+                              setConfirmAction({ type: 'owner_suspend', owner })
+                            }
                           >
                             Suspend
                           </button>
@@ -919,6 +941,30 @@ export default function AdminApprovalsPage() {
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={
+          confirmAction?.type === 'farm_suspend'
+            ? 'Suspend or reject farm listing?'
+            : 'Suspend farm owner account?'
+        }
+        description={
+          confirmAction?.type === 'farm_suspend' && confirmAction.farm
+            ? `Suspending "${confirmAction.farm.name}" will immediately remove it from the public Explore catalog and log the decision in the approval audit trail.`
+            : confirmAction?.type === 'owner_suspend' && confirmAction.owner
+              ? `Suspending ${confirmAction.owner.fullName} (${confirmAction.owner.email}) will block their owner portal access until reactivated by an administrator.`
+              : ''
+        }
+        confirmLabel={
+          confirmAction?.type === 'farm_suspend' ? 'Suspend / reject farm' : 'Suspend owner'
+        }
+        cancelLabel="Cancel"
+        destructive
+        busy={Boolean(busyAction)}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={handleConfirmDestructiveAction}
+      />
     </AdminLayout>
   );
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
+import { normalizeAccountRole, useAuth } from '../context/AuthContext.jsx';
 import {
   fetchCategories,
   fetchPublishedExperiences,
@@ -20,6 +21,9 @@ const sortOptions = [
 ];
 
 export default function ExperiencesPage() {
+  const { user, account, role } = useAuth();
+  const normalizedRole = normalizeAccountRole(role || account?.role);
+  const canBook = Boolean(user && normalizedRole === 'tourist');
   const [categories, setCategories] = useState([]);
   const [experiences, setExperiences] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -110,7 +114,7 @@ export default function ExperiencesPage() {
           <div className="page-introduction__copy">
             <h1 className="page-introduction__heading">Farm experiences</h1>
             <p className="page-introduction__description">
-              Book scheduled tours, harvests, workshops, and meals hosted by verified farms.
+              Browse scheduled tours, harvests, workshops, and meals hosted by verified farms.
             </p>
           </div>
         </section>
@@ -210,7 +214,7 @@ export default function ExperiencesPage() {
                     to={`/farm/${item.farmId}`}
                     state={{ experienceId: item.id }}
                   >
-                    View &amp; book
+                    {canBook ? 'View & book' : 'View details'}
                   </Link>
                 </div>
               </article>

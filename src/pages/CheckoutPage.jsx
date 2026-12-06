@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import CustomSelect from '../components/CustomSelect.jsx';
-import { useAuth } from '../context/AuthContext.jsx';
+import { normalizeAccountRole, useAuth } from '../context/AuthContext.jsx';
+import { sanitizeErrorMessage } from '../lib/supabase.js';
 import {
   fetchApprovedFarms,
   fetchFarmDetail,
@@ -438,9 +439,9 @@ export default function CheckoutPage() {
       return;
     }
 
-    const accountRole = account.role === 'farm_owner' ? 'owner' : account.role;
-    if (accountRole !== 'tourist' && accountRole !== 'owner') {
-      setSubmitError('Bookings can only be submitted from a tourist or farm owner account.');
+    const accountRole = normalizeAccountRole(account.role);
+    if (accountRole !== 'tourist') {
+      setSubmitError('Bookings can only be submitted from a tourist account.');
       return;
     }
 
@@ -480,7 +481,10 @@ export default function CheckoutPage() {
       });
 
       if (error) {
-        const message = error.message || 'We could not complete your booking. Please try again.';
+        const message = sanitizeErrorMessage(
+          error,
+          'We could not complete your booking. Please try again.'
+        );
         setSubmitError(message);
         const lower = message.toLowerCase();
         if (
@@ -517,12 +521,12 @@ export default function CheckoutPage() {
     <Layout>
       <div className="page-shell">
         <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link to="/discovery">Explore farms</Link>
+          <Link to="/">Explore farms</Link>
           <span aria-hidden="true">/</span>
           {farm ? (
             <Link to={`/farm/${farm.id}`}>{farm.name}</Link>
           ) : (
-            <Link to="/discovery">Farm</Link>
+            <Link to="/">Farm</Link>
           )}
           <span aria-hidden="true">/</span>
           <span>Checkout</span>
@@ -542,8 +546,8 @@ export default function CheckoutPage() {
               >
                 Try again
               </button>
-              <Link className="auth-alert__action" to="/discovery">
-                Browse farms
+              <Link className="auth-alert__action" to="/">
+                Explore farms
               </Link>
             </div>
           </div>
@@ -558,7 +562,7 @@ export default function CheckoutPage() {
         {!loading && !loadError && (!farm || experiences.length === 0) && (
           <div className="catalog-empty">
             <p>No bookable experiences are available for this farm right now.</p>
-            <Link className="button button--primary" to="/discovery">
+            <Link className="button button--primary" to="/">
               Explore verified farms
             </Link>
           </div>

@@ -63,7 +63,6 @@ export default function LoginPage() {
   const [resetSending, setResetSending] = useState(false);
   const [resetError, setResetError] = useState('');
   const [resetSuccess, setResetSuccess] = useState('');
-  const [ownerWorkspaceChoice, setOwnerWorkspaceChoice] = useState(null);
   const roleGuardActiveRef = useRef(false);
 
   const accountRole = normalizeAccountRole(account?.role);
@@ -91,7 +90,7 @@ export default function LoginPage() {
   }, [location.state]);
 
   useEffect(() => {
-    if (mode === 'forgot' || passwordRecovery || ownerWorkspaceChoice) return;
+    if (mode === 'forgot' || passwordRecovery) return;
     if (loading || submitting || roleGuardActiveRef.current || !user || !account) return;
     if (accountRole === 'owner' && account.status === 'pending') return;
     if (account.status !== 'active') return;
@@ -102,8 +101,8 @@ export default function LoginPage() {
         (accountRole === 'tourist' &&
           !fromPath.startsWith('/admin') &&
           !fromPath.startsWith('/owner')) ||
-        (accountRole === 'owner' && !fromPath.startsWith('/admin')) ||
-        (accountRole === 'admin' && fromPath.startsWith('/admin'));
+        (accountRole === 'owner' && fromPath.startsWith('/owner')) ||
+        (accountRole === 'admin' && fromPath.startsWith('/admin') && fromPath !== '/admin/sign-in');
       if (canReturn) {
         navigate(`${fromPath}${returnTarget.search || ''}`, {
           replace: true,
@@ -117,7 +116,6 @@ export default function LoginPage() {
   }, [
     mode,
     passwordRecovery,
-    ownerWorkspaceChoice,
     loading,
     submitting,
     user,
@@ -165,7 +163,7 @@ export default function LoginPage() {
         return;
       }
       setResetSuccess(
-        `Password reset link sent to ${trimmedEmail}. Check your inbox (and spam folder) to set a new password.`
+        'If an account exists for that email address, a password reset link has been sent. Check your inbox and spam folder.'
       );
     } finally {
       setResetSending(false);
@@ -176,7 +174,6 @@ export default function LoginPage() {
     event.preventDefault();
     setError('');
     setNotice('');
-    setOwnerWorkspaceChoice(null);
     roleGuardActiveRef.current = true;
     setSubmitting(true);
 
@@ -184,7 +181,13 @@ export default function LoginPage() {
 
     if (signInError) {
       roleGuardActiveRef.current = false;
-      setError(formatAuthError(signInError));
+      const formatted = formatAuthError(signInError);
+      const lower = String(signInError?.message || '').toLowerCase();
+      setError(
+        lower.includes('rate limit') || lower.includes('too many requests')
+          ? formatted
+          : 'Invalid email or password.'
+      );
       setSubmitting(false);
       return;
     }
@@ -192,12 +195,21 @@ export default function LoginPage() {
     if (!profile) {
       await signOut();
       roleGuardActiveRef.current = false;
-      setError('Your account profile could not be loaded. Please contact AgriVisit support.');
+      setError('Invalid email or password.');
       setSubmitting(false);
       return;
     }
 
     const actualRole = normalizeAccountRole(profile.role);
+    const expectedRole = role === 'owner' ? 'owner' : 'tourist';
+
+    if (actualRole !== expectedRole) {
+      await signOut();
+      roleGuardActiveRef.current = false;
+      setError('Invalid email or password.');
+      setSubmitting(false);
+      return;
+    }
 
     if (profile.status === 'suspended') {
       await signOut();
@@ -220,7 +232,7 @@ export default function LoginPage() {
     if (profile.status !== 'active') {
       await signOut();
       roleGuardActiveRef.current = false;
-      setError('This account is not active yet. Please contact AgriVisit support.');
+      setError('Invalid email or password.');
       setSubmitting(false);
       return;
     }
@@ -231,8 +243,7 @@ export default function LoginPage() {
         (actualRole === 'tourist' &&
           !fromPath.startsWith('/admin') &&
           !fromPath.startsWith('/owner')) ||
-        (actualRole === 'owner' && !fromPath.startsWith('/admin')) ||
-        (actualRole === 'admin' && fromPath.startsWith('/admin') && fromPath !== '/admin/sign-in');
+        (actualRole === 'owner' && fromPath.startsWith('/owner'));
       if (canReturn) {
         roleGuardActiveRef.current = false;
         navigate(`${fromPath}${returnTarget.search || ''}`, {
@@ -243,15 +254,6 @@ export default function LoginPage() {
       }
     }
 
-    if (actualRole === 'owner' && role === 'tourist') {
-      setOwnerWorkspaceChoice({
-        name: [profile.first_name, profile.last_name].filter(Boolean).join(' ') || profile.email,
-        email: profile.email,
-      });
-      setSubmitting(false);
-      return;
-    }
-
     roleGuardActiveRef.current = false;
     navigate(getDefaultRouteForAccount(profile), { replace: true });
   }
@@ -259,7 +261,6 @@ export default function LoginPage() {
   async function handleSignOut() {
     setError('');
     setNotice('');
-    setOwnerWorkspaceChoice(null);
     roleGuardActiveRef.current = false;
     await signOut();
   }
@@ -336,39 +337,6 @@ export default function LoginPage() {
                   </button>
                 </form>
               </>
-            ) : ownerWorkspaceChoice ? (
-              <>
-                <h1 className="auth-form-panel__heading">Choose where to continue.</h1>
-                <p className="auth-form-panel__text">
-                  Signed in as <strong>{ownerWorkspaceChoice.name}</strong>. Your email is registered
-                  with a Farm owner account.
-                </p>
-
-                <div className="auth-alert auth-alert--success" role="status">
-                  <strong>Account verified</strong>
-                  <span>
-                    You can open your Farm owner workspace or browse and book other local farms as a
-                    tourist.
-                  </span>
-                </div>
-
-                <div className="auth-recovery-actions">
-                  <Link className="button button--primary" to="/owner/overview">
-                    Open Owner workspace →
-                  </Link>
-                  <Link className="button button--ghost" to="/discovery">
-                    Browse &amp; book as tourist
-                  </Link>
-                  <div className="auth-alert__actions">
-                    <Link className="auth-alert__action" to="/bookings">
-                      View My bookings
-                    </Link>
-                    <button className="auth-alert__action" type="button" onClick={handleSignOut}>
-                      Log out
-                    </button>
-                  </div>
-                </div>
-              </>
             ) : (
               <>
                 <h1 className="auth-form-panel__heading">Welcome back.</h1>
@@ -406,8 +374,8 @@ export default function LoginPage() {
                       <Link className="auth-alert__action" to="/pending">
                         View approval status →
                       </Link>
-                      <Link className="auth-alert__action" to="/discovery">
-                        Browse farms
+                      <Link className="auth-alert__action" to="/">
+                        Explore farms
                       </Link>
                       <button className="auth-alert__action" type="button" onClick={handleSignOut}>
                         Log out

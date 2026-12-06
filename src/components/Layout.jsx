@@ -4,12 +4,14 @@ import {
   ArrowUpRight,
   BookOpen,
   CalendarCheck,
+  ChevronDown,
   ChevronRight,
   Compass,
-  Home,
+  LayoutDashboard,
   LogIn,
   LogOut,
   Menu,
+  Settings,
   Sprout,
   X,
 } from 'lucide-react';
@@ -23,19 +25,13 @@ import {
 import { fetchTouristBookings } from '../lib/bookings.js';
 import BrandLogo from './BrandLogo.jsx';
 import NotificationBell from './NotificationBell.jsx';
+import ProfileMenu from './ProfileMenu.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import '../layout.css';
 
-const MOBILE_NAV_LINKS = [
-  { to: '/', label: 'Home', end: true, icon: Home },
-  { to: '/discovery', label: 'Explore farms', icon: Compass },
-  { to: '/experiences', label: 'Experiences', icon: Sprout },
-  { to: '/story', label: 'Our story', icon: BookOpen },
-  { to: '/bookings', label: 'My bookings', icon: CalendarCheck },
-];
-
 export default function Layout({ children }) {
   const [open, setOpen] = useState(false);
+  const [mobileAccountOpen, setMobileAccountOpen] = useState(false);
   const [bookingRows, setBookingRows] = useState([]);
   const [notifLoading, setNotifLoading] = useState(false);
   const { user, account, role, status, signOut } = useAuth();
@@ -44,6 +40,7 @@ export default function Layout({ children }) {
 
   useEffect(() => {
     setOpen(false);
+    setMobileAccountOpen(false);
   }, [location.pathname, location.search]);
 
   useEffect(() => {
@@ -55,10 +52,17 @@ export default function Layout({ children }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open]);
 
+  const initials = getAccountInitials(account, user);
+  const portalTarget = getDefaultRouteForAccount(account);
+  const normalizedRole = normalizeAccountRole(role || account?.role || 'tourist');
+  const isAdmin = Boolean(user && normalizedRole === 'admin');
+  const isOwner = Boolean(user && normalizedRole === 'owner');
+  const showBookingsNav = !user || normalizedRole === 'tourist';
+
   useEffect(() => {
     let active = true;
     async function loadUserNotifications() {
-      if (!user?.id) {
+      if (!user?.id || normalizedRole !== 'tourist') {
         setBookingRows([]);
         setNotifLoading(false);
         return;
@@ -73,15 +77,10 @@ export default function Layout({ children }) {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [user?.id, normalizedRole]);
 
-  const initials = getAccountInitials(account, user);
-  const portalTarget = getDefaultRouteForAccount(account);
-  const normalizedRole = normalizeAccountRole(role || account?.role || 'tourist');
-  const avatarTarget = normalizedRole === 'tourist' ? '/bookings' : portalTarget;
-  const isAdmin = Boolean(user && account?.role === 'admin');
   const ownerPortalLabel =
-    normalizedRole === 'owner'
+    isOwner
       ? status === 'active'
         ? 'Owner workspace'
         : 'Approval pending'
@@ -148,12 +147,51 @@ export default function Layout({ children }) {
     : '';
   const roleLabel =
     normalizedRole === 'admin'
-      ? 'Administrator account'
+      ? 'Administrator'
       : normalizedRole === 'owner'
-        ? 'Farm owner account'
-        : 'Tourist account';
+        ? 'Farm owner'
+        : 'Tourist';
   const accountDisplayName = fullName || account?.email || user?.email || 'AgriVisit member';
-  const accountMeta = account?.email && fullName ? account.email : roleLabel;
+  const accountEmail = account?.email || user?.email || '';
+
+  const profileMenuLinks = useMemo(() => {
+    if (isAdmin) {
+      return [
+        { to: '/admin/overview', label: 'Admin console', icon: LayoutDashboard },
+        { to: '/admin/settings', label: 'Settings', icon: Settings },
+        { to: '/', label: 'Explore farms', icon: Compass },
+      ];
+    }
+    if (isOwner) {
+      return status === 'active'
+        ? [
+            { to: '/owner/overview', label: 'Owner workspace', icon: LayoutDashboard },
+            { to: '/owner/farm-profile', label: 'Farm profile', icon: Sprout },
+            { to: '/', label: 'Explore farms', icon: Compass },
+          ]
+        : [
+            { to: '/pending', label: 'Approval status', icon: LayoutDashboard },
+            { to: '/', label: 'Explore farms', icon: Compass },
+          ];
+    }
+    return [
+      { to: '/bookings', label: 'My bookings', icon: CalendarCheck },
+      { to: '/', label: 'Explore farms', icon: Compass },
+      { to: '/experiences', label: 'Experiences', icon: Sprout },
+    ];
+  }, [isAdmin, isOwner, status]);
+
+  const mobileNavLinks = useMemo(() => {
+    const items = [
+      { to: '/', label: 'Explore farms', end: true, icon: Compass },
+      { to: '/experiences', label: 'Experiences', icon: Sprout },
+      { to: '/story', label: 'Our story', icon: BookOpen },
+    ];
+    if (showBookingsNav) {
+      items.push({ to: '/bookings', label: 'My bookings', icon: CalendarCheck });
+    }
+    return items;
+  }, [showBookingsNav]);
 
   const drawerPrimaryCta = isAdmin
     ? { to: '/admin', label: 'Admin console' }
@@ -163,8 +201,9 @@ export default function Layout({ children }) {
 
   async function handleSignOut() {
     setOpen(false);
+    setMobileAccountOpen(false);
     await signOut();
-    navigate('/login');
+    navigate('/', { replace: true });
   }
 
   return (
@@ -177,9 +216,6 @@ export default function Layout({ children }) {
 
           <nav className="primary-navigation" aria-label="Primary" id="primary-navigation">
             <NavLink className="primary-navigation__link" to="/" end>
-              Home
-            </NavLink>
-            <NavLink className="primary-navigation__link" to="/discovery">
               Explore farms
             </NavLink>
             <NavLink className="primary-navigation__link" to="/experiences">
@@ -188,9 +224,11 @@ export default function Layout({ children }) {
             <NavLink className="primary-navigation__link" to="/story">
               Our story
             </NavLink>
-            <NavLink className="primary-navigation__link" to="/bookings">
-              My bookings
-            </NavLink>
+            {showBookingsNav && (
+              <NavLink className="primary-navigation__link" to="/bookings">
+                My bookings
+              </NavLink>
+            )}
 
             <div className="account-actions">
               {user ? (
@@ -209,18 +247,15 @@ export default function Layout({ children }) {
                     </Link>
                   )}
                   <span className="account-actions__divider" aria-hidden="true"></span>
-                  <button className="account-actions__link" type="button" onClick={handleSignOut}>
-                    Log out
-                  </button>
-                  {account && (
-                    <Link
-                      className="visitor-avatar"
-                      to={avatarTarget}
-                      aria-label={`${account.first_name} ${account.last_name}`.trim() || 'Account'}
-                    >
-                      {initials}
-                    </Link>
-                  )}
+                  <ProfileMenu
+                    variant="public"
+                    initials={initials}
+                    name={accountDisplayName}
+                    email={accountEmail}
+                    roleLabel={roleLabel}
+                    links={profileMenuLinks}
+                    onSignOut={handleSignOut}
+                  />
                 </>
               ) : (
                 <>
@@ -242,7 +277,7 @@ export default function Layout({ children }) {
                 Log in
               </Link>
             )}
-            {user && (
+            {user && normalizedRole === 'tourist' && (
               <NotificationBell
                 title="Booking updates"
                 subtitle="QR gate passes & reservations"
@@ -307,29 +342,63 @@ export default function Layout({ children }) {
               </div>
             </div>
 
-            <div className="mobile-nav-card__account">
+            <div className="mobile-nav-card__account mobile-nav-card__account--menu">
               {user ? (
-                <>
-                  <Link
-                    className="mobile-nav-card__profile"
-                    to={avatarTarget}
-                    onClick={() => setOpen(false)}
+                <div className="mobile-account-dropdown">
+                  <button
+                    type="button"
+                    className={`mobile-account-dropdown__trigger${mobileAccountOpen ? ' is-open' : ''}`}
+                    aria-expanded={mobileAccountOpen}
+                    onClick={() => setMobileAccountOpen((value) => !value)}
                   >
                     <span className="mobile-nav-card__avatar">{initials}</span>
                     <span className="mobile-nav-card__profile-meta">
                       <span className="mobile-nav-card__profile-name">{accountDisplayName}</span>
-                      <span className="mobile-nav-card__profile-sub">{accountMeta}</span>
+                      <span className="mobile-nav-card__profile-sub">
+                        {accountEmail ? `${roleLabel} · ${accountEmail}` : roleLabel}
+                      </span>
                     </span>
-                  </Link>
-                  <button
-                    type="button"
-                    className="mobile-nav-card__auth-btn"
-                    onClick={handleSignOut}
-                  >
-                    <LogOut size={14} strokeWidth={2.1} aria-hidden="true" />
-                    <span>Log out</span>
+                    <ChevronDown
+                      size={16}
+                      strokeWidth={2}
+                      className="mobile-account-dropdown__chevron"
+                      aria-hidden="true"
+                    />
                   </button>
-                </>
+
+                  {mobileAccountOpen && (
+                    <div className="mobile-account-dropdown__panel" role="menu">
+                      {profileMenuLinks.map((item) => {
+                        const ItemIcon = item.icon;
+                        return (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            role="menuitem"
+                            className="mobile-account-dropdown__item"
+                            onClick={() => {
+                              setMobileAccountOpen(false);
+                              setOpen(false);
+                            }}
+                          >
+                            {ItemIcon && <ItemIcon size={15} strokeWidth={1.9} aria-hidden="true" />}
+                            <span>{item.label}</span>
+                          </Link>
+                        );
+                      })}
+                      <div className="profile-menu__divider" role="separator" />
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="mobile-account-dropdown__item mobile-account-dropdown__item--logout"
+                        onClick={handleSignOut}
+                      >
+                        <LogOut size={15} strokeWidth={2} aria-hidden="true" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <div className="mobile-nav-card__guest-row">
                   <span className="mobile-nav-card__guest-label">Manage your farm trips</span>
@@ -346,7 +415,7 @@ export default function Layout({ children }) {
             </div>
 
             <nav className="mobile-nav-card__nav" aria-label="Mobile navigation links">
-              {MOBILE_NAV_LINKS.map((item) => {
+              {mobileNavLinks.map((item) => {
                 const RowIcon = item.icon;
                 return (
                   <NavLink
@@ -400,7 +469,7 @@ export default function Layout({ children }) {
             </p>
           </div>
           <nav className="service-footer__links" aria-label="Footer">
-            <Link to="/discovery">Explore farms</Link>
+            <Link to="/">Explore farms</Link>
             <Link to="/experiences">Experiences</Link>
             <Link to="/story">Our story</Link>
             <Link to="/register/owner">Register your farm</Link>

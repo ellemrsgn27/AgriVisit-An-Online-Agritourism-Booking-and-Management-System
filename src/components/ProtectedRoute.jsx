@@ -56,9 +56,7 @@ export default function ProtectedRoute({
 
   const isAuthorizedRole =
     normalizedAllowedRoles.length === 0 ||
-    normalizedAllowedRoles.includes(normalizedRole) ||
-    (normalizedAllowedRoles.includes('tourist') && normalizedRole === 'owner') ||
-    (isOwnerRoute && normalizedRole === 'admin');
+    normalizedAllowedRoles.includes(normalizedRole);
 
   if (!isAuthorizedRole) {
     return <Navigate to={getDefaultRouteForAccount(account)} replace />;

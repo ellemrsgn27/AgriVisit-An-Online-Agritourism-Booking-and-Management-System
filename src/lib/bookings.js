@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js';
+import { sanitizeErrorMessage, supabase } from './supabase.js';
 import { formatPeso, formatSlotDate, formatTime } from './catalog.js';
 import { resolveExperiencePhoto } from './media.js';
 
@@ -177,6 +177,10 @@ function normalizeBookingRow(row) {
     tabGroup = 'past';
     statusClass = 'completed';
     statusLabel = row.checked_in_at ? 'Completed · Checked in' : 'Completed';
+  } else if (status === 'checked_in') {
+    tabGroup = 'past';
+    statusClass = 'checked-in';
+    statusLabel = 'Checked in';
   } else if (status === 'cancelled') {
     tabGroup = 'cancelled';
     statusClass = 'cancelled';
@@ -186,6 +190,9 @@ function normalizeBookingRow(row) {
     statusClass = 'cancelled';
     statusLabel = 'Declined by host';
   }
+
+  const isCheckedIn = Boolean(row.checked_in_at || ticketRow?.used_at || status === 'checked_in');
+  const canCancel = Boolean((status === 'pending' || status === 'confirmed') && !isCheckedIn);
 
   const slotDateLabel = slot?.slot_date ? formatSlotDate(slot.slot_date) : 'Date to be confirmed';
   const slotTimeRange =
@@ -205,7 +212,7 @@ function normalizeBookingRow(row) {
     tabGroup,
     statusClass,
     statusLabel,
-    canCancel: status === 'pending' || status === 'confirmed',
+    canCancel,
     farmId: row.farm_id || farm.id || null,
     farmName: farm.name || 'Verified farm',
     farmCity: farm.city || '',
@@ -318,6 +325,24 @@ export async function createTouristBooking({
     };
   }
 
+  const { data: existingActiveBooking } = await supabase
+    .from('bookings')
+    .select('id, ref, status')
+    .eq('tourist_id', userId)
+    .eq('slot_id', slotId)
+    .in('status', ['pending', 'confirmed'])
+    .limit(1)
+    .maybeSingle();
+
+  if (existingActiveBooking) {
+    return {
+      data: null,
+      error: new Error(
+        `You already have an active booking (${existingActiveBooking.ref}) for this session. Check My bookings to view or manage it.`
+      ),
+    };
+  }
+
   const { data: liveSlot, error: slotError } = await supabase
     .from('experience_slots')
     .select(`
@@ -344,7 +369,12 @@ export async function createTouristBooking({
     .maybeSingle();
 
   if (slotError) {
-    return { data: null, error: slotError };
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(slotError, 'We could not verify this session right now. Please try again.')
+      ),
+    };
   }
 
   if (!liveSlot || !liveSlot.is_open) {
@@ -461,7 +491,15 @@ export async function createTouristBooking({
         error: new Error('Not enough slots remain for this session. Please select another slot or reduce guests.'),
       };
     }
-    return { data: null, error: bookingError || new Error('Could not create booking.') };
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(
+          bookingError,
+          'We could not complete your booking right now. Please try again.'
+        )
+      ),
+    };
   }
 
   const isCash = paymentMethod === 'cash';
@@ -578,6 +616,41 @@ export async function fetchTouristBookings(touristId) {
 }
 
 export async function cancelTouristBooking({ bookingId, touristId, reason = 'Cancelled by guest' }) {
+  const { data: currentBooking, error: lookupError } = await supabase
+    .from('bookings')
+    .select('id, status, checked_in_at, tickets (used_at)')
+    .eq('id', bookingId)
+    .eq('tourist_id', touristId)
+    .maybeSingle();
+
+  if (lookupError) {
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(lookupError, 'Could not verify booking status right now. Please try again.')
+      ),
+    };
+  }
+
+  const tickets = Array.isArray(currentBooking?.tickets)
+    ? currentBooking.tickets
+    : currentBooking?.tickets
+      ? [currentBooking.tickets]
+      : [];
+  const hasUsedTicket = tickets.some((ticket) => Boolean(ticket?.used_at));
+
+  if (
+    !currentBooking ||
+    !['pending', 'confirmed'].includes(currentBooking.status) ||
+    currentBooking.checked_in_at ||
+    hasUsedTicket
+  ) {
+    return {
+      data: null,
+      error: new Error('This booking can no longer be cancelled.'),
+    };
+  }
+
   const { data, error } = await supabase
     .from('bookings')
     .update({
@@ -587,11 +660,17 @@ export async function cancelTouristBooking({ bookingId, touristId, reason = 'Can
     .eq('id', bookingId)
     .eq('tourist_id', touristId)
     .in('status', ['pending', 'confirmed'])
+    .is('checked_in_at', null)
     .select('id, status, cancellation_reason')
     .maybeSingle();
 
   if (error) {
-    return { data: null, error };
+    return {
+      data: null,
+      error: new Error(
+        sanitizeErrorMessage(error, 'Could not cancel this booking right now. Please try again.')
+      ),
+    };
   }
 
   if (!data) {
@@ -632,12 +711,12 @@ export function buildCalendarDataUri(booking) {
   return `data:text/calendar;charset=utf-8,${encodeURIComponent(lines.join('\n'))}`;
 }
 
-export function buildCheckinQrUrl(ticketCodeOrRef) {
-  const code = String(ticketCodeOrRef || '').trim();
+export function buildQrPassPayload(ticketCodeOrRef) {
+  const code = String(ticketCodeOrRef || '').trim().toUpperCase();
   if (!code) return '';
-  const origin =
-    typeof window !== 'undefined' && window.location?.origin
-      ? window.location.origin
-      : 'https://agrivisit.vercel.app';
-  return `${origin}/owner/checkin?ticket=${encodeURIComponent(code)}`;
+  return code.startsWith('AGV-PASS:') ? code : `AGV-PASS:${code}`;
+}
+
+export function buildCheckinQrUrl(ticketCodeOrRef) {
+  return buildQrPassPayload(ticketCodeOrRef);
 }

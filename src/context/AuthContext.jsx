@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { supabase } from '../lib/supabase.js';
+import { sanitizeErrorMessage, supabase } from '../lib/supabase.js';
 import { ensureOwnerFarmSynced, isOwnerRegistrationActive } from '../lib/owner.js';
 
 const ACCOUNT_COLUMNS = 'id, first_name, last_name, email, phone, role, status, created_at';
@@ -50,8 +50,14 @@ export function formatAuthError(error) {
   const message = error?.message || 'Something went wrong. Please try again.';
   const normalized = message.toLowerCase();
 
-  if (normalized.includes('invalid login credentials')) {
-    return 'Incorrect email address or password. Please try again.';
+  if (
+    normalized.includes('invalid login credentials') ||
+    normalized.includes('invalid credentials') ||
+    normalized.includes('user not found') ||
+    normalized.includes('invalid email') ||
+    normalized.includes('wrong password')
+  ) {
+    return 'Invalid email or password.';
   }
   if (normalized.includes('email not confirmed')) {
     return 'Please confirm your email address from your inbox before logging in.';
@@ -75,7 +81,7 @@ export function formatAuthError(error) {
     return 'Too many attempts. Please wait a moment and try again.';
   }
 
-  return message;
+  return sanitizeErrorMessage(error, 'Something went wrong. Please try again.');
 }
 
 async function fetchAccountWithRetry(userId, { retries = 4, delayMs = 250 } = {}) {

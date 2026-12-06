@@ -13655,3 +13655,387 @@ button.owner-doc-action--danger:hover:not(:disabled) {
   word-break: break-word;
 }
 
+/* =========================================================
+   Profile Dropdown Menu (Public, Owner, Admin Headers)
+   ========================================================= */
+.profile-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.profile-menu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 3px 8px 3px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+
+.profile-menu__trigger:hover,
+.profile-menu__trigger.is-open {
+  border-color: var(--color-brand);
+  background-color: var(--color-surface-subtle);
+}
+
+.profile-menu__trigger:focus-visible {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.profile-menu__avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-text);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.profile-menu__name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.profile-menu__chevron {
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+  transition: transform 180ms ease;
+}
+
+.profile-menu__trigger.is-open .profile-menu__chevron {
+  transform: rotate(180deg);
+}
+
+.profile-menu__dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 120;
+  width: min(272px, calc(100vw - 24px));
+  padding: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 18px 40px rgba(15, 27, 21, 0.18), 0 4px 12px rgba(15, 27, 21, 0.08);
+  animation: agriScaleIn 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: top right;
+}
+
+.profile-menu__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 10px;
+}
+
+.profile-menu__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.profile-menu__full-name {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-menu__email {
+  font-size: 12px;
+  color: var(--color-ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-menu__role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-text);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.profile-menu__section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
+}
+
+.profile-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.profile-menu__item:hover,
+.profile-menu__item:focus-visible {
+  outline: none;
+  background-color: var(--color-surface-subtle);
+  color: var(--color-brand-text);
+}
+
+.profile-menu__divider {
+  height: 1px;
+  margin: 6px 4px;
+  background-color: var(--color-border);
+}
+
+.profile-menu__item--logout {
+  color: var(--color-danger, #c2392b);
+}
+
+.profile-menu__item--logout:hover,
+.profile-menu__item--logout:focus-visible {
+  background-color: rgba(194, 57, 43, 0.1);
+  color: var(--color-danger, #c2392b);
+}
+
+/* Mobile collapsible account drawer item */
+.mobile-nav-card__account--menu {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.mobile-account-dropdown__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.mobile-account-dropdown__chevron {
+  color: var(--color-ink-muted);
+  flex-shrink: 0;
+  transition: transform 180ms ease;
+}
+
+.mobile-account-dropdown__chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.mobile-account-dropdown__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background-color: var(--color-surface-subtle);
+}
+
+.mobile-account-dropdown__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.mobile-account-dropdown__item:hover {
+  background-color: var(--color-surface);
+}
+
+.mobile-account-dropdown__item--logout {
+  color: var(--color-danger, #c2392b);
+}
+
+@media (max-width: 640px) {
+  .profile-menu__name {
+    display: none;
+  }
+
+  .profile-menu__trigger {
+    min-height: 34px;
+    padding: 2px 6px 2px 3px;
+    gap: 4px;
+  }
+
+  .profile-menu__avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 10.5px;
+  }
+}
+
+/* =========================================================
+   Accessible Destructive Action Confirmation Dialog
+   ========================================================= */
+.confirm-dialog__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background-color: rgba(15, 27, 21, 0.56);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: impact-backdrop-in 180ms ease-out both;
+}
+
+.confirm-dialog {
+  width: min(100%, 440px);
+  padding: 22px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 22px 48px rgba(15, 27, 21, 0.28);
+  animation: impact-dialog-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.confirm-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.confirm-dialog__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background-color: var(--color-brand-soft);
+  color: var(--color-brand-text);
+  flex-shrink: 0;
+}
+
+.confirm-dialog__icon.is-destructive {
+  background-color: rgba(194, 57, 43, 0.12);
+  color: var(--color-danger, #c2392b);
+}
+
+.confirm-dialog__copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.confirm-dialog__title {
+  margin: 0;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-ink);
+}
+
+.confirm-dialog__desc {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--color-ink-muted);
+}
+
+.confirm-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-ink-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.confirm-dialog__close:hover:not(:disabled) {
+  border-color: var(--color-border);
+  background-color: var(--color-surface-subtle);
+  color: var(--color-ink);
+}
+
+.confirm-dialog__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+@media (max-width: 480px) {
+  .confirm-dialog {
+    padding: 18px;
+  }
+
+  .confirm-dialog__actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+

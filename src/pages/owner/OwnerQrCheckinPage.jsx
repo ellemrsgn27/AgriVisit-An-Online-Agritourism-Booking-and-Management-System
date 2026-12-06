@@ -6,6 +6,7 @@ import OwnerLayout from '../../components/OwnerLayout.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { formatPeso } from '../../lib/catalog.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 import {
   checkInTicket,
   completeBooking,
@@ -19,6 +20,11 @@ function normalizeLookupInput(rawValue = '') {
   const trimmed = String(rawValue).trim();
   if (!trimmed) return '';
 
+  if (/^AGV-PASS:\s*/i.test(trimmed)) {
+    const stripped = trimmed.replace(/^AGV-PASS:\s*/i, '').trim();
+    if (stripped) return stripped.toUpperCase();
+  }
+
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed);
@@ -29,7 +35,7 @@ function normalizeLookupInput(rawValue = '') {
         parsed?.ref ||
         parsed?.bookingRef ||
         parsed?.booking_ref;
-      if (candidate) return String(candidate).trim().toUpperCase();
+      if (candidate) return String(candidate).replace(/^AGV-PASS:\s*/i, '').trim().toUpperCase();
     } catch {
       // Fall through to URL / pattern matching
     }
@@ -48,7 +54,9 @@ function normalizeLookupInput(rawValue = '') {
         parsedUrl.searchParams.get('ticket') ||
         parsedUrl.searchParams.get('code') ||
         parsedUrl.searchParams.get('ref');
-      if (queryTicket) return String(queryTicket).trim().toUpperCase();
+      if (queryTicket) {
+        return String(queryTicket).replace(/^AGV-PASS:\s*/i, '').trim().toUpperCase();
+      }
     } catch {
       // Fall through to pattern matching
     }
@@ -63,6 +71,17 @@ function normalizeLookupInput(rawValue = '') {
   return trimmed.toUpperCase();
 }
 
+function createNativeQrDetector() {
+  if (typeof window === 'undefined' || typeof window.BarcodeDetector !== 'function') {
+    return null;
+  }
+  try {
+    return new window.BarcodeDetector({ formats: ['qr_code'] });
+  } catch {
+    return null;
+  }
+}
+
 function formatCheckedInTime(isoValue) {
   if (!isoValue) return '';
   const date = new Date(isoValue);
@@ -75,7 +94,25 @@ function formatCheckedInTime(isoValue) {
   });
 }
 
-function decodeImageFileWithJsQr(file) {
+async function decodeImageFile(file) {
+  const detector = createNativeQrDetector();
+  if (detector && typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      try {
+        const results = await detector.detect(bitmap);
+        const match = results?.find((item) => item?.rawValue);
+        if (match?.rawValue) {
+          return match.rawValue;
+        }
+      } finally {
+        bitmap.close?.();
+      }
+    } catch {
+      // Fall back to jsQR decoding below
+    }
+  }
+
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -157,14 +194,20 @@ export default function OwnerQrCheckinPage() {
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const scanTimerRef = useRef(null);
+  const scanBusyRef = useRef(false);
   const fileInputRef = useRef(null);
   const verifyFormRef = useRef(null);
   const verifyButtonRef = useRef(null);
   const highlightTimerRef = useRef(null);
   const scrollTimerRef = useRef(null);
   const autoVerifiedParamRef = useRef('');
+  const farmRef = useRef(null);
   const rowsRef = useRef([]);
   const lastScanRef = useRef({ value: '', at: 0 });
+
+  useEffect(() => {
+    farmRef.current = farm;
+  }, [farm]);
 
   useEffect(() => {
     rowsRef.current = rows;
@@ -175,6 +218,7 @@ export default function OwnerQrCheckinPage() {
       window.clearInterval(scanTimerRef.current);
       scanTimerRef.current = null;
     }
+    scanBusyRef.current = false;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -239,8 +283,13 @@ export default function OwnerQrCheckinPage() {
 
     setCode(query);
 
-    const searchRows = Array.isArray(bookingList) ? bookingList : rowsRef.current;
-    const found = searchRows.find(
+    const activeFarmId = farmRef.current?.id || null;
+    const rawSearchRows = Array.isArray(bookingList) ? bookingList : rowsRef.current;
+    const farmScopedRows = activeFarmId
+      ? rawSearchRows.filter((booking) => !booking.farmId || booking.farmId === activeFarmId)
+      : rawSearchRows;
+
+    const found = farmScopedRows.find(
       (booking) =>
         booking.ref.toUpperCase() === query ||
         (booking.ticket?.code && booking.ticket.code.toUpperCase() === query)
@@ -248,7 +297,7 @@ export default function OwnerQrCheckinPage() {
 
     if (!found) {
       setSelectedId(null);
-      setNote(`No booking or ticket pass matched "${query}".`);
+      setNote('Invalid ticket for this farm.');
       setNoteTone('error');
       return false;
     }
@@ -265,7 +314,7 @@ export default function OwnerQrCheckinPage() {
       );
       setNoteTone('warning');
     } else if (found.status === 'confirmed' && found.ticket) {
-      setNote(`${prefix}Valid pass found. Ready for gate check-in.`);
+      setNote(`${prefix}Valid pass found. Review details below and tap "Confirm guest check-in".`);
       setNoteTone('success');
     } else if (found.status === 'pending') {
       setNote(
@@ -285,13 +334,16 @@ export default function OwnerQrCheckinPage() {
     setLoadError('');
     const { data, error } = await fetchOwnerWorkspace(account.id);
     if (error) {
-      setLoadError(error.message || 'We could not load gate passes right now.');
+      setLoadError(sanitizeErrorMessage(error, 'We could not load gate passes right now.'));
       setLoading(false);
       return;
     }
 
     setFarm(data.farm);
-    const loadedBookings = data.bookings || [];
+    farmRef.current = data.farm;
+    const loadedBookings = (data.bookings || []).filter(
+      (booking) => !data.farm?.id || !booking.farmId || booking.farmId === data.farm.id
+    );
     rowsRef.current = loadedBookings;
     setRows(loadedBookings);
     setSelectedId((current) => {
@@ -314,13 +366,16 @@ export default function OwnerQrCheckinPage() {
       const { data, error } = await fetchOwnerWorkspace(account.id);
       if (!active) return;
       if (error) {
-        setLoadError(error.message || 'We could not load gate passes right now.');
+        setLoadError(sanitizeErrorMessage(error, 'We could not load gate passes right now.'));
         setLoading(false);
         return;
       }
 
       setFarm(data.farm);
-      const loadedBookings = data.bookings || [];
+      farmRef.current = data.farm;
+      const loadedBookings = (data.bookings || []).filter(
+        (booking) => !data.farm?.id || !booking.farmId || booking.farmId === data.farm.id
+      );
       rowsRef.current = loadedBookings;
       setRows(loadedBookings);
 
@@ -351,7 +406,7 @@ export default function OwnerQrCheckinPage() {
 
     autoVerifiedParamRef.current = normalizedParam;
     setScanSuccessLabel(`Loaded ${normalizedParam}`);
-    verifyCode(ticketParam, 'QR link', rowsRef.current);
+    verifyCode(ticketParam, 'QR pass', rowsRef.current);
     scrollToVerifyPass();
   }, [loading, loadError, farm, ticketParam, verifyCode, scrollToVerifyPass]);
 
@@ -384,6 +439,8 @@ export default function OwnerQrCheckinPage() {
       setCameraActive(true);
       setCameraStarting(false);
 
+      const nativeDetector = createNativeQrDetector();
+
       window.requestAnimationFrame(() => {
         const video = videoRef.current;
         if (!video || !streamRef.current) return;
@@ -394,7 +451,8 @@ export default function OwnerQrCheckinPage() {
           window.clearInterval(scanTimerRef.current);
         }
 
-        scanTimerRef.current = window.setInterval(() => {
+        scanTimerRef.current = window.setInterval(async () => {
+          if (scanBusyRef.current) return;
           const activeVideo = videoRef.current;
           const canvas = canvasRef.current;
           if (!activeVideo || !canvas || activeVideo.readyState < 2) return;
@@ -402,30 +460,54 @@ export default function OwnerQrCheckinPage() {
           const height = activeVideo.videoHeight;
           if (!width || !height) return;
 
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d', { willReadFrequently: true });
-          if (!ctx) return;
+          scanBusyRef.current = true;
+          try {
+            let decodedText = '';
 
-          ctx.drawImage(activeVideo, 0, 0, width, height);
-          const imageData = ctx.getImageData(0, 0, width, height);
-          const decoded = jsQR(imageData.data, width, height, {
-            inversionAttempts: 'dontInvert',
-          });
-
-          if (decoded?.data) {
-            const normalized = normalizeLookupInput(decoded.data);
-            const now = Date.now();
-            if (
-              normalized &&
-              (lastScanRef.current.value !== normalized || now - lastScanRef.current.at > 2500)
-            ) {
-              lastScanRef.current = { value: normalized, at: now };
-              setScanSuccessLabel(`Scanned ${normalized}`);
-              verifyCode(decoded.data, 'Camera scan');
-              stopCamera();
-              scrollToVerifyPass();
+            if (nativeDetector) {
+              try {
+                const barcodes = await nativeDetector.detect(activeVideo);
+                const match = barcodes?.find((item) => item?.rawValue);
+                if (match?.rawValue) {
+                  decodedText = match.rawValue;
+                }
+              } catch {
+                // Fall back to jsQR below
+              }
             }
+
+            if (!decodedText) {
+              canvas.width = width;
+              canvas.height = height;
+              const ctx = canvas.getContext('2d', { willReadFrequently: true });
+              if (ctx) {
+                ctx.drawImage(activeVideo, 0, 0, width, height);
+                const imageData = ctx.getImageData(0, 0, width, height);
+                const decoded = jsQR(imageData.data, width, height, {
+                  inversionAttempts: 'dontInvert',
+                });
+                if (decoded?.data) {
+                  decodedText = decoded.data;
+                }
+              }
+            }
+
+            if (decodedText) {
+              const normalized = normalizeLookupInput(decodedText);
+              const now = Date.now();
+              if (
+                normalized &&
+                (lastScanRef.current.value !== normalized || now - lastScanRef.current.at > 2500)
+              ) {
+                lastScanRef.current = { value: normalized, at: now };
+                setScanSuccessLabel(`Scanned ${normalized}`);
+                verifyCode(decodedText, 'Camera scan');
+                stopCamera();
+                scrollToVerifyPass();
+              }
+            }
+          } finally {
+            scanBusyRef.current = false;
           }
         }, 250);
       });
@@ -444,7 +526,7 @@ export default function OwnerQrCheckinPage() {
     setScanSuccessLabel('');
     setDecodingImage(true);
     try {
-      const decoded = await decodeImageFileWithJsQr(file);
+      const decoded = await decodeImageFile(file);
       if (!decoded) {
         setCameraError(
           'No QR code detected in that image — try a clearer pass screenshot or enter the code on the right.'
@@ -481,7 +563,13 @@ export default function OwnerQrCheckinPage() {
   }
 
   async function handleCheckIn() {
-    if (!selected || checkingIn) return;
+    if (!selected || !farm?.id || checkingIn) return;
+
+    if (selected.farmId && selected.farmId !== farm.id) {
+      setNote('Invalid ticket for this farm.');
+      setNoteTone('error');
+      return;
+    }
 
     if (selected.status === 'completed' || selected.ticket?.usedAt) {
       setNote(`${selected.guestName} is already checked in.`);
@@ -498,11 +586,11 @@ export default function OwnerQrCheckinPage() {
     setNote('');
 
     const result = selected.ticket?.id
-      ? await checkInTicket(selected.ticket.id)
-      : await completeBooking(selected.id);
+      ? await checkInTicket(selected.ticket.id, farm.id)
+      : await completeBooking(selected.id, farm.id);
 
     if (result.error) {
-      setNote(result.error.message || 'Check-in failed. Please try again.');
+      setNote(sanitizeErrorMessage(result.error, 'Check-in failed. Please try again.'));
       setNoteTone('error');
       setCheckingIn(false);
       return;
@@ -767,6 +855,9 @@ export default function OwnerQrCheckinPage() {
                       <dt>Payment</dt>
                       <dd>
                         {formatPeso(selected.total)} · {selected.paymentMethodLabel}
+                        {selected.payment?.status
+                          ? ` (${selected.payment.status === 'paid' ? 'Paid' : selected.payment.status})`
+                          : ''}
                       </dd>
                     </div>
                   </dl>
@@ -793,7 +884,7 @@ export default function OwnerQrCheckinPage() {
                       {checkingIn
                         ? 'Checking in…'
                         : isValidReady
-                          ? 'Confirm check-in'
+                          ? 'Confirm guest check-in'
                           : 'Not ready for check-in'}
                     </button>
                   )}

@@ -8,6 +8,7 @@ import AviOwnerDrawer, { AviEmblem } from './AviOwnerDrawer.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import NotificationBell from './NotificationBell.jsx';
+import ProfileMenu from './ProfileMenu.jsx';
 import {
   AlertTriangle,
   Clock,
@@ -18,7 +19,6 @@ import {
   QrCode,
   Star,
   BarChart3,
-  LogOut,
   MapPin,
   Menu,
   ShieldAlert,
@@ -307,11 +307,21 @@ export default function OwnerLayout({ title, children }) {
   }, [workspace?.bookings]);
 
   const ownerNotificationKey = `agrivisit:notifications:seen:${user?.id || account?.id || 'guest'}:owner`;
+  const ownerEmail = account?.email || user?.email || '';
+  const ownerProfileLinks = useMemo(
+    () => [
+      { to: '/owner/overview', label: 'Overview', icon: LayoutDashboard },
+      { to: '/owner/farm-profile', label: 'Farm profile', icon: Sprout },
+      { to: '/owner/experiences', label: 'Experiences', icon: Compass },
+      { to: '/owner/qr-checkin', label: 'QR check-in', icon: QrCode },
+    ],
+    []
+  );
 
   async function handleSignOut() {
     setDrawerOpen(false);
     await signOut();
-    navigate('/login', { replace: true });
+    navigate('/', { replace: true });
   }
 
   useEffect(() => {
@@ -367,7 +377,11 @@ export default function OwnerLayout({ title, children }) {
         </nav>
 
         <div className="console-account">
-          <div className="console-account__profile">
+          <Link
+            to="/owner/farm-profile"
+            className="console-account__profile"
+            onClick={() => setDrawerOpen(false)}
+          >
             <span className="console-account__avatar">{ownerInitials}</span>
             <div className="console-account__meta">
               <p className="console-account__name">{ownerName}</p>
@@ -375,11 +389,7 @@ export default function OwnerLayout({ title, children }) {
                 {liveFarm?.city ? `Farm owner · ${liveFarm.city}` : 'Farm owner'}
               </p>
             </div>
-          </div>
-          <button className="console-account__exit" type="button" onClick={handleSignOut}>
-            <LogOut size={15} strokeWidth={1.8} aria-hidden="true" />
-            <span>Log out</span>
-          </button>
+          </Link>
         </div>
       </aside>
 
@@ -427,6 +437,15 @@ export default function OwnerLayout({ title, children }) {
                 footerLink={{ to: '/owner/bookings', label: 'View all bookings →' }}
               />
               <ThemeToggle />
+              <ProfileMenu
+                variant="owner"
+                initials={ownerInitials}
+                name={ownerName}
+                email={ownerEmail}
+                roleLabel="Farm owner"
+                links={ownerProfileLinks}
+                onSignOut={handleSignOut}
+              />
             </div>
           </div>
         </header>

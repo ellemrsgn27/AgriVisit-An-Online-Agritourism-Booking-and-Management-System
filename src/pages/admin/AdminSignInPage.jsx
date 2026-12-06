@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Icon from '../../components/Icon.jsx';
 import BrandLogo from '../../components/BrandLogo.jsx';
 import PasswordInput from '../../components/PasswordInput.jsx';
-import { formatAuthError, useAuth } from '../../context/AuthContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import '../../components/AdminLayout.css';
 import './AdminSignIn.css';
 
@@ -34,14 +34,14 @@ export default function AdminSignInPage() {
     const { account: profile, error: signInError } = await signIn({ email, password });
 
     if (signInError) {
-      setError(formatAuthError(signInError));
+      setError('Invalid email or password.');
       setSubmitting(false);
       return;
     }
 
     if (!profile || profile.role !== 'admin' || profile.status !== 'active') {
       await signOut();
-      setError('This account does not have active administrator access.');
+      setError('Invalid email or password.');
       setSubmitting(false);
       return;
     }

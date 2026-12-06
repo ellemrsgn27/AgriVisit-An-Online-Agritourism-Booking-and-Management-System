@@ -5,6 +5,7 @@ import { fetchAdminNotificationSummary } from '../lib/admin.js';
 import BrandLogo from './BrandLogo.jsx';
 import ThemeToggle from './ThemeToggle.jsx';
 import NotificationBell from './NotificationBell.jsx';
+import ProfileMenu from './ProfileMenu.jsx';
 import { LayoutDashboard, ClipboardCheck, Users, Tags, ShieldCheck, BarChart3, Settings, Menu, X } from 'lucide-react';
 import './AdminLayout.css';
 
@@ -31,9 +32,19 @@ export default function AdminLayout({ title, crumb, children }) {
   const [notifLoading, setNotifLoading] = useState(true);
 
   const adminName = account
-    ? `${account.first_name} ${account.last_name}`.trim()
+    ? `${account.first_name} ${account.last_name}`.trim() || account.email || 'Administrator'
     : 'Administrator';
+  const adminEmail = account?.email || user?.email || '';
   const adminInitials = getAccountInitials(account, user);
+
+  const adminProfileLinks = useMemo(
+    () => [
+      { to: '/admin/overview', label: 'Overview', icon: LayoutDashboard },
+      { to: '/admin/approvals', label: 'Farm approvals', icon: ClipboardCheck },
+      { to: '/admin/settings', label: 'Settings', icon: Settings },
+    ],
+    []
+  );
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -228,11 +239,16 @@ export default function AdminLayout({ title, crumb, children }) {
               emptyText="No pending farm approvals, owner accounts, or new bookings right now."
               footerLink={{ to: '/admin/approvals', label: 'Open farm approvals →' }}
             />
-            <span className="admin-avatar">{adminInitials}</span>
-            <span className="admin-topbar__name">{adminName}</span>
-            <button className="admin-topbar__exit" type="button" onClick={handleSignOut}>
-              Log out
-            </button>
+            <ProfileMenu
+              variant="admin"
+              showName
+              initials={adminInitials}
+              name={adminName}
+              email={adminEmail}
+              roleLabel="Administrator"
+              links={adminProfileLinks}
+              onSignOut={handleSignOut}
+            />
           </div>
         </header>
 

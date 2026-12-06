@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Layout from '../components/Layout.jsx';
 import Icon from '../components/Icon.jsx';
 import FarmLocationMap from '../components/FarmLocationMap.jsx';
+import { normalizeAccountRole, useAuth } from '../context/AuthContext.jsx';
 import { fetchFarmDetail } from '../lib/catalog.js';
 import { fetchFarmReviews } from '../lib/reviews.js';
 import { handleImageFallbackError } from '../lib/media.js';
@@ -16,12 +17,18 @@ const EMPTY_REVIEWS = {
 export default function FarmPage() {
   const { farmId: paramFarmId } = useParams();
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const { user, account, role } = useAuth();
   const resolvedFarmId = paramFarmId || searchParams.get('id') || null;
+  const normalizedRole = normalizeAccountRole(role || account?.role);
+  const canBookAsTourist = Boolean(user && normalizedRole === 'tourist');
+  const isNonTouristSignedIn = Boolean(user && normalizedRole && normalizedRole !== 'tourist');
 
   const [farm, setFarm] = useState(null);
   const [reviewSummary, setReviewSummary] = useState(EMPTY_REVIEWS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [bookingNotice, setBookingNotice] = useState('');
 
   const loadFarm = useCallback(async () => {
     setLoading(true);
@@ -87,14 +94,56 @@ export default function FarmPage() {
       experience.availableSlots.map((slot) => ({ experience, slot }))
     )?.[0] || null;
 
+  function handleBookSlot(experience, slot) {
+    if (!farm || !experience || !slot) return;
+    const checkoutUrl = `/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(experience.id)}&slotId=${encodeURIComponent(slot.id)}`;
+
+    if (!user) {
+      navigate(`/login?redirect=${encodeURIComponent(checkoutUrl)}`, {
+        state: {
+          preferredRole: 'tourist',
+          notice: 'Sign in with a tourist account to book this farm experience.',
+        },
+      });
+      return;
+    }
+
+    if (normalizedRole !== 'tourist') {
+      setBookingNotice(
+        'Bookings are only available for tourist accounts. Sign out and log in as a tourist to reserve a visit.'
+      );
+      return;
+    }
+
+    setBookingNotice('');
+    navigate(checkoutUrl, {
+      state: {
+        farm: {
+          id: farm.id,
+          name: farm.name,
+          city: farm.city,
+          photo: farm.photo,
+        },
+        experience,
+        slot,
+      },
+    });
+  }
+
   return (
     <Layout>
       <div className="page-shell">
         <nav className="breadcrumb" aria-label="Breadcrumb">
-          <Link to="/discovery">Explore farms</Link>
+          <Link to="/">Explore farms</Link>
           <span aria-hidden="true">/</span>
           <span>{farm?.name || (loading ? 'Loading farm…' : 'Farm details')}</span>
         </nav>
+
+        {bookingNotice && (
+          <div className="auth-alert auth-alert--warning" role="status">
+            <span>{bookingNotice}</span>
+          </div>
+        )}
 
         {error && (
           <div className="auth-alert auth-alert--error" role="alert">
@@ -103,7 +152,7 @@ export default function FarmPage() {
               <button className="auth-alert__action" type="button" onClick={loadFarm}>
                 Try again
               </button>
-              <Link className="auth-alert__action" to="/discovery">
+              <Link className="auth-alert__action" to="/">
                 Back to explore farms
               </Link>
             </div>
@@ -120,8 +169,8 @@ export default function FarmPage() {
           <div className="catalog-empty">
             <h1 className="farm-hero__name">Farm not found</h1>
             <p>This farm may no longer be listed or is not yet approved for public visits.</p>
-            <Link className="button button--primary" to="/discovery">
-              Browse verified farms
+            <Link className="button button--primary" to="/">
+              Explore verified farms
             </Link>
           </div>
         )}
@@ -262,22 +311,18 @@ export default function FarmPage() {
                                   </span>
                                 </div>
                                 {slot.slotsLeft > 0 ? (
-                                  <Link
+                                  <button
+                                    type="button"
                                     className="button button--primary session-slot-item__cta"
-                                    to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(experience.id)}&slotId=${encodeURIComponent(slot.id)}`}
-                                    state={{
-                                      farm: {
-                                        id: farm.id,
-                                        name: farm.name,
-                                        city: farm.city,
-                                        photo: farm.photo,
-                                      },
-                                      experience,
-                                      slot,
-                                    }}
+                                    onClick={() => handleBookSlot(experience, slot)}
+                                    disabled={isNonTouristSignedIn}
                                   >
-                                    Book this slot
-                                  </Link>
+                                    {canBookAsTourist
+                                      ? 'Book this slot'
+                                      : isNonTouristSignedIn
+                                        ? 'Tourist account required'
+                                        : 'Sign in to book'}
+                                  </button>
                                 ) : (
                                   <span className="session-card__slots">Fully booked</span>
                                 )}
@@ -368,22 +413,18 @@ export default function FarmPage() {
                       : 'No upcoming open sessions yet'}
                   </p>
                   {firstBookable ? (
-                    <Link
+                    <button
+                      type="button"
                       className="button button--primary booking-summary__cta"
-                      to={`/checkout?farmId=${encodeURIComponent(farm.id)}&experienceId=${encodeURIComponent(firstBookable.experience.id)}&slotId=${encodeURIComponent(firstBookable.slot.id)}`}
-                      state={{
-                        farm: {
-                          id: farm.id,
-                          name: farm.name,
-                          city: farm.city,
-                          photo: farm.photo,
-                        },
-                        experience: firstBookable.experience,
-                        slot: firstBookable.slot,
-                      }}
+                      onClick={() => handleBookSlot(firstBookable.experience, firstBookable.slot)}
+                      disabled={isNonTouristSignedIn}
                     >
-                      Choose a slot
-                    </Link>
+                      {canBookAsTourist
+                        ? 'Choose a slot'
+                        : isNonTouristSignedIn
+                          ? 'Tourist account required'
+                          : 'Sign in to book'}
+                    </button>
                   ) : (
                     <a
                       className="button button--primary booking-summary__cta"
@@ -393,7 +434,11 @@ export default function FarmPage() {
                     </a>
                   )}
                   <p className="booking-summary__note">
-                    Instant QR gate pass issued once your visit is confirmed.
+                    {!user
+                      ? 'Sign in with a tourist account to reserve a visit and receive your digital QR pass.'
+                      : isNonTouristSignedIn
+                        ? 'Switch to a tourist account to book farm visits.'
+                        : 'Instant QR gate pass issued once your visit is confirmed.'}
                   </p>
                 </div>
                 <FarmLocationMap farm={farm} />

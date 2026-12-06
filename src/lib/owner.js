@@ -1,4 +1,4 @@
-import { supabase } from './supabase.js';
+import { sanitizeErrorMessage, supabase } from './supabase.js';
 import {
   formatDuration,
   formatOpeningHoursSummary,
@@ -75,10 +75,21 @@ export function buildDefaultOpeningDays(openingDays = []) {
 
 export function generateTicketCode() {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const length = 10;
   let token = '';
-  for (let index = 0; index < 8; index += 1) {
-    token += alphabet[Math.floor(Math.random() * alphabet.length)];
+
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    const bytes = new Uint32Array(length);
+    globalThis.crypto.getRandomValues(bytes);
+    for (let index = 0; index < length; index += 1) {
+      token += alphabet[bytes[index] % alphabet.length];
+    }
+  } else {
+    for (let index = 0; index < length; index += 1) {
+      token += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
   }
+
   return `TKT-AGV-${token}`;
 }
 
@@ -1453,8 +1464,34 @@ export async function declineOwnerBooking(bookingId, reason = 'Declined by farm 
   return { data: updatedBooking, error: null };
 }
 
-export async function checkInTicket(ticketId) {
+export async function checkInTicket(ticketId, farmId = null) {
   const nowIso = new Date().toISOString();
+
+  if (farmId) {
+    const { data: ticketLookup, error: lookupError } = await supabase
+      .from('tickets')
+      .select('id, booking_id, bookings (id, farm_id)')
+      .eq('id', ticketId)
+      .maybeSingle();
+
+    if (lookupError) {
+      return {
+        data: null,
+        error: new Error(sanitizeErrorMessage(lookupError, 'Check-in failed. Please try again.')),
+      };
+    }
+
+    const linkedBooking = Array.isArray(ticketLookup?.bookings)
+      ? ticketLookup.bookings[0]
+      : ticketLookup?.bookings;
+
+    if (!ticketLookup || !linkedBooking || linkedBooking.farm_id !== farmId) {
+      return {
+        data: null,
+        error: new Error('Invalid ticket for this farm.'),
+      };
+    }
+  }
 
   const { data: ticketRow, error: ticketError } = await supabase
     .from('tickets')
@@ -1464,21 +1501,37 @@ export async function checkInTicket(ticketId) {
     .single();
 
   if (ticketError) {
-    return { data: null, error: ticketError };
+    return {
+      data: null,
+      error: new Error(sanitizeErrorMessage(ticketError, 'Check-in failed. Please try again.')),
+    };
   }
 
-  const { data: bookingRow, error: bookingError } = await supabase
+  let bookingQuery = supabase
     .from('bookings')
     .update({
       status: 'completed',
       checked_in_at: nowIso,
     })
-    .eq('id', ticketRow.booking_id)
-    .select('id, ref, status, checked_in_at')
-    .single();
+    .eq('id', ticketRow.booking_id);
 
-  if (bookingError) {
-    return { data: { ticket: ticketRow, booking: null }, error: bookingError };
+  if (farmId) {
+    bookingQuery = bookingQuery.eq('farm_id', farmId);
+  }
+
+  const { data: bookingRow, error: bookingError } = await bookingQuery
+    .select('id, ref, status, checked_in_at')
+    .maybeSingle();
+
+  if (bookingError || !bookingRow) {
+    return {
+      data: { ticket: ticketRow, booking: null },
+      error: new Error(
+        bookingError
+          ? sanitizeErrorMessage(bookingError, 'Check-in failed. Please try again.')
+          : 'Invalid ticket for this farm.'
+      ),
+    };
   }
 
   await supabase
@@ -1494,21 +1547,34 @@ export async function checkInTicket(ticketId) {
   };
 }
 
-export async function completeBooking(bookingId) {
+export async function completeBooking(bookingId, farmId = null) {
   const nowIso = new Date().toISOString();
 
-  const { data: bookingRow, error: bookingError } = await supabase
+  let bookingQuery = supabase
     .from('bookings')
     .update({
       status: 'completed',
       checked_in_at: nowIso,
     })
-    .eq('id', bookingId)
-    .select('id, ref, status, checked_in_at')
-    .single();
+    .eq('id', bookingId);
 
-  if (bookingError) {
-    return { data: null, error: bookingError };
+  if (farmId) {
+    bookingQuery = bookingQuery.eq('farm_id', farmId);
+  }
+
+  const { data: bookingRow, error: bookingError } = await bookingQuery
+    .select('id, ref, status, checked_in_at')
+    .maybeSingle();
+
+  if (bookingError || !bookingRow) {
+    return {
+      data: null,
+      error: new Error(
+        bookingError
+          ? sanitizeErrorMessage(bookingError, 'Check-in failed. Please try again.')
+          : 'Invalid ticket for this farm.'
+      ),
+    };
   }
 
   const { data: ticketRow } = await supabase

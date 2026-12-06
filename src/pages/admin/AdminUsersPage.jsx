@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import AdminLayout from '../../components/AdminLayout.jsx';
+import ConfirmDialog from '../../components/ConfirmDialog.jsx';
 import CustomSelect from '../../components/CustomSelect.jsx';
 import Icon from '../../components/Icon.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -7,6 +8,7 @@ import {
   fetchAdminWorkspace,
   updateAccountStatus,
 } from '../../lib/admin.js';
+import { sanitizeErrorMessage } from '../../lib/supabase.js';
 
 const COLUMNS = { gridTemplateColumns: '1.4fr 0.8fr 0.7fr 0.6fr' };
 
@@ -52,13 +54,14 @@ export default function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [selectedId, setSelectedId] = useState(null);
   const [busyStatus, setBusyStatus] = useState('');
+  const [pendingSuspendAccount, setPendingSuspendAccount] = useState(null);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     setError('');
     const { data, error: fetchError } = await fetchAdminWorkspace();
     if (fetchError) {
-      setError(fetchError.message || 'We could not load user accounts right now.');
+      setError(sanitizeErrorMessage(fetchError, 'We could not load user accounts right now.'));
       setLoading(false);
       return;
     }
@@ -82,7 +85,7 @@ export default function AdminUsersPage() {
       const { data, error: fetchError } = await fetchAdminWorkspace();
       if (!active) return;
       if (fetchError) {
-        setError(fetchError.message || 'We could not load user accounts right now.');
+        setError(sanitizeErrorMessage(fetchError, 'We could not load user accounts right now.'));
         setLoading(false);
         return;
       }
@@ -124,9 +127,9 @@ export default function AdminUsersPage() {
   const suspendedCount = accounts.filter((item) => item.status === 'suspended').length;
   const pendingCount = accounts.filter((item) => item.status === 'pending').length;
 
-  async function handleStatusChange(nextStatus) {
-    if (!selected || busyStatus) return;
-    if (selected.id === currentAdmin?.id && nextStatus !== 'active') {
+  async function executeStatusChange(targetAccount, nextStatus) {
+    if (!targetAccount || busyStatus) return;
+    if (targetAccount.id === currentAdmin?.id && nextStatus !== 'active') {
       setError('You cannot suspend or deactivate your own administrator account.');
       return;
     }
@@ -135,16 +138,25 @@ export default function AdminUsersPage() {
     setError('');
     setNotice('');
 
-    const { error: updateError } = await updateAccountStatus(selected.id, nextStatus);
+    const { error: updateError } = await updateAccountStatus(targetAccount.id, nextStatus);
     if (updateError) {
-      setError(updateError.message || 'Could not update account status.');
+      setError(sanitizeErrorMessage(updateError, 'Could not update account status.'));
       setBusyStatus('');
       return;
     }
 
     await loadWorkspace();
-    setNotice(`Updated ${selected.fullName} to ${STATUS_LABELS[nextStatus] || nextStatus}.`);
+    setNotice(`Updated ${targetAccount.fullName} to ${STATUS_LABELS[nextStatus] || nextStatus}.`);
     setBusyStatus('');
+  }
+
+  async function handleStatusChange(nextStatus) {
+    if (!selected || busyStatus) return;
+    if (nextStatus === 'suspended') {
+      setPendingSuspendAccount(selected);
+      return;
+    }
+    await executeStatusChange(selected, nextStatus);
   }
 
   return (
@@ -429,6 +441,28 @@ export default function AdminUsersPage() {
           </section>
         </>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingSuspendAccount)}
+        title="Suspend user account?"
+        description={
+          pendingSuspendAccount
+            ? `Suspending ${pendingSuspendAccount.fullName} (${pendingSuspendAccount.email}) will immediately block their access until reactivated by an administrator.`
+            : ''
+        }
+        confirmLabel="Suspend account"
+        cancelLabel="Cancel"
+        destructive
+        busy={busyStatus === 'suspended'}
+        onCancel={() => setPendingSuspendAccount(null)}
+        onConfirm={async () => {
+          const target = pendingSuspendAccount;
+          setPendingSuspendAccount(null);
+          if (target) {
+            await executeStatusChange(target, 'suspended');
+          }
+        }}
+      />
     </AdminLayout>
   );
 }
